@@ -7,6 +7,15 @@ versions the canonical data contract separately.
 
 ## [Unreleased]
 
+### Added
+
+- **A real sample catalog for the dev target.** `brickfill_mock_source_data` now writes, by default, 1,296 real
+  consumer-electronics and appliance products (real GTINs, brands and titles in Brazilian Portuguese, with
+  Portuguese attribute names and vocabularies) instead of a generated fictional retailer, so a demo enrichment finds
+  actual pages. The file holds facts only (no descriptions, images or prices) and its provenance is documented in
+  `src/brickfill/sample_catalog/README.md`; `scripts/collect_sample_catalog.py` refreshes it. New variable
+  `mock_catalog` (`sample` default, `synthetic` for the previous generated retailer).
+
 ### Changed
 
 - **`use_native_web_search` now covers every search.** With `"true"`, the agent's own searches also run on

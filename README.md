@@ -77,7 +77,7 @@ uv sync
 # 1. Platform and jobs (creates the schema, Volumes, Lakebase project and jobs)
 databricks bundle deploy -t dev --profile <PROFILE> --var catalog=<catalog>
 # 2. Store the Firecrawl key as the Unity Catalog secret <catalog>.<schema>.firecrawl_api_key (setup guide)
-# 3. Fictional ERP + mock adapter + contract checks
+# 3. Sample ERP (about a thousand real electronics products) + mock adapter + contract checks
 databricks bundle run brickfill_mock_source_data -t dev --profile <PROFILE> --var catalog=<catalog>
 # 4. Review app
 cd app/brickfill
@@ -86,9 +86,13 @@ databricks bundle deploy -t dev --profile <PROFILE> \
 databricks bundle run app -t dev --profile <PROFILE>
 ```
 
-The mock catalog uses fictional brands and GS1 test GTINs, so web research finds nothing for it: it is there to
-exercise the contract, the jobs and the app. To see real enrichment, map a few real products through an adapter and
-run `databricks bundle run brickfill_enrichment --params 'ean=<GTIN1>;<GTIN2>'`.
+The dev data is a **sample catalog of about a thousand real consumer-electronics and appliance products** (real GTINs,
+brands and titles, in Brazilian Portuguese; see [`src/brickfill/sample_catalog`](src/brickfill/sample_catalog/README.md)),
+so a demo enrichment finds actual manufacturer and retailer pages. Use `--var content_language=pt-BR --var
+catalog_language=pt-BR --var market=BR` with it. Every enrichment spends model tokens and Firecrawl credits, so start
+with one product: pick it in the app and press **Enrich**, or
+`databricks bundle run brickfill_enrichment --params 'ean=<GTIN>'`. For a generated fictional retailer (fictional
+brands and GS1 test GTINs; nothing to find on the web) use `--var mock_catalog=synthetic`.
 
 For production, follow the [setup guide](docs/setup-guide.md).
 

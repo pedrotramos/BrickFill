@@ -917,8 +917,12 @@ The `dev` target pins no workspace. Use `--profile` and put the values in
 - root bundle: at least `catalog`;
 - app bundle: at least `catalog` and `lakebase_project_id` (`brickfill-dev` by default at the root).
 
-The dev-only job `brickfill_mock_source_data` writes a fictional retailer's ERP to `adapter_source_schema` (default
-`brickfill_source`). It then builds the canonical views with the mock adapter and validates the contract:
+The dev-only job `brickfill_mock_source_data` writes a retailer's ERP tables to `adapter_source_schema` (default
+`brickfill_source`). By default (`mock_catalog: sample`) they hold the **sample catalog**: about a thousand real
+consumer-electronics and appliance products with real GTINs, brands and titles in Brazilian Portuguese
+([`src/brickfill/sample_catalog`](../src/brickfill/sample_catalog/README.md)). With `mock_catalog: synthetic` they hold a
+generated fictional retailer (`mock_product_count` items). Either way the job then builds the canonical views with the
+mock adapter and validates the contract:
 
 ```bash
 databricks bundle deploy -t dev --profile <PROFILE>
@@ -927,8 +931,9 @@ databricks bundle run brickfill_mock_source_data -t dev --profile <PROFILE>
 
 This job **exists only in the `dev` target** and is never deployed to `prod`.
 
-> **Mock data can't be researched on the web.** The mock items use fictional brands and GTINs from the GS1
-> restricted-circulation prefix `2`, so the enrichment finds no real pages for them. They are good for exercising the
-> contract, the app and the review flow. For a live demo, enrich a few real, publicly sold products: map them with an
-> adapter over a small table of real GTINs, or run `brickfill_enrichment` with `ean=` on real items of a catalog you
-> are allowed to use.
+> **The synthetic catalog can't be researched on the web.** Its items use fictional brands and GTINs from the GS1
+> restricted-circulation prefix `2`, so the enrichment finds no real pages for them; it is good for exercising the
+> contract, the app and the review flow. The default **sample catalog** has real products, so it can be enriched for
+> real: titles, brands and attribute names are in Brazilian Portuguese, so deploy with `content_language: pt-BR`,
+> `catalog_language: pt-BR` and `market: BR`. Each enrichment spends model tokens and Firecrawl credits: start with one
+> product (`ean=<GTIN>`, or the **Enrich** button of the app).

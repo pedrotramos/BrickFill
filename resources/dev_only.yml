@@ -6,7 +6,7 @@ targets:
       jobs:
         brickfill_mock_source_data:
           name: BrickFill · Mock source data (dev)
-          description: Writes a fictional retailer's ERP tables (English, fictional brands, GS1 restricted-circulation GTINs) and builds the canonical views from them with the mock adapter, then validates the contract. Development only.
+          description: Writes a retailer's ERP tables (by default about a thousand real consumer-electronics products with real GTINs, in Brazilian Portuguese; or a generated fictional retailer) and builds the canonical views from them with the mock adapter, then validates the contract. Development only.
           max_concurrent_runs: 1
           budget_policy_id: ${var.budget_policy_id}
           timeout_seconds: 7200
@@ -23,6 +23,8 @@ targets:
               default: ${var.source_schema}
             - name: product_count
               default: ${var.mock_product_count}
+            - name: mock_catalog
+              default: ${var.mock_catalog}
 
           tasks:
             - task_key: generate_mock_tables
@@ -33,6 +35,7 @@ targets:
                   adapter_source_catalog: "{{job.parameters.adapter_source_catalog}}"
                   adapter_source_schema: "{{job.parameters.adapter_source_schema}}"
                   product_count: "{{job.parameters.product_count}}"
+                  mock_catalog: "{{job.parameters.mock_catalog}}"
               environment_key: default
 
             - task_key: source_contract
