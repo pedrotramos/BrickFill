@@ -7,6 +7,13 @@ versions the canonical data contract separately.
 
 ## [Unreleased]
 
+### Changed
+
+- **`use_native_web_search` now covers every search.** With `"true"`, the agent's own searches also run on
+  `system.ai.web_search` (they used Firecrawl search before), and a failure of Managed Web Search is reported instead
+  of silently using Firecrawl search. The enrichment job checks `system.ai.web_search` before any paid request and
+  fails fast when the workspace cannot serve it. The research trace counts these searches in the new `web_searches`.
+
 ## [0.3.1] - 2026-11-09
 
 ### Changed

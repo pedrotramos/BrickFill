@@ -183,6 +183,7 @@ class ResearchTrace(BaseModel):
     output_tokens: int = 0
     cached_input_tokens: int = 0
     firecrawl_searches: int = 0
+    web_searches: int = 0  # system.ai.web_search queries (discovery and the model's own), billed as Model Serving
     firecrawl_credits: int = 0
     structured_output: bool = False  # repairs constrained to the catalog schema by the endpoint
     cache_write_input_tokens: int = 0

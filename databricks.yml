@@ -163,7 +163,7 @@ variables:
     description: Name of the Unity Catalog secret holding the Firecrawl API key
     default: firecrawl_api_key
   use_native_web_search:
-    description: '"false" (default) discovers candidate sources with Firecrawl search (2 credits per query, same path in AWS, Azure and GCP); "true" uses system.ai.web_search, which is billed as Model Serving and is not available in every cloud'
+    description: '"false" (default) runs every search (discovery and those made by the agent) with Firecrawl search (2 credits per query, same path in AWS, Azure and GCP); "true" runs all of them on system.ai.web_search, billed as Model Serving and not available in every cloud, with no Firecrawl search and no fallback to it (Firecrawl still extracts pages)'
     default: "false"
   dismiss_overlays:
     description: '"true" also closes welcome tours, location or region prompts, newsletters and stacked dialogs before the screenshots (capture_scripts/overlays.js); "false" only refuses the cookie banner'

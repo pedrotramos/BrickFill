@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from contextlib import AsyncExitStack
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
@@ -40,7 +41,9 @@ from brickfill.research import (
     FIRECRAWL_SEARCH,
     NATIVE_WEB_SEARCH,
     DiscoveryReport,
+    NativeWebSearch,
     canonicalize_url,
+    check_native_web_search,
     discover_sources,
     discover_sources_firecrawl,
     search_arguments,
@@ -222,7 +225,7 @@ def _model_scrape_tool(name: str) -> dict[str, Any]:
     }
 
 
-def _model_search_tool(name: str) -> dict[str, Any]:
+def _model_search_tool(name: str, provider: str = "Firecrawl") -> dict[str, Any]:
     """The search tool as the model sees it: only the query (the code fixes 10 web results, without scraping).
 
     Without it, a product whose discovery found nothing left the model guessing URLs from memory: each guess cost a
@@ -233,7 +236,7 @@ def _model_search_tool(name: str) -> dict[str, Any]:
         "function": {
             "name": name,
             "description": (
-                "Searches the web with Firecrawl and returns URLs, titles and descriptions (not evidence; extract the "
+                f"Searches the web with {provider} and returns URLs, titles and descriptions (not evidence; extract the "
                 "page with the scrape tool before citing it)."
             ),
             "parameters": {
@@ -420,19 +423,31 @@ class CatalogResearchAgent:
         self.openai = self.workspace.serving_endpoints.get_open_ai_client()
 
     async def _discover(
-        self, seed: ProductSeed, mcp: FirecrawlMCPClient, tools: list[dict[str, Any]], rules: EffectiveRules
+        self,
+        seed: ProductSeed,
+        mcp: FirecrawlMCPClient,
+        tools: list[dict[str, Any]],
+        rules: EffectiveRules,
+        native_search: NativeWebSearch | None = None,
     ) -> DiscoveryReport:
-        # system.ai.web_search is not available in Azure workspaces; the default (False) uses Firecrawl search.
+        # With use_native_web_search every search runs on system.ai.web_search and none on Firecrawl, so a failure is
+        # reported (never retried on Firecrawl). Without it (the default), Firecrawl search is used in every cloud.
         native = getattr(self, "use_native_web_search", False)
         try:
             if native:
+                if native_search is None:
+                    raise RuntimeError(f"{NATIVE_WEB_SEARCH} session unavailable")
                 return await discover_sources(
-                    seed, self.workspace, maximum_urls=self.max_prefetch_urls, market=rules.market
+                    seed,
+                    self.workspace,
+                    maximum_urls=self.max_prefetch_urls,
+                    market=rules.market,
+                    search=native_search,
                 )
             return await discover_sources_firecrawl(
                 seed, mcp, tools, maximum_urls=self.max_prefetch_urls, market=rules.market
             )
-        except Exception as exc:  # noqa: BLE001 - discovery failure must fall back to the Firecrawl tools
+        except Exception as exc:  # noqa: BLE001 - discovery failure is recorded; the model may still search and scrape
             return DiscoveryReport(
                 error=f"{type(exc).__name__}: {str(exc)[:500]}",
                 provider=NATIVE_WEB_SEARCH if native else FIRECRAWL_SEARCH,
@@ -530,6 +545,11 @@ class CatalogResearchAgent:
             arguments.pop("temperature")
             return await asyncio.to_thread(self.openai.chat.completions.create, **arguments)
 
+    async def check_search(self) -> None:
+        """With use_native_web_search, fails the run before any paid request when the workspace cannot search."""
+        if getattr(self, "use_native_web_search", False):
+            await check_native_web_search(self.workspace)
+
     async def check_model(self) -> None:
         """One tiny call shaped like the real ones (tool declared) before any paid Firecrawl request.
 
@@ -541,7 +561,12 @@ class CatalogResearchAgent:
                 "model": self.model_endpoint,
                 "messages": [{"role": "user", "content": "Answer only: ok"}],
                 "max_tokens": 64,
-                "tools": [_model_scrape_tool("firecrawl_scrape"), _model_search_tool("firecrawl_search")],
+                "tools": [
+                    _model_scrape_tool("firecrawl_scrape"),
+                    _model_search_tool(NativeWebSearch.TOOL, "Databricks")
+                    if getattr(self, "use_native_web_search", False)
+                    else _model_search_tool("firecrawl_search"),
+                ],
                 "tool_choice": "auto",
             }
         )
@@ -583,9 +608,20 @@ class CatalogResearchAgent:
         attribute_payload = _attribute_prompt_payload(definitions)
         slots = getattr(getattr(self, "capture_collector", None), "slots", None)
         structured = getattr(self, "structured_output", False)
-        async with FirecrawlMCPClient(self.mcp_url, self.api_key, slots) as mcp:
+        native = getattr(self, "use_native_web_search", False)
+        async with AsyncExitStack() as stack:
+            mcp = await stack.enter_async_context(FirecrawlMCPClient(self.mcp_url, self.api_key, slots))
+            native_search: NativeWebSearch | None = None
+            native_error: str | None = None
+            if native:
+                try:
+                    native_search = await stack.enter_async_context(NativeWebSearch(self.workspace))
+                except Exception as exc:  # noqa: BLE001 - reported in the research trace; Firecrawl never searches
+                    native_error = f"{type(exc).__name__}: {str(exc)[:500]}"
             available_tools = await mcp.openai_tools()
-            discovery = await self._discover(seed, mcp, available_tools, rules)
+            discovery = await self._discover(seed, mcp, available_tools, rules, native_search)
+            if native_error:
+                discovery.error = native_error
             prefetched_pages, scraped_urls = await self._prefetch_sources(
                 mcp,
                 available_tools,
@@ -595,10 +631,16 @@ class CatalogResearchAgent:
             # and add thousands of tokens of tool definitions to every call.
             scrape_tool = _scrape_tool(available_tools)
             tools = [_model_scrape_tool(scrape_tool["function"]["name"])] if scrape_tool else []
-            found_search = search_tool(available_tools)
-            search_name = found_search["function"]["name"] if found_search else None
-            if found_search:
-                tools.append(_model_search_tool(search_name))
+            if native:
+                found_search = None
+                search_name = NativeWebSearch.TOOL if native_search is not None else None
+                if native_search is not None:
+                    tools.append(_model_search_tool(NativeWebSearch.TOOL, "Databricks"))
+            else:
+                found_search = search_tool(available_tools)
+                search_name = found_search["function"]["name"] if found_search else None
+                if found_search:
+                    tools.append(_model_search_tool(search_name))
             allowed = {tool["function"]["name"] for tool in tools}
             model_searches = 0
             user_prompt = build_user_prompt(
@@ -671,8 +713,11 @@ class CatalogResearchAgent:
                         "json_repairs": json_repairs,
                         "repair_errors": repair_errors,
                         "dropped_items": dropped,
-                        "firecrawl_searches": model_searches
+                        "firecrawl_searches": 0
+                        if native
+                        else model_searches
                         + (len(discovery.responses) if discovery.provider == FIRECRAWL_SEARCH else 0),
+                        "web_searches": (model_searches + len(discovery.responses)) if native else 0,
                         "structured_output": structured,
                         "follow_up_facts": follow_up_facts,
                     }
@@ -762,11 +807,14 @@ class CatalogResearchAgent:
                         content = unknown_tool(name)
                     elif name == search_name:
                         model_searches += 1
-                        properties = found_search["function"]["parameters"].get("properties", {})
                         query = str(call_arguments.get("query", ""))
-                        content = _search_for_model(
-                            await mcp.call(name, search_arguments(query, properties, rules.market))
-                        )
+                        if native_search is not None:
+                            content = _search_for_model(await native_search.search(query))
+                        else:
+                            properties = found_search["function"]["parameters"].get("properties", {})
+                            content = _search_for_model(
+                                await mcp.call(name, search_arguments(query, properties, rules.market))
+                            )
                     elif canonicalize_url(str(call_arguments.get("url", ""))) in scraped_urls:
                         # already in the history: a second scrape would pay the credits and the tokens again
                         content = ALREADY_EXTRACTED

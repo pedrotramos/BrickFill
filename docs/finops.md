@@ -36,7 +36,8 @@ discount).
 
 **Source discovery.** `system.ai.web_search` is not available in every cloud. By default
 (`use_native_web_search: "false"`), discovery uses Firecrawl search, already included in the credits above. With
-`"true"`, discovery is billed as `MODEL_SERVING`.
+`"true"`, every search of the run (discovery and the agent's own) is billed as `MODEL_SERVING` and none uses
+Firecrawl credits; the research trace counts them in `web_searches`.
 
 **Where the cost is:**
 - With Sonnet-class and GPT-class models, the variable cost per product is almost all model.
