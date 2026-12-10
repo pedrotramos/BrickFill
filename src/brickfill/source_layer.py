@@ -22,6 +22,7 @@ from brickfill.contract import VIEWS
 from brickfill.contract_check import data_checks, schema_issues, should_fail
 from brickfill.identifiers import identifier
 from brickfill.mock_data import generate
+from brickfill.sample_erp import generate_sample
 from brickfill.source_views import parse_adapter_params, quoted_namespace, view_statements
 
 _SPARK_TYPES = {"string": StringType(), "int": IntegerType(), "bigint": LongType(), "boolean": BooleanType()}
@@ -31,11 +32,23 @@ def _namespace(catalog: str, schema: str) -> str:
     return f"`{identifier(catalog)}`.`{identifier(schema)}`"
 
 
-def write_mock_tables(catalog: str, schema: str, product_count: int = 20_000, seed: int = 20260101) -> None:
-    """Write the mock ERP tables (development data only; deliberately not in the canonical shape)."""
+MOCK_CATALOGS = ("sample", "synthetic")
+
+
+def write_mock_tables(
+    catalog: str, schema: str, product_count: int = 20_000, seed: int = 20260101, source: str = "sample"
+) -> None:
+    """Write the mock ERP tables (development data only; deliberately not in the canonical shape).
+
+    ``sample`` (default) is a real consumer-electronics catalog with real GTINs (``sample_erp``); ``synthetic`` is the
+    generated fictional retailer (``mock_data``), sized by ``product_count``.
+    """
+    if source not in MOCK_CATALOGS:
+        raise ValueError(f"mock_catalog must be one of {', '.join(MOCK_CATALOGS)}, not {source!r}")
     namespace = _namespace(catalog, schema)
     spark.sql(f"CREATE SCHEMA IF NOT EXISTS {namespace}")
-    for table, (columns, rows) in generate(product_count, seed).items():
+    tables = generate_sample() if source == "sample" else generate(product_count, seed)
+    for table, (columns, rows) in tables.items():
         struct = StructType([StructField(name, _SPARK_TYPES[kind], True) for name, kind in columns])
         data: list[Any] = rows
         spark.createDataFrame(data, schema=struct).write.mode("overwrite").option(
