@@ -47,6 +47,8 @@ import { useEnrichmentRequests, type EnrichmentRequest } from '../lib/enrichment
 const NO_PARAMETERS = {};
 
 const PAGE_SIZES = [25, 50, 100];
+/** Review filter of the catalog: ENRICHED keeps every product enriched at least once, approved ones included. */
+const REVIEW_FILTERS = ['ENRICHED', 'APPROVED', 'REJECTED', 'IN_REVIEW', 'AWAITING'] as const;
 const SORTS = [
   { value: 'queue', label: 'catalog:sort.queue' },
   { value: 'quality_asc', label: 'catalog:sort.qualityAsc' },
@@ -67,6 +69,7 @@ export function CatalogPage() {
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState(searchParams.get('status') ?? '');
+  const [review, setReview] = useState(searchParams.get('review') ?? '');
   const [category, setCategory] = useState('');
   const [issue, setIssue] = useState(searchParams.get('issue') ?? '');
   const [sort, setSort] = useState<string>(SORTS[0].value);
@@ -86,11 +89,12 @@ export function CatalogPage() {
       setRefreshToken(Date.now()); // the list shows the new status and quality of what was just enriched
     },
   });
-  const activeFilters = [status, category, issue].filter(Boolean).length + (sort === SORTS[0].value ? 0 : 1);
+  const activeFilters = [status, review, category, issue].filter(Boolean).length + (sort === SORTS[0].value ? 0 : 1);
   const queryParameters = useMemo(
     () => ({
       search,
       status,
+      review,
       category,
       issue,
       sort,
@@ -98,7 +102,7 @@ export function CatalogPage() {
       page_offset: String(page * pageSize),
       refresh_token: String(refreshToken),
     }),
-    [search, status, category, issue, sort, pageSize, page, refreshToken]
+    [search, status, review, category, issue, sort, pageSize, page, refreshToken]
   );
   const query = useCatalogQuery('product_list', queryParameters);
   const { data, loading } = query;
@@ -223,6 +227,22 @@ export function CatalogPage() {
               <SelectItem value="PENDING">{t('common:status.PENDING')}</SelectItem>
             </SelectContent>
           </Select>
+          <Select
+            value={review || '__all__'}
+            onValueChange={(value) => changeFilter(setReview)(value === '__all__' ? '' : value)}
+          >
+            <SelectTrigger aria-label={t('catalog:filters.reviewLabel')} className="w-full md:w-auto">
+              <SelectValue placeholder={t('catalog:filters.allReviews')} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">{t('catalog:filters.allReviews')}</SelectItem>
+              {REVIEW_FILTERS.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {t(`catalog:filters.review.${value}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <div className="w-full md:w-60">
             <CategoryCombobox
               allLabel={t('catalog:filters.allCategories')}
@@ -268,6 +288,7 @@ export function CatalogPage() {
                 setSearch('');
                 setSearchInput('');
                 setStatus('');
+                setReview('');
                 setCategory('');
                 setIssue('');
                 setSort(SORTS[0].value);

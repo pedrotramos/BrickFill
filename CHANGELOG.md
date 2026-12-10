@@ -7,6 +7,15 @@ versions the canonical data contract separately.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-10
+
+### Fixed
+
+- **Approved and published products were hard to find again.** They stayed in the catalog but sorted after every
+  product still in the review queue, with no way to filter by the reviewer's decision, so a product could not be
+  found to enrich it again or to reuse it in a demo. The catalog has a new **Review** filter (Ever enriched, Approved,
+  Rejected, In review, Awaiting review), also reachable by link (`/catalog?review=APPROVED`).
+
 ## [0.4.0] - 2026-12-10
 
 ### Added
@@ -209,7 +218,8 @@ First public release.
 - `scripts/replay_capture.py`: replays the evidence crops of a past run from its archived text maps, without credits.
 - CI on GitHub Actions (Python, app, bundles, secret scanning) and a tag-driven release workflow.
 
-[Unreleased]: https://github.com/pedrotramos/BrickFill/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/pedrotramos/BrickFill/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/pedrotramos/BrickFill/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/pedrotramos/BrickFill/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/pedrotramos/BrickFill/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/pedrotramos/BrickFill/compare/v0.2.1...v0.3.0

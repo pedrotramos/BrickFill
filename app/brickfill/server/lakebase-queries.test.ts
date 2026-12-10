@@ -70,3 +70,13 @@ describe('Review queue', () => {
     expect(queries.get('product_list')!.text).not.toContain("WHEN s.status = 'REVIEW_REQUIRED'");
   });
 });
+
+describe('catalog review filter', () => {
+  it('lets the catalog list the products already enriched, approved ones included', () => {
+    const list = queries.get('product_list')!;
+    expect(list.parameters).toContain('review');
+    // ENRICHED does not look at the decision, so an approved product never leaves it
+    expect(list.text).toMatch(/'ENRICHED' AND s\.run_id IS NOT NULL/);
+    expect(list.text).toContain("'APPROVED', 'REJECTED', 'IN_REVIEW'");
+  });
+});

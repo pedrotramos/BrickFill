@@ -1,5 +1,6 @@
 -- @param search STRING
 -- @param status STRING
+-- @param review STRING
 -- @param category STRING
 -- @param issue STRING
 -- @param sort STRING
@@ -33,6 +34,14 @@ WHERE (
     LIKE CONCAT('%', LOWER(:search::text), '%')
 )
 AND (:status::text = '' OR COALESCE(s.status, 'PENDING') = :status::text)
+-- Review decision filter: ENRICHED = enriched at least once (whatever the review says: approved products stay here),
+-- AWAITING = enriched and no decision that holds for the current result, otherwise the decision itself.
+AND (
+  :review::text = ''
+  OR (:review::text = 'ENRICHED' AND s.run_id IS NOT NULL)
+  OR (:review::text = 'AWAITING' AND s.run_id IS NOT NULL AND COALESCE(r.status, 'PENDING') NOT IN ('APPROVED', 'REJECTED'))
+  OR (:review::text IN ('APPROVED', 'REJECTED', 'IN_REVIEW') AND r.status = :review::text)
+)
 AND (:category::text = '' OR p.category = :category::text)
 AND (
   :issue::text = '' OR EXISTS (
