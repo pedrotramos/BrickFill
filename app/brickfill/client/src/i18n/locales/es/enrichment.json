@@ -1,0 +1,47 @@
+{
+  "action": {
+    "enrich": "Enriquecer",
+    "enrichAgain": "Enriquecer de nuevo",
+    "enrichSelected_one": "Enriquecer {{count}} seleccionado",
+    "enrichSelected_other": "Enriquecer {{count}} seleccionados",
+    "clear": "Borrar selección"
+  },
+  "select": {
+    "product": "Seleccionar {{title}}",
+    "page": "Seleccionar todos los productos de esta página",
+    "selected_one": "{{count}} producto seleccionado",
+    "selected_other": "{{count}} productos seleccionados",
+    "limit": "Como máximo {{max}} productos por solicitud.",
+    "busy": "Ya se está enriqueciendo"
+  },
+  "dialog": {
+    "title_one": "¿Enriquecer {{count}} producto?",
+    "title_other": "¿Enriquecer {{count}} productos?",
+    "description": "Esto inicia una ejecución del job de enriquecimiento de BrickFill para estos productos. Investiga en la web, captura las evidencias y escribe el contenido de nuevo; los resultados quedan pendientes de revisión.",
+    "cost": "Cada producto usa tokens del modelo y créditos de Firecrawl para extraer y capturar sus fuentes (unos 5–10 por producto); la búsqueda se factura según la configuración de este despliegue.",
+    "queue": "Una ejecución a la vez: si hay otra en curso, esta espera su turno.",
+    "confirm": "Iniciar enriquecimiento",
+    "cancel": "Cancelar",
+    "starting": "Iniciando…"
+  },
+  "status": {
+    "QUEUED": "Esperando para iniciar",
+    "RUNNING": "Enriqueciendo",
+    "SUCCEEDED": "Enriquecimiento terminado",
+    "FAILED": "Enriquecimiento fallido",
+    "openRun": "Abrir la ejecución",
+    "requestedBy": "Solicitado por {{who}}"
+  },
+  "banner": {
+    "title_one": "{{count}} producto se está enriqueciendo",
+    "title_other": "{{count}} productos se están enriqueciendo",
+    "description": "La lista se actualiza sola cuando termina la ejecución. Puedes seguir trabajando.",
+    "finished": "Enriquecimiento terminado. El nuevo contenido está listo para revisión.",
+    "failed": "La ejecución del enriquecimiento falló. Ábrela para ver el motivo."
+  },
+  "product": {
+    "inProgress": "Este producto se está enriqueciendo. La página se actualiza sola cuando termina la ejecución.",
+    "finished": "Enriquecimiento terminado: recarga para ver el nuevo contenido.",
+    "reload": "Recargar"
+  }
+}

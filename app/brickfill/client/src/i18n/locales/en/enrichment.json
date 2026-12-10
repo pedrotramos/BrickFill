@@ -1,0 +1,47 @@
+{
+  "action": {
+    "enrich": "Enrich",
+    "enrichAgain": "Enrich again",
+    "enrichSelected_one": "Enrich {{count}} selected",
+    "enrichSelected_other": "Enrich {{count}} selected",
+    "clear": "Clear selection"
+  },
+  "select": {
+    "product": "Select {{title}}",
+    "page": "Select all products on this page",
+    "selected_one": "{{count}} product selected",
+    "selected_other": "{{count}} products selected",
+    "limit": "At most {{max}} products per request.",
+    "busy": "Already being enriched"
+  },
+  "dialog": {
+    "title_one": "Enrich {{count}} product?",
+    "title_other": "Enrich {{count}} products?",
+    "description": "This starts a run of the BrickFill enrichment job for these products. It researches the web, captures the evidence and writes the content again; the results then wait for review.",
+    "cost": "Each product uses model tokens and Firecrawl credits to extract and capture its sources (about 5–10 per product); search is billed as configured for this deployment.",
+    "queue": "Runs one at a time: if another run is in progress, this one waits its turn.",
+    "confirm": "Start enrichment",
+    "cancel": "Cancel",
+    "starting": "Starting…"
+  },
+  "status": {
+    "QUEUED": "Waiting to start",
+    "RUNNING": "Enriching",
+    "SUCCEEDED": "Enrichment finished",
+    "FAILED": "Enrichment failed",
+    "openRun": "Open the run",
+    "requestedBy": "Requested by {{who}}"
+  },
+  "banner": {
+    "title_one": "{{count}} product is being enriched",
+    "title_other": "{{count}} products are being enriched",
+    "description": "The list updates by itself when the run finishes. You can keep working.",
+    "finished": "Enrichment finished. The new content is ready for review.",
+    "failed": "The enrichment run failed. Open the run to see why."
+  },
+  "product": {
+    "inProgress": "This product is being enriched. The page updates by itself when the run finishes.",
+    "finished": "Enrichment finished: reload to see the new content.",
+    "reload": "Reload"
+  }
+}

@@ -48,5 +48,10 @@
   "REQUIREMENTS_LOAD_FAILED": "Não foi possível carregar a obrigatoriedade dos atributos.",
   "REQUIREMENT_SAVE_FAILED": "Não foi possível salvar a obrigatoriedade do atributo.",
   "REQUIREMENT_VERSION_CONFLICT": "Outra pessoa alterou a obrigatoriedade deste atributo. Recarregue e tente de novo.",
-  "INVALID_REQUIREMENT": "Obrigatoriedade de atributo inválida."
+  "INVALID_REQUIREMENT": "Obrigatoriedade de atributo inválida.",
+  "ENRICHMENT_DISABLED": "O enriquecimento pelo app não está configurado nesta implantação. Peça a um administrador que informe o id do job de enriquecimento.",
+  "ENRICHMENT_TOO_MANY": "Produtos demais selecionados para uma solicitação.",
+  "ENRICHMENT_IN_PROGRESS": "Um destes produtos já está sendo enriquecido. Aguarde essa execução terminar.",
+  "ENRICHMENT_START_FAILED": "Não foi possível iniciar o job de enriquecimento. Verifique se o app pode executá-lo (bundle run grant_access) e tente de novo.",
+  "ENRICHMENT_LOAD_FAILED": "Não foi possível carregar as solicitações de enriquecimento."
 }

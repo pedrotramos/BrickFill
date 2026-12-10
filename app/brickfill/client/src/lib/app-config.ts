@@ -8,12 +8,15 @@ export interface BrandConfig {
 
 /** GET /api/config. */
 export interface AppConfig {
+  /** Whether the app can start the enrichment job, and the most products one request may enrich. */
+  enrichment: { enabled: boolean; maxProducts: number };
   uiDefaultLanguage: string;
   contentLanguageDefault: string;
   brand: BrandConfig;
 }
 
 export const DEFAULT_APP_CONFIG: AppConfig = {
+  enrichment: { enabled: false, maxProducts: 50 },
   uiDefaultLanguage: 'en',
   contentLanguageDefault: 'en',
   brand: { customerName: null, customerLogoUrl: null, accentColor: null },
@@ -34,7 +37,14 @@ export function parseAppConfig(payload: unknown): AppConfig {
   const body = (payload ?? {}) as Record<string, unknown>;
   const brand = (body.brand ?? {}) as Record<string, unknown>;
   const logo = text(brand.customerLogoUrl);
+  const enrichment = (body.enrichment ?? {}) as Record<string, unknown>;
+  const maxProducts = Number(enrichment.maxProducts);
   return {
+    enrichment: {
+      enabled: enrichment.enabled === true,
+      maxProducts:
+        Number.isInteger(maxProducts) && maxProducts >= 1 ? maxProducts : DEFAULT_APP_CONFIG.enrichment.maxProducts,
+    },
     uiDefaultLanguage: text(body.uiDefaultLanguage) ?? DEFAULT_APP_CONFIG.uiDefaultLanguage,
     contentLanguageDefault: text(body.contentLanguageDefault) ?? DEFAULT_APP_CONFIG.contentLanguageDefault,
     brand: {

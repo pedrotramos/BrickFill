@@ -97,6 +97,14 @@ variables:
     description: JSON file in config/ with category templates inserted once, by id, at the first start (an initial load); none = no initial load
     default: none
 
+  # --- Enrichment from the app (the Enrich buttons of the catalog and the product page) ---
+  enrichment_job_id:
+    description: Job id of "BrickFill · Enrichment" in the platform bundle (databricks bundle summary -t <target>); none = the Enrich buttons are hidden. The grant_access script gives the app CAN_MANAGE_RUN on it
+    default: none
+  enrichment_max_products:
+    description: Most products one request from the app may enrich (each spends model tokens and Firecrawl credits)
+    default: "50"
+
   # --- UI and co-branding ---
   ui_default_language:
     description: UI language used when the browser language is not supported (en, pt-BR, es)
@@ -158,6 +166,10 @@ resources:
             value: ${var.agent_instructions_editors}
           - name: CATEGORY_TEMPLATES_SEED
             value: ${var.category_templates_seed}
+          - name: ENRICHMENT_JOB_ID
+            value: ${var.enrichment_job_id}
+          - name: ENRICHMENT_MAX_PRODUCTS
+            value: ${var.enrichment_max_products}
           - name: UI_DEFAULT_LANGUAGE
             value: ${var.ui_default_language}
           - name: BRAND_CUSTOMER_NAME
@@ -195,6 +207,7 @@ scripts:
       LAKEBASE_ENDPOINT: ${var.postgres_branch}/endpoints/primary
       LAKEBASE_DATABASE: ${var.postgres_database_name}
       LAKEBASE_SCHEMAS: ${var.lakebase_results_schema},${var.serving_schema}
+      ENRICHMENT_JOB_ID: ${var.enrichment_job_id}
     content: uv run --project ../.. python ../../scripts/grant_app_access.py
 
 targets:

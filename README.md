@@ -94,6 +94,10 @@ with one product: pick it in the app and press **Enrich**, or
 `databricks bundle run brickfill_enrichment --params 'ean=<GTIN>'`. For a generated fictional retailer (fictional
 brands and GS1 test GTINs; nothing to find on the web) use `--var mock_catalog=synthetic`.
 
+![Enriching a product from the app: select it in the catalog, confirm, follow the run, review the content with evidence](docs/media/enrichment-from-the-app.gif)
+
+*A real run on the sample catalog: one JBL headphone, enriched from the catalog's **Enrich** action, with every search on `system.ai.web_search` (~14 minutes end to end).*
+
 For production, follow the [setup guide](docs/setup-guide.md).
 
 ## Development

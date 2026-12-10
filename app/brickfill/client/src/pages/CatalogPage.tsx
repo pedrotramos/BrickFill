@@ -8,6 +8,7 @@ import {
   Button,
   Card,
   CardContent,
+  Checkbox,
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -19,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
   Skeleton,
+  Spinner,
   Table,
   TableBody,
   TableCell,
@@ -26,8 +28,10 @@ import {
   TableHeader,
   TableRow,
 } from '@databricks/appkit-ui/react';
-import { AlertCircle, ArrowRight, ChevronLeft, ChevronRight, Search, SlidersHorizontal } from 'lucide-react';
+import { AlertCircle, ArrowRight, ChevronLeft, ChevronRight, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { PageHeader, RefreshButton } from '../components/PageHeader';
+import { EnrichDialog } from '../components/EnrichDialog';
+import { EnrichmentBanner } from '../components/EnrichmentBanner';
 import { QualityInfo } from '../components/QualityInfo';
 import { StatusBadge } from '../components/StatusBadge';
 import { queryErrorText } from '../lib/api-errors';
@@ -37,6 +41,8 @@ import { issueTitle } from '../lib/issues';
 import { CategoryCombobox } from '../components/CategoryCombobox';
 import { categoryOptions, type CategoryOption, type CategoryTreeRow } from '../lib/category-tree';
 import { useTemplateMatches } from '../lib/editors';
+import { useAppConfig } from '../lib/app-config';
+import { useEnrichmentRequests, type EnrichmentRequest } from '../lib/enrichment';
 
 const NO_PARAMETERS = {};
 
@@ -69,6 +75,17 @@ export function CatalogPage() {
   const [page, setPage] = useState(0);
   // Phones show the search and fold the other filters away; from md they are always visible.
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // Enrichment from the list: the GTINs ticked (kept across pages), the confirmation, and what the open runs are doing.
+  const { enrichment } = useAppConfig();
+  const [selected, setSelected] = useState<string[]>([]);
+  const [confirming, setConfirming] = useState(false);
+  const [justFinished, setJustFinished] = useState<EnrichmentRequest | null>(null);
+  const runs = useEnrichmentRequests(enrichment.enabled, {
+    onFinished: (done) => {
+      setJustFinished(done[done.length - 1] ?? null);
+      setRefreshToken(Date.now()); // the list shows the new status and quality of what was just enriched
+    },
+  });
   const activeFilters = [status, category, issue].filter(Boolean).length + (sort === SORTS[0].value ? 0 : 1);
   const queryParameters = useMemo(
     () => ({
@@ -107,6 +124,42 @@ export function CatalogPage() {
   }, [templateMatches, tree.data]);
   const issueParameters = useMemo(() => ({ refresh_token: String(refreshToken) }), [refreshToken]);
   const issueCodes = useCatalogQuery('issue_codes', issueParameters);
+  const maxSelected = enrichment.maxProducts;
+  const selectable = (data ?? []).map((product) => product.ean).filter((ean) => !runs.open.has(ean));
+  const pageSelected = selectable.length > 0 && selectable.every((ean) => selected.includes(ean));
+  const toggle = (ean: string) =>
+    setSelected((current) =>
+      current.includes(ean)
+        ? current.filter((item) => item !== ean)
+        : current.length >= maxSelected
+          ? current
+          : [...current, ean]
+    );
+  const togglePage = () =>
+    setSelected((current) =>
+      pageSelected
+        ? current.filter((ean) => !selectable.includes(ean))
+        : [...current, ...selectable.filter((ean) => !current.includes(ean))].slice(0, maxSelected)
+    );
+  /** Ticking is for the products that can be enriched now; one already running cannot be picked again. */
+  const rowCheckbox = (product: { ean: string; display_title: string }) =>
+    enrichment.enabled ? (
+      <Checkbox
+        aria-label={t('enrichment:select.product', { title: product.display_title })}
+        checked={selected.includes(product.ean)}
+        className="relative z-10"
+        disabled={runs.open.has(product.ean) || (!selected.includes(product.ean) && selected.length >= maxSelected)}
+        title={runs.open.has(product.ean) ? t('enrichment:select.busy') : undefined}
+        onCheckedChange={() => toggle(product.ean)}
+      />
+    ) : null;
+  const runningBadge = (ean: string) =>
+    runs.open.has(ean) ? (
+      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground" role="status">
+        <Spinner className="h-3 w-3" />
+        {t('enrichment:status.RUNNING')}
+      </span>
+    ) : null;
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6">
@@ -227,6 +280,39 @@ export function CatalogPage() {
         </div>
       </section>
 
+      {enrichment.enabled ? <EnrichmentBanner justFinished={justFinished} requests={runs.requests} /> : null}
+
+      {selected.length > 0 ? (
+        <div
+          className="sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-md border bg-card p-3 text-sm shadow-sm"
+          role="region"
+          aria-label={t('enrichment:select.selected', { count: selected.length })}
+        >
+          <span className="font-medium">{t('enrichment:select.selected', { count: selected.length })}</span>
+          {selected.length >= maxSelected ? (
+            <span className="text-xs text-muted-foreground">{t('enrichment:select.limit', { max: maxSelected })}</span>
+          ) : null}
+          <div className="ml-auto flex items-center gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setSelected([])}>
+              {t('enrichment:action.clear')}
+            </Button>
+            <Button size="sm" onClick={() => setConfirming(true)}>
+              <Sparkles aria-hidden className="mr-2 h-4 w-4" />
+              {t('enrichment:action.enrichSelected', { count: selected.length })}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      <EnrichDialog
+        eans={confirming ? selected : []}
+        onClose={() => setConfirming(false)}
+        onStarted={(request) => {
+          runs.started(request);
+          setJustFinished(null);
+          setSelected([]);
+        }}
+      />
+
       {error && (
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
@@ -260,7 +346,8 @@ export function CatalogPage() {
                   key={`card-${product.ean}`}
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
+                    {rowCheckbox(product) ? <div className="mt-1">{rowCheckbox(product)}</div> : null}
+                    <div className="min-w-0 flex-1">
                       <Link
                         className="line-clamp-2 break-words font-medium after:absolute after:inset-0 focus-visible:outline-none after:focus-visible:ring-2 after:focus-visible:ring-inset after:focus-visible:ring-ring"
                         title={product.display_title}
@@ -288,6 +375,7 @@ export function CatalogPage() {
                     {product.review_status && DECISIONS.has(product.review_status) ? (
                       <StatusBadge status={product.review_status} />
                     ) : null}
+                    {runningBadge(product.ean)}
                     {product.status !== 'PENDING' ? (
                       <span className="text-xs text-muted-foreground">
                         {t('catalog:table.issueCounts', {
@@ -324,7 +412,19 @@ export function CatalogPage() {
               <Table className="table-fixed [&_[data-slot=badge]]:whitespace-normal [&_td]:whitespace-normal [&_th]:whitespace-normal">
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[31%] pl-4">{t('catalog:table.product')}</TableHead>
+                    {enrichment.enabled ? (
+                      <TableHead className="w-[4%] pl-4">
+                        <Checkbox
+                          aria-label={t('enrichment:select.page')}
+                          checked={pageSelected}
+                          disabled={selectable.length === 0}
+                          onCheckedChange={togglePage}
+                        />
+                      </TableHead>
+                    ) : null}
+                    <TableHead className={`${enrichment.enabled ? 'w-[27%]' : 'w-[31%] pl-4'}`}>
+                      {t('catalog:table.product')}
+                    </TableHead>
                     <TableHead className="w-[18%]">{t('catalog:table.category')}</TableHead>
                     <TableHead className="w-[17%]">{t('catalog:table.status')}</TableHead>
                     <TableHead className="w-[10%] text-right">
@@ -340,7 +440,8 @@ export function CatalogPage() {
                 <TableBody>
                   {data.map((product) => (
                     <TableRow className="relative" key={product.ean}>
-                      <TableCell className="min-w-0 overflow-hidden pl-4">
+                      {enrichment.enabled ? <TableCell className="pl-4">{rowCheckbox(product)}</TableCell> : null}
+                      <TableCell className={`min-w-0 overflow-hidden ${enrichment.enabled ? '' : 'pl-4'}`}>
                         <div className="min-w-0 overflow-hidden">
                           {/* the name is the row's link; its hit area covers the whole row */}
                           <Link
@@ -367,6 +468,7 @@ export function CatalogPage() {
                           {product.review_status && DECISIONS.has(product.review_status) ? (
                             <StatusBadge status={product.review_status} />
                           ) : null}
+                          {runningBadge(product.ean)}
                         </div>
                         {product.status !== 'PENDING' ? (
                           <p className="mt-1 text-xs text-muted-foreground">

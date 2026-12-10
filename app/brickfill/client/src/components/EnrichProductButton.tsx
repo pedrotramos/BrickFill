@@ -1,0 +1,65 @@
+import { useState } from 'react';
+import { Button, Spinner } from '@databricks/appkit-ui/react';
+import { CheckCircle2, ExternalLink, Sparkles } from 'lucide-react';
+import { useTranslation } from '../i18n/react';
+import { useAppConfig } from '../lib/app-config';
+import { isOpen, useEnrichmentRequests } from '../lib/enrichment';
+import { EnrichDialog } from './EnrichDialog';
+
+/**
+ * The product page's "Enrich" action: starts the enrichment job for this product and follows the run. When it
+ * finishes, `onFinished` reloads the page so the new content, evidence and issues show up.
+ */
+export function EnrichProductButton({
+  ean,
+  neverEnriched,
+  onFinished,
+}: {
+  ean: string;
+  neverEnriched: boolean;
+  onFinished: () => void;
+}) {
+  const { t } = useTranslation();
+  const { enrichment } = useAppConfig();
+  const [confirming, setConfirming] = useState(false);
+  const { requests, started } = useEnrichmentRequests(enrichment.enabled, { ean, onFinished: () => onFinished() });
+  if (!enrichment.enabled) return null;
+  const latest = requests[0];
+  const running = latest !== undefined && isOpen(latest);
+
+  return (
+    <>
+      {running ? (
+        <span aria-live="polite" className="inline-flex items-center gap-2 text-sm text-muted-foreground" role="status">
+          <Spinner className="h-4 w-4" />
+          {t(`enrichment:status.${latest.state}`)}
+          {latest.runUrl ? (
+            <a
+              className="inline-flex items-center gap-1 text-foreground underline-offset-4 hover:underline"
+              href={latest.runUrl}
+              rel="noreferrer"
+              target="_blank"
+            >
+              {t('enrichment:status.openRun')}
+              <ExternalLink aria-hidden className="h-3 w-3" />
+            </a>
+          ) : null}
+        </span>
+      ) : (
+        <>
+          {latest?.state === 'SUCCEEDED' ? (
+            <span className="inline-flex items-center gap-1 text-sm text-muted-foreground" role="status">
+              <CheckCircle2 aria-hidden className="h-4 w-4" />
+              {t('enrichment:status.SUCCEEDED')}
+            </span>
+          ) : null}
+          <Button size="sm" variant="outline" onClick={() => setConfirming(true)}>
+            <Sparkles aria-hidden className="mr-2 h-4 w-4" />
+            {neverEnriched ? t('enrichment:action.enrich') : t('enrichment:action.enrichAgain')}
+          </Button>
+        </>
+      )}
+      <EnrichDialog eans={confirming ? [ean] : []} onClose={() => setConfirming(false)} onStarted={started} />
+    </>
+  );
+}

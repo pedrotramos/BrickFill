@@ -9,6 +9,12 @@ versions the canonical data contract separately.
 
 ### Added
 
+- **Enrich from the app.** The catalog has a checkbox per product (and one for the page) and an **Enrich N selected**
+  action; the product page has an **Enrich** / **Enrich again** button. Both ask for confirmation, then start one run of
+  the enrichment job with the `ean` parameter, show that the products are being enriched, and refresh when the run
+  finishes. The app records who requested what (`enrichment_request`, audit events) and refuses a product that is
+  already in an open request. New app-bundle variables `enrichment_job_id` (off while `none`) and
+  `enrichment_max_products`; `grant_access` also gives the app `CAN_MANAGE_RUN` on the job.
 - **A real sample catalog for the dev target.** `brickfill_mock_source_data` now writes, by default, 1,296 real
   consumer-electronics and appliance products (real GTINs, brands and titles in Brazilian Portuguese, with
   Portuguese attribute names and vocabularies) instead of a generated fictional retailer, so a demo enrichment finds
