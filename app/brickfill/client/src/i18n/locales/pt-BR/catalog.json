@@ -7,6 +7,15 @@
     "searchPlaceholder": "GTIN, produto, marca ou categoria",
     "statusLabel": "Filtrar por status",
     "allStatuses": "Todos os status",
+    "reviewLabel": "Filtrar por revisão",
+    "allReviews": "Todas as revisões",
+    "review": {
+      "ENRICHED": "Já enriquecidos",
+      "APPROVED": "Aprovados",
+      "REJECTED": "Rejeitados",
+      "IN_REVIEW": "Em revisão",
+      "AWAITING": "Aguardando revisão"
+    },
     "categoryLabel": "Filtrar por categoria",
     "allCategories": "Todas as categorias",
     "issueLabel": "Filtrar por validação",
