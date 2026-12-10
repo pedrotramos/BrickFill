@@ -7,6 +7,8 @@ versions the canonical data contract separately.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-10
+
 ### Added
 
 - **Enrich from the app.** The catalog has a checkbox per product (and one for the page) and an **Enrich N selected**
@@ -207,7 +209,8 @@ First public release.
 - `scripts/replay_capture.py`: replays the evidence crops of a past run from its archived text maps, without credits.
 - CI on GitHub Actions (Python, app, bundles, secret scanning) and a tag-driven release workflow.
 
-[Unreleased]: https://github.com/pedrotramos/BrickFill/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/pedrotramos/BrickFill/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/pedrotramos/BrickFill/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/pedrotramos/BrickFill/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/pedrotramos/BrickFill/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/pedrotramos/BrickFill/compare/v0.2.0...v0.2.1
