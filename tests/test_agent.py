@@ -100,7 +100,19 @@ def run(monkeypatch, seed):
     monkeypatch.setattr(agent_module, "FirecrawlMCPClient", lambda *_args: mcp)
     monkeypatch.setattr(agent_module, "discover_sources_firecrawl", discover)
 
-    def run(answers: list[Message], definitions=(), structured: bool = False, rules=None):
+    def run(answers: list[Message], definitions=(), structured: bool = False, rules=None, native=None):
+        if native is not None:
+            # use_native_web_search: the discovery is real code over the fake system.ai.web_search session
+            monkeypatch.undo()
+            monkeypatch.setattr(agent_module, "FirecrawlMCPClient", lambda *_args: mcp)
+
+            class Session:
+                TOOL = "web_search"
+
+                def __new__(cls, _workspace):
+                    return native
+
+            monkeypatch.setattr(agent_module, "NativeWebSearch", Session)
         agent = CatalogResearchAgent.__new__(CatalogResearchAgent)
         agent.__dict__.update(
             model_endpoint="databricks-claude-sonnet-5-5",
@@ -111,11 +123,12 @@ def run(monkeypatch, seed):
             max_output_tokens=32000,
             max_prefetch_urls=5,
             capture_collector=None,
-            use_native_web_search=False,
+            use_native_web_search=native is not None,
             send_temperature=True,
             structured_output=structured,
             openai=ScriptedModel(answers),
         )
+        agent.workspace = None
         arguments = (seed, list(definitions)) if rules is None else (seed, list(definitions), rules)
         result = asyncio.run(agent.enrich(*arguments))
         return result, agent.openai.requests, mcp.calls
@@ -217,3 +230,58 @@ def test_title_formula_of_a_category_template_reaches_the_model(run):
     assert "leave out every part without one" in sent
     assert '"Key Features" (Power, Speeds)' in sent and "Use no other section" in sent
     assert "Always mention the warranty." in sent and "(version 3)" in sent
+
+
+class FakeNativeSearch:
+    """``system.ai.web_search`` session stand-in."""
+
+    TOOL = "web_search"
+
+    def __init__(self, fail: bool = False) -> None:
+        self.queries: list[str] = []
+        self.fail = fail
+
+    async def __aenter__(self) -> Self:
+        if self.fail:
+            raise RuntimeError("Managed Web Search is not enabled")
+        return self
+
+    async def __aexit__(self, *_exc: object) -> None:
+        return None
+
+    async def search(self, query: str) -> str:
+        self.queries.append(query)
+        return f"Result for {query}: {OFFICIAL_URL}"
+
+
+def web_search_call(query: str) -> Message:
+    arguments = json.dumps({"query": query})
+    return Message(
+        tool_calls=[{"id": "call_s", "type": "function", "function": {"name": "web_search", "arguments": arguments}}]
+    )
+
+
+def test_native_mode_searches_only_with_system_ai_web_search(run):
+    native = FakeNativeSearch()
+    result, requests, mcp_calls = run([web_search_call("acme x100 manual"), answer()], native=native)
+
+    # two discovery queries plus the model's own: all on system.ai.web_search, none on Firecrawl search
+    assert len(native.queries) == 3 and native.queries[-1] == "acme x100 manual"
+    assert "firecrawl_search" not in [name for name, _ in mcp_calls]
+    offered = [tool["function"]["name"] for tool in requests[0]["tools"]]
+    assert offered == ["firecrawl_scrape", "web_search"]
+    trace = result.research_trace
+    assert (trace.discovery_provider, trace.web_searches, trace.firecrawl_searches) == (
+        "system.ai.web_search",
+        3,
+        0,
+    )
+
+
+def test_native_mode_never_falls_back_to_firecrawl_search(run):
+    result, requests, mcp_calls = run([answer()], native=FakeNativeSearch(fail=True))
+
+    assert "firecrawl_search" not in [name for name, _ in mcp_calls]
+    assert [tool["function"]["name"] for tool in requests[0]["tools"]] == ["firecrawl_scrape"]
+    assert "Managed Web Search is not enabled" in (result.research_trace.discovery_error or "")
+    assert result.research_trace.firecrawl_searches == 0

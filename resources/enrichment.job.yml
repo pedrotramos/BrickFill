@@ -2,7 +2,7 @@ resources:
   jobs:
     brickfill_enrichment:
       name: BrickFill · Enrichment
-      description: Enriches the next batch of products that fits in the review queue. Discovers sources with Firecrawl search (or system.ai.web_search when use_native_web_search is true), extracts and captures evidence with Firecrawl, writes the content with a Foundation Model API endpoint in the configured language, validates every value and loads the results to Lakebase for the review app.
+      description: Enriches the next batch of products that fits in the review queue. Runs every search with Firecrawl search (or only with system.ai.web_search when use_native_web_search is true), extracts and captures evidence with Firecrawl, writes the content with a Foundation Model API endpoint in the configured language, validates every value and loads the results to Lakebase for the review app.
       max_concurrent_runs: 1
       budget_policy_id: ${var.budget_policy_id}
       timeout_seconds: 43200

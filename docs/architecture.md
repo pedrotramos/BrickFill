@@ -35,7 +35,10 @@ Complete a retailer's product catalog with content and attributes that carry **v
    - With a market, the search is localized (`location`/`country`) when the tool's schema supports it.
    - Candidate URLs are canonicalized and ranked by GTIN and product name in the URL, brand, and source type. The
      market's marketplaces are deprioritized and social networks go last.
-   - `use_native_web_search: "true"` sends the queries to `system.ai.web_search` instead (not available on Azure).
+   - `use_native_web_search: "true"` runs **every** search on `system.ai.web_search` instead: the two discovery queries
+     and the searches the agent makes itself. Firecrawl then only extracts pages; it never searches, and a failure of
+     Managed Web Search is reported in the research trace, never retried on Firecrawl. The job checks the workspace
+     before any paid request and fails fast when `system.ai.web_search` is not usable (not available on Azure).
    - A search result is only used for discovery and never becomes evidence.
 5. **Research by the agent.**
    - **Pages:** the model receives the pre-extracted pages as markdown (up to 30,000 characters each). It has two

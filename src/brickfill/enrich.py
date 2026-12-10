@@ -440,7 +440,9 @@ def research(
 
     async def run_all():
         semaphore = asyncio.Semaphore(max(1, concurrency))
-        # fails the run before any Firecrawl credit is spent when the endpoint rejects the request shape
+        # fails the run before any Firecrawl credit is spent when the endpoint rejects the request shape, or when
+        # use_native_web_search is on and the workspace cannot serve system.ai.web_search (no Firecrawl fallback)
+        await agent.check_search()
         await agent.check_model()
         async with collector:
             return await asyncio.gather(

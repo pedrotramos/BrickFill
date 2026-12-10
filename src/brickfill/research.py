@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Self
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from databricks.sdk import WorkspaceClient
@@ -151,20 +151,60 @@ def build_discovery_queries(seed: ProductSeed) -> list[str]:
     return [f'"{seed.ean}"', product]
 
 
+class NativeWebSearch:
+    """The ``system.ai.web_search`` MCP session of one product: the discovery and the model's own searches share it.
+
+    When a deployment sets ``use_native_web_search``, this is the **only** search path: Firecrawl is then used to
+    extract pages, never to search, and a failure here is reported instead of falling back to Firecrawl search.
+    """
+
+    TOOL = "web_search"
+
+    def __init__(self, workspace_client: WorkspaceClient) -> None:
+        self._client = DatabricksMCPClient(NATIVE_WEB_SEARCH, workspace_client)
+
+    async def __aenter__(self) -> Self:
+        await self._client.__aenter__()
+        tools = await self._client.tools()
+        if self.TOOL not in {tool.name for tool in tools}:
+            await self._client.__aexit__(None, None, None)
+            raise RuntimeError(f"{NATIVE_WEB_SEARCH} did not publish the {self.TOOL} tool")
+        return self
+
+    async def __aexit__(self, *exc: object) -> None:
+        await self._client.__aexit__(*exc)
+
+    async def search(self, query: str) -> str:
+        return await self._client.call(self.TOOL, {"query": query})
+
+
+async def check_native_web_search(workspace_client: WorkspaceClient) -> None:
+    """Fails fast, before any paid request, when the workspace cannot serve ``system.ai.web_search``."""
+    try:
+        async with NativeWebSearch(workspace_client):
+            return
+    except Exception as exc:
+        raise RuntimeError(
+            f"use_native_web_search is on, but {NATIVE_WEB_SEARCH} is not usable in this workspace "
+            f"({type(exc).__name__}: {str(exc)[:300]}). Firecrawl search is never used as a fallback in this mode: "
+            'enable Managed Web Search for the job\'s identity, or set use_native_web_search to "false".'
+        ) from exc
+
+
 async def discover_sources(
     seed: ProductSeed,
     workspace_client: WorkspaceClient,
     maximum_urls: int = 5,
     market: MarketPack | None = None,
+    search: NativeWebSearch | None = None,
 ) -> DiscoveryReport:
     queries = build_discovery_queries(seed)
     responses: list[str] = []
-    async with DatabricksMCPClient("system.ai.web_search", workspace_client) as client:
-        tools = await client.tools()
-        if "web_search" not in {tool.name for tool in tools}:
-            raise RuntimeError("system.ai.web_search did not publish the web_search tool")
-        for query in queries:
-            responses.append(await client.call("web_search", {"query": query}))
+    if search is not None:
+        responses = [await search.search(query) for query in queries]
+    else:
+        async with NativeWebSearch(workspace_client) as own:
+            responses = [await own.search(query) for query in queries]
     return DiscoveryReport(
         queries=queries,
         responses=responses,

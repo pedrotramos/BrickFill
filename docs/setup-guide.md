@@ -80,8 +80,13 @@ The workspace needs Unity Catalog, serverless Jobs, Databricks Apps and Lakebase
 > With `market` set, searches and scrapes are localized to that market's country and languages when the Firecrawl
 > MCP tools accept those options.
 >
-> `system.ai.web_search` (`"true"`) is billed as Model Serving. Nothing else changes: extraction, screenshots and
-> crops work the same, and only an extracted page becomes evidence.
+> `system.ai.web_search` (`"true"`) is billed as Model Serving. Use it when the customer does not want an external
+> search provider. Every search of the run then goes through it, both the discovery and the ones the agent makes
+> within its 3 rounds; Firecrawl is used only to extract pages, take screenshots and crop evidence. There is no
+> silent fallback: the job checks `system.ai.web_search` before spending anything and fails with an explicit message
+> when the workspace cannot serve it. The choice is a deployment variable (`--var use_native_web_search=true`, or in
+> `.databricks/bundle/<target>/variable-overrides.json`); a single run can override it with the job parameter of the
+> same name. Only an extracted page becomes evidence.
 
 ### 1.2 Identities and groups
 
