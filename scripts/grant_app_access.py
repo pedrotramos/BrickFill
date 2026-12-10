@@ -9,6 +9,9 @@ USAGE / SELECT on the results schema loaded by the job and on the schema of the 
 no Unity Catalog table: its Volumes come from the app's resources, and the schema it writes (brickfill_app) needs
 nothing, because the app creates and owns it. The identity running this script must be able to grant these privileges
 (Lakebase project owner or databricks_superuser).
+
+When ENRICHMENT_JOB_ID is set (bundle variable enrichment_job_id), it also gives the app CAN_MANAGE_RUN on the
+enrichment job, so the Enrich buttons can start it. The identity running the script must manage that job.
 """
 
 from __future__ import annotations
@@ -18,6 +21,8 @@ import re
 
 import psycopg
 from databricks.sdk import WorkspaceClient
+from databricks.sdk.service.jobs import JobAccessControlRequest as AccessControlRequest
+from databricks.sdk.service.jobs import JobPermissionLevel
 
 # Self-contained on purpose: most of the brickfill package imports the Databricks runtime (spark), which is not
 # available on the operator's machine. The SQL below mirrors lakebase_load.grant_statements.
@@ -56,6 +61,21 @@ def _required(name: str) -> str:
     return value
 
 
+def grant_enrichment_job(workspace: WorkspaceClient, principal: str) -> None:
+    """CAN_MANAGE_RUN on the enrichment job, so the Enrich buttons of the app can start it (additive, idempotent)."""
+    job_id = os.environ.get("ENRICHMENT_JOB_ID", "").strip()
+    if not job_id or job_id.lower() == "none":
+        print("Enrichment job: ENRICHMENT_JOB_ID is not set; the Enrich buttons stay hidden")
+        return
+    workspace.jobs.update_permissions(
+        job_id,
+        access_control_list=[
+            AccessControlRequest(service_principal_name=principal, permission_level=JobPermissionLevel.CAN_MANAGE_RUN)
+        ],
+    )
+    print(f"Enrichment job {job_id}: CAN_MANAGE_RUN")
+
+
 def main() -> None:
     workspace = WorkspaceClient()
     app = workspace.apps.get(_required("APP_NAME"))
@@ -76,6 +96,7 @@ def main() -> None:
                 connection.execute(statement)
             print(f"Lakebase: USAGE, SELECT on schema {name}")
         connection.commit()
+    grant_enrichment_job(workspace, principal)
     print("Done. Restart the app if it was started before these grants: databricks bundle run app")
 
 

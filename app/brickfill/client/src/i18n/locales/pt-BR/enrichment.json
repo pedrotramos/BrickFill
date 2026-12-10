@@ -1,0 +1,47 @@
+{
+  "action": {
+    "enrich": "Enriquecer",
+    "enrichAgain": "Enriquecer de novo",
+    "enrichSelected_one": "Enriquecer {{count}} selecionado",
+    "enrichSelected_other": "Enriquecer {{count}} selecionados",
+    "clear": "Limpar seleção"
+  },
+  "select": {
+    "product": "Selecionar {{title}}",
+    "page": "Selecionar todos os produtos desta página",
+    "selected_one": "{{count}} produto selecionado",
+    "selected_other": "{{count}} produtos selecionados",
+    "limit": "No máximo {{max}} produtos por solicitação.",
+    "busy": "Já está sendo enriquecido"
+  },
+  "dialog": {
+    "title_one": "Enriquecer {{count}} produto?",
+    "title_other": "Enriquecer {{count}} produtos?",
+    "description": "Isso inicia uma execução do job de enriquecimento do BrickFill para estes produtos. Ele pesquisa na web, captura as evidências e escreve o conteúdo de novo; os resultados ficam aguardando revisão.",
+    "cost": "Cada produto usa tokens do modelo e créditos do Firecrawl para extrair e capturar as fontes (cerca de 5–10 por produto); a busca é cobrada conforme a configuração desta implantação.",
+    "queue": "Uma execução por vez: se houver outra em andamento, esta aguarda a vez.",
+    "confirm": "Iniciar enriquecimento",
+    "cancel": "Cancelar",
+    "starting": "Iniciando…"
+  },
+  "status": {
+    "QUEUED": "Aguardando para iniciar",
+    "RUNNING": "Enriquecendo",
+    "SUCCEEDED": "Enriquecimento concluído",
+    "FAILED": "Enriquecimento com falha",
+    "openRun": "Abrir a execução",
+    "requestedBy": "Solicitado por {{who}}"
+  },
+  "banner": {
+    "title_one": "{{count}} produto está sendo enriquecido",
+    "title_other": "{{count}} produtos estão sendo enriquecidos",
+    "description": "A lista se atualiza sozinha quando a execução termina. Você pode continuar trabalhando.",
+    "finished": "Enriquecimento concluído. O novo conteúdo está pronto para revisão.",
+    "failed": "A execução do enriquecimento falhou. Abra a execução para ver o motivo."
+  },
+  "product": {
+    "inProgress": "Este produto está sendo enriquecido. A página se atualiza sozinha quando a execução termina.",
+    "finished": "Enriquecimento concluído: recarregue para ver o novo conteúdo.",
+    "reload": "Recarregar"
+  }
+}

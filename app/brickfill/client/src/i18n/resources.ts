@@ -2,8 +2,11 @@ import enAttributes from './locales/en/attributes.json';
 import esAttributes from './locales/es/attributes.json';
 import ptAttributes from './locales/pt-BR/attributes.json';
 import enInstructions from './locales/en/instructions.json';
+import enEnrichment from './locales/en/enrichment.json';
 import esInstructions from './locales/es/instructions.json';
+import esEnrichment from './locales/es/enrichment.json';
 import ptInstructions from './locales/pt-BR/instructions.json';
+import ptEnrichment from './locales/pt-BR/enrichment.json';
 import enTemplates from './locales/en/templates.json';
 import esTemplates from './locales/es/templates.json';
 import ptTemplates from './locales/pt-BR/templates.json';
@@ -45,6 +48,7 @@ export const NAMESPACES = [
   'templates',
   'attributes',
   'instructions',
+  'enrichment',
 ] as const;
 
 export const resources: Resources = {
@@ -60,6 +64,7 @@ export const resources: Resources = {
     templates: enTemplates,
     attributes: enAttributes,
     instructions: enInstructions,
+    enrichment: enEnrichment,
   },
   'pt-BR': {
     common: ptCommon,
@@ -73,6 +78,7 @@ export const resources: Resources = {
     templates: ptTemplates,
     attributes: ptAttributes,
     instructions: ptInstructions,
+    enrichment: ptEnrichment,
   },
   es: {
     common: esCommon,
@@ -86,5 +92,6 @@ export const resources: Resources = {
     templates: esTemplates,
     attributes: esAttributes,
     instructions: esInstructions,
+    enrichment: esEnrichment,
   },
 };

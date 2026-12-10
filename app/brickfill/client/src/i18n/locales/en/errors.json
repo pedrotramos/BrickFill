@@ -48,5 +48,10 @@
   "REQUIREMENTS_LOAD_FAILED": "Could not load the attribute requirements.",
   "REQUIREMENT_SAVE_FAILED": "Could not save the attribute requirement.",
   "REQUIREMENT_VERSION_CONFLICT": "Someone else changed this attribute requirement. Reload and try again.",
-  "INVALID_REQUIREMENT": "Invalid attribute requirement."
+  "INVALID_REQUIREMENT": "Invalid attribute requirement.",
+  "ENRICHMENT_DISABLED": "Enrichment from the app is not set up in this deployment. Ask an admin to set the enrichment job id.",
+  "ENRICHMENT_TOO_MANY": "Too many products selected for one request.",
+  "ENRICHMENT_IN_PROGRESS": "One of these products is already being enriched. Wait for that run to finish.",
+  "ENRICHMENT_START_FAILED": "The enrichment job could not be started. Check that the app may run it (bundle run grant_access) and try again.",
+  "ENRICHMENT_LOAD_FAILED": "The enrichment requests could not be loaded."
 }

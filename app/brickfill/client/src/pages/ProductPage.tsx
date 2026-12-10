@@ -64,6 +64,7 @@ import {
   type AttributeView,
   type EvidenceReference,
 } from '../components/AttributeSheet';
+import { EnrichProductButton } from '../components/EnrichProductButton';
 import { RefreshButton } from '../components/PageHeader';
 import { QualityInfo } from '../components/QualityInfo';
 import { StatusBadge, ToneBadge } from '../components/StatusBadge';
@@ -643,6 +644,7 @@ export function ProductPage() {
           </Link>
         </Button>
         <div className="order-last flex w-full flex-wrap items-center gap-2 md:order-none md:ml-auto md:w-auto">
+          <EnrichProductButton ean={ean} neverEnriched={product.status === 'PENDING'} onFinished={refresh} />
           <RefreshButton busy={refreshing} label={t('product:refresh')} onClick={refresh} />
           {nextProduct ? (
             <Button asChild size="sm" title={nextProduct.display_title}>

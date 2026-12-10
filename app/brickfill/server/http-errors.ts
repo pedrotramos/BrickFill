@@ -53,6 +53,12 @@ export const ERROR_MESSAGES = {
   REQUIREMENT_SAVE_FAILED: 'Could not save the attribute requirement.',
   REQUIREMENT_VERSION_CONFLICT: 'Someone else changed this attribute requirement. Reload and try again.',
   INVALID_REQUIREMENT: 'Invalid attribute requirement.',
+  ENRICHMENT_DISABLED: 'Enrichment from the app is not set up in this deployment (the enrichment job id is missing).',
+  ENRICHMENT_TOO_MANY: 'Too many products selected.',
+  ENRICHMENT_IN_PROGRESS: 'One of these products is already being enriched. Wait for that run to finish.',
+  ENRICHMENT_START_FAILED:
+    'Could not start the enrichment job. Check that the app may run it (bundle run grant_access) and try again.',
+  ENRICHMENT_LOAD_FAILED: 'Could not load the enrichment requests.',
   NOT_FOUND: 'Not found.',
   INTERNAL_ERROR: 'Unexpected error.',
 } as const;

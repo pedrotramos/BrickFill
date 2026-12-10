@@ -628,6 +628,29 @@ The `grant_access` script (`scripts/grant_app_access.py`) gives the app SP read 
 on the Lakebase schemas `enrichment` and `brickfill_serving`. The app reads no Unity Catalog table; its Volume access
 comes from the app's resources.
 
+### Enrich from the app
+
+The catalog (tick one or more products) and the product page have an **Enrich** button. It starts one run of the
+`BrickFill · Enrichment` job with the `ean` parameter, so a run from the app and the scheduled batch share the same
+code, evidence rules, load to Lakebase and review queue. The app records who asked, for which products and which run
+(table `enrichment_request` and the audit trail of each product) and follows the run until it finishes.
+
+It is off until the app knows the job:
+
+```bash
+cd <repo root>
+databricks bundle summary -t prod --profile <PROFILE>        # resources.jobs.brickfill_enrichment.id
+cd app/brickfill
+# set enrichment_job_id (and, optionally, enrichment_max_products, 50 by default) in targets.prod.variables
+databricks bundle deploy -t prod --profile <PROFILE>
+databricks bundle run grant_access -t prod --profile <PROFILE>   # also gives the app SP CAN_MANAGE_RUN on that job
+```
+
+Each run spends model tokens and Firecrawl credits (or, with `use_native_web_search`, `system.ai.web_search`), so the
+button asks for confirmation, one request enriches at most `enrichment_max_products` products, and a product that is
+already in an open request cannot be requested again. Runs are queued one at a time by the job (`max_concurrent_runs`
+is 1), so a second request waits for the first.
+
 If it warns that a Lakebase schema doesn't exist yet, run the job (step 7) or wait for the sync, then repeat the
 command. The tables the app writes (`brickfill_app`) need no grant: the app creates and owns them.
 

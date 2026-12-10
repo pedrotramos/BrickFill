@@ -5,6 +5,7 @@ import { setupLakebaseQueryRoutes } from './routes/lakebase-query-routes';
 import { setupAgentInstructionsRoutes } from './routes/agent-instructions-routes';
 import { setupAttributeRequirementRoutes } from './routes/attribute-requirements-routes';
 import { setupCategoryTemplateRoutes } from './routes/category-templates-routes';
+import { setupEnrichmentRoutes } from './routes/enrichment-routes';
 import { setupSettingsRoutes } from './routes/settings-routes';
 import { createEvidenceReadPolicy, resolveEvidenceVolumePath } from './evidence-policy';
 import { MAX_SCREENSHOT_BYTES, createManualEvidencePolicy } from './manual-evidence';
@@ -43,6 +44,7 @@ createApp({
     await setupCategoryTemplateRoutes(appkit);
     await setupAttributeRequirementRoutes(appkit);
     await setupAgentInstructionsRoutes(appkit);
+    await setupEnrichmentRoutes(appkit);
     setupLakebaseQueryRoutes(appkit);
   },
 }).catch(console.error);

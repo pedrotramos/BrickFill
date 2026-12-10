@@ -1,0 +1,62 @@
+import { Alert, AlertDescription, AlertTitle, Spinner } from '@databricks/appkit-ui/react';
+import { AlertCircle, CheckCircle2, ExternalLink } from 'lucide-react';
+import { useTranslation } from '../i18n/react';
+import { isOpen, type EnrichmentRequest } from '../lib/enrichment';
+
+/** Above the catalog: what the open requests are doing, and the outcome of the last one that just finished. */
+export function EnrichmentBanner({
+  requests,
+  justFinished,
+}: {
+  requests: EnrichmentRequest[];
+  justFinished: EnrichmentRequest | null;
+}) {
+  const { t } = useTranslation();
+  const open = requests.filter(isOpen);
+  const products = new Set(open.flatMap((request) => request.eans)).size;
+  const runUrl = open.find((request) => request.runUrl)?.runUrl ?? null;
+
+  if (open.length) {
+    return (
+      <Alert aria-live="polite" role="status">
+        <Spinner className="h-4 w-4" />
+        <AlertTitle>{t('enrichment:banner.title', { count: products })}</AlertTitle>
+        <AlertDescription>
+          {t('enrichment:banner.description')}
+          {runUrl ? (
+            <a
+              className="ml-2 inline-flex items-center gap-1 underline underline-offset-4"
+              href={runUrl}
+              rel="noreferrer"
+              target="_blank"
+            >
+              {t('enrichment:status.openRun')}
+              <ExternalLink aria-hidden className="h-3 w-3" />
+            </a>
+          ) : null}
+        </AlertDescription>
+      </Alert>
+    );
+  }
+  if (!justFinished) return null;
+  const failed = justFinished.state === 'FAILED';
+  return (
+    <Alert aria-live="polite" role="status" variant={failed ? 'destructive' : 'default'}>
+      {failed ? <AlertCircle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
+      <AlertDescription>
+        {failed ? t('enrichment:banner.failed') : t('enrichment:banner.finished')}
+        {failed && justFinished.runUrl ? (
+          <a
+            className="ml-2 inline-flex items-center gap-1 underline underline-offset-4"
+            href={justFinished.runUrl}
+            rel="noreferrer"
+            target="_blank"
+          >
+            {t('enrichment:status.openRun')}
+            <ExternalLink aria-hidden className="h-3 w-3" />
+          </a>
+        ) : null}
+      </AlertDescription>
+    </Alert>
+  );
+}

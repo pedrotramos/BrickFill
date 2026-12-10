@@ -1,3 +1,4 @@
+import { readEnrichmentConfig } from './enrichment-job';
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /** UI languages shipped with the client bundle. */
@@ -70,6 +71,8 @@ export function readInstructionEditors(env: NodeJS.ProcessEnv = process.env): Se
 }
 
 export interface PublicConfig {
+  /** Enrichment from the screens: on when the app knows the job; the most products one request may enrich. */
+  enrichment: { enabled: boolean; maxProducts: number };
   uiDefaultLanguage: string;
   contentLanguageDefault: string;
   brand: {
@@ -90,7 +93,9 @@ export function readPublicConfig(env: NodeJS.ProcessEnv = process.env): PublicCo
   const language = optional(env.UI_DEFAULT_LANGUAGE);
   const accent = optional(env.BRAND_ACCENT_COLOR);
   const customerName = optional(env.BRAND_CUSTOMER_NAME);
+  const enrichment = readEnrichmentConfig(env);
   return {
+    enrichment: { enabled: enrichment.jobId !== null, maxProducts: enrichment.maxProducts },
     uiDefaultLanguage: language && (UI_LANGUAGES as readonly string[]).includes(language) ? language : 'en',
     contentLanguageDefault: readSettingsDefaults(env).contentLanguage,
     brand: {
