@@ -401,3 +401,68 @@ def test_a_real_loopback_server_is_never_contacted(loopback):
         sock.sendall(b"GET /control HTTP/1.0\r\n\r\n")
         sock.recv(1024)
     assert hits == ["/control"]
+
+
+@pytest.fixture
+def proxy_stub():
+    """A local TCP listener that counts every connection (a proxy would get a CONNECT, not a GET)."""
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(8)
+    listener.settimeout(0.1)
+    connections: list[int] = []
+    stop = threading.Event()
+
+    def serve():
+        while not stop.is_set():
+            try:
+                conn, _ = listener.accept()
+            except OSError:
+                continue
+            connections.append(1)
+            conn.close()
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    yield listener.getsockname()[1], connections
+    stop.set()
+    thread.join(timeout=5)
+    listener.close()
+
+
+def test_environment_proxies_are_never_honored_for_a_passed_client(proxy_stub, monkeypatch):
+    """HTTPS_PROXY set and a default client (as the collector builds it, so it mounts the proxy): the proxy, a real
+    local listener, never sees a connection; the request goes to the pinned address instead."""
+    proxy_port, connections = proxy_stub
+    for name in ("HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"):
+        monkeypatch.setenv(name, f"http://127.0.0.1:{proxy_port}")
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    monkeypatch.delenv("no_proxy", raising=False)
+
+    async def go():
+        async with httpx.AsyncClient(timeout=1) as http:
+            assert http._mounts, "the test needs a client that honors the environment proxy"
+            return await fetch_public(
+                URL,
+                max_bytes=10_000,
+                timeout=0.2,
+                allow_content_types=IMAGES,
+                resolve=public_dns,
+                client=http,
+                deadline=1,
+            )
+
+    with pytest.raises(FetchRefused):  # nothing answers on the pinned (unroutable) address
+        run(go())
+    assert connections == []
+
+
+def test_a_client_of_our_own_ignores_the_environment_proxy(proxy_stub, monkeypatch):
+    port, hits = proxy_stub
+    monkeypatch.setenv("HTTPS_PROXY", f"http://127.0.0.1:{port}")
+    monkeypatch.setenv("https_proxy", f"http://127.0.0.1:{port}")
+    with pytest.raises(FetchRefused):  # nothing listens on the (unroutable) pinned address within the deadline
+        run(
+            fetch_public(URL, max_bytes=10_000, timeout=0.2, allow_content_types=IMAGES, resolve=public_dns, deadline=1)
+        )
+    assert hits == []
