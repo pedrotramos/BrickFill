@@ -8,7 +8,7 @@ readme = "README.md"
 requires-python = ">=3.11,<3.13"
 dependencies = [
   "databricks-sdk[openai]>=0.81.0,<1",
-  "mcp>=1.30,<2",
+  "mcp>=1.30,<3",
   "httpx>=0.28,<1",
   "Pillow>=13,<14",
   "pydantic>=2.11,<3",
