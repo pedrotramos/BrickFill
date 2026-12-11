@@ -9,10 +9,10 @@ import threading
 from typing import ClassVar
 
 import httpx
-from brickfill.images.fetch import FetchOutcome, fetch_image, fetch_many
 from fixtures.images import generated as gen
 
 from brickfill.images import fetch as fetch_mod
+from brickfill.images.fetch import FetchOutcome, fetch_image, fetch_many
 
 PUBLIC_IP = "93.184.215.14"
 URL = "https://cdn.example.com/p/a.jpg?token=SECRET123"
@@ -220,3 +220,97 @@ def test_fetch_many_time_budget_spent_marks_the_rest():
 
 def test_fetch_many_empty_input():
     assert run(fetch_many([])) == []
+
+
+# --- QA FAIL on 176f656: one absolute product deadline, failed reads charged, partial streams ------------------------
+
+
+def partial_stream(size: int, hits: list[int]):
+    """A response that sends ``size`` bytes of JPEG and then drops the connection."""
+
+    async def body():
+        hits.append(1)
+        yield JPEG[:size]
+        raise httpx.ReadError("connection reset")
+
+    return body
+
+
+def test_product_deadline_is_absolute_across_retries_and_backoff():
+    hits = []
+
+    async def slow_503(request):
+        hits.append(1)
+        await asyncio.sleep(0.15)
+        return httpx.Response(503)
+
+    loop_started = asyncio.new_event_loop()
+    try:
+        t0 = loop_started.time()
+        outs = loop_started.run_until_complete(
+            fetch_many([URL], resolve=public, client=client(slow_503), retries=5, backoff=0.2, budget_seconds=0.4)
+        )
+        elapsed = loop_started.time() - t0
+    finally:
+        loop_started.close()
+    assert outs[0].error_code == "IMG_FETCH_BUDGET"
+    assert elapsed < 0.4 + 0.15  # never a fresh 0.4 s per attempt, never a backoff past the deadline
+    assert len(hits) <= 2
+
+
+def test_backoff_never_sleeps_past_the_deadline():
+    def down(request):
+        return httpx.Response(503)
+
+    loop = asyncio.new_event_loop()
+    try:
+        t0 = loop.time()
+        out = loop.run_until_complete(
+            fetch_image(URL, resolve=public, client=client(down), retries=3, backoff=5.0, deadline=0.2)
+        )
+        elapsed = loop.time() - t0
+    finally:
+        loop.close()
+    assert out.error_code == "IMG_FETCH_BUDGET"
+    assert elapsed < 0.5
+
+
+def test_failed_partial_reads_count_against_the_product_byte_budget():
+    hits: list[int] = []
+
+    def handler(request):
+        return httpx.Response(200, content=partial_stream(100, hits)())
+
+    urls = [f"https://cdn.example.com/{i}.jpg" for i in range(12)]
+    outs = run(fetch_many(urls, resolve=public, client=client(handler), concurrency=1, retries=0, max_total_bytes=1000))
+    assert outs[-1].error_code == "IMG_FETCH_BUDGET"
+    assert sum(o.received for o in outs) <= 1000
+    assert len(hits) <= 10  # 100 bytes each: the budget allows ten reads at most
+
+
+def test_retried_partial_reads_are_all_charged():
+    hits: list[int] = []
+
+    def handler(request):
+        return httpx.Response(200, content=partial_stream(100, hits)())
+
+    out = run(fetch_image(URL, resolve=public, client=client(handler), retries=2, backoff=0))
+    assert out.error_code == "IMG_FETCH_FAILED"
+    assert len(hits) == 3 and out.received == 300
+
+
+def test_net_guard_reports_bytes_received_on_a_failed_read():
+    from brickfill.net_guard import FetchRefused, fetch_public
+
+    hits: list[int] = []
+
+    def handler(request):
+        return httpx.Response(200, content=partial_stream(100, hits)())
+
+    try:
+        run(fetch_public(URL, 10_000, 5.0, frozenset({"jpeg"}), resolve=public, client=client(handler)))
+    except FetchRefused as exc:
+        assert exc.received == 100
+    else:
+        raise AssertionError("a dropped connection must be refused")
+    assert FetchRefused("plain").received == 0  # backward compatible: existing raisers need no change

@@ -239,3 +239,11 @@ def pixel_bomb_png(width: int = 10000, height: int = 8000) -> bytes:
     body = b"".join(comp.compress(row) for _ in range(height)) + comp.flush()
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", body) + chunk(b"IEND", b"")
+
+
+def mpo_two_frames() -> bytes:
+    """A two-frame MPO (the multi-picture JPEG some cameras write): frames > 1, so it must be refused."""
+    out = io.BytesIO()
+    first, second = draw_product(size=(700, 700)), draw_product(OFF_WHITE, size=(700, 700))
+    first.save(out, "MPO", save_all=True, append_images=[second], quality=90)
+    return out.getvalue()

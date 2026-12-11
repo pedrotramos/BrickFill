@@ -213,3 +213,11 @@ def test_palette_png_with_transparency_is_flattened_on_white():
 def test_unusable_icc_profile_is_ignored_not_fatal():
     data = gen.jpeg(gen.draw_product(), icc_profile=b"garbage-not-a-profile" * 10)
     assert measure_image(data).width == 1200
+
+
+def test_multi_frame_mpo_is_rejected_like_any_multi_frame_image():
+    data = gen.mpo_two_frames()
+    assert Image.open(io.BytesIO(data)).format == "MPO"
+    with pytest.raises(ImageRejected) as exc:
+        measure_image(data)
+    assert exc.value.code == "IMG_ANIMATED"
