@@ -210,7 +210,7 @@ variables; set them in `app.yaml` only when needed) adjust this:
 | Env | Default | Effect |
 | --- | --- | --- |
 | `CSP_MODE` | `enforce` | `report-only` sends the policy as `Content-Security-Policy-Report-Only`, so the browser reports violations in its console without blocking anything. Any other value enforces |
-| `SECURITY_ALLOWED_ORIGINS` | unset | Comma-separated extra origins (`https://host[:port]`) whose writes are accepted, for a proxy or alias that changes the `Host` the app sees. The app's own origin never needs to be listed |
+| `SECURITY_ALLOWED_ORIGINS` | unset | Comma-separated extra origins whose writes are accepted, for a proxy or alias that changes the `Host` the app sees. Each entry is a bare origin, `https://host[:port]` (no path, no trailing slash), compared exactly with the browser's `Origin`, scheme and port included; an entry in any other form is ignored. The app's own origin never needs to be listed |
 
 The customer logo of `BRAND_CUSTOMER_LOGO_URL` is allowed as an image source only when it is an `https` URL; a
 same-origin path needs nothing.

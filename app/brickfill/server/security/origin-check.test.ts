@@ -154,6 +154,14 @@ describe('originCheck', () => {
     expect(run({ method: 'POST', headers: { ...plain, Origin: 'https://brickfill.example.com' } }).status).toBe(403);
   });
 
+  it('normalizes the Host header (case, default port) and refuses a Host that is not a bare host', () => {
+    const origin = 'https://brickfill.example.com';
+    expect(run({ method: 'POST', headers: { Host: 'BrickFill.example.com:443', Origin: origin } }).next).toBe(true);
+    for (const host of ['brickfill.example.com/x', 'u@brickfill.example.com', 'brickfill.example.com:8443']) {
+      expect(run({ method: 'POST', headers: { Host: host, Origin: origin } }).status, host).toBe(403);
+    }
+  });
+
   it('accepts a loopback Origin only in development', () => {
     const headers = { Host: 'localhost:8000', Origin: 'http://localhost:5173' };
     expect(run({ method: 'POST', headers }, { NODE_ENV: 'development' }).next).toBe(true);

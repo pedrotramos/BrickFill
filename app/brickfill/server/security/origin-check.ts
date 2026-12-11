@@ -11,10 +11,34 @@ export function isUploadRoute(method: string, path: string): boolean {
   return method === 'POST' && UPLOAD_ROUTE.test(path);
 }
 
-function hostOf(origin: string): string | null {
+const WEB_SCHEMES = new Set(['https:', 'http:']);
+
+/**
+ * The value when it is exactly a serialized web origin (`scheme://host[:port]`, as a browser sends it), else null:
+ * a path, query, fragment, credentials, trailing slash, default port, upper case or `null` all fail, because the
+ * parsed `.origin` would differ from the text.
+ */
+export function exactOrigin(value: string | undefined): string | null {
+  if (!value) return null;
   try {
-    const url = new URL(origin);
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url.host : null;
+    const url = new URL(value);
+    return WEB_SCHEMES.has(url.protocol) && url.origin === value ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+const DEFAULT_PORTS: Record<string, string> = { 'https:': '443', 'http:': '80' };
+
+/**
+ * The origin of `scheme://host` (host lower-cased, default port dropped), or null when the Host header is anything
+ * but a host and optional port (a path, credentials or other junk would otherwise parse to some other host).
+ */
+function originOf(scheme: string, host: string): string | null {
+  try {
+    const url = new URL(`${scheme}//${host}`);
+    const given = host.toLowerCase();
+    return given === url.host || given === `${url.host}:${DEFAULT_PORTS[scheme]}` ? url.origin : null;
   } catch {
     return null;
   }
@@ -26,35 +50,41 @@ function first(value: string | undefined): string | undefined {
 
 /**
  * CSRF defence for every request that changes something. A browser always sends Sec-Fetch-Site (cross-site is
- * refused) and, on writes, Origin (must be this app). Clients that send neither (scripts, curl) are not a CSRF
- * vector and pass. The upload route also needs the X-BrickFill-Upload header, which a plain HTML form cannot send.
+ * refused) and, on writes, Origin (must be exactly this app's origin). Clients that send neither (scripts, curl) are
+ * not a CSRF vector and pass. The upload route also needs the X-BrickFill-Upload header, which a plain HTML form
+ * cannot send.
  *
- * SECURITY_ALLOWED_ORIGINS (comma-separated origins) names extra legitimate origins, for a proxy that rewrites Host.
+ * The app's own origin is the request's X-Forwarded-Host (else Host) with the scheme of X-Forwarded-Proto; without
+ * that header it is https (also http in development). SECURITY_ALLOWED_ORIGINS (comma-separated bare origins,
+ * `https://host[:port]`) names extra legitimate origins, compared exactly; an entry that is not a bare origin is
+ * ignored.
  */
 export function originCheck(env: NodeJS.ProcessEnv = process.env): RequestHandler {
   const extra = new Set(
     (env.SECURITY_ALLOWED_ORIGINS ?? '')
       .split(',')
-      .map((item) => hostOf(item.trim()))
+      .map((item) => exactOrigin(item.trim()))
       .filter((item): item is string => Boolean(item))
   );
   const development = env.NODE_ENV === 'development';
 
-  const originAllowed = (req: Request, origin: string): boolean => {
-    const url = (() => {
-      try {
-        return new URL(origin);
-      } catch {
-        return null;
-      }
-    })();
-    if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:')) return false;
-    if (development && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) return true;
-    if (extra.has(url.host)) return true;
-    const hosts = [first(req.header('x-forwarded-host')), first(req.header('host'))].filter(Boolean);
-    // a page served over https is only matched by an https Origin: a plain-http look-alike is another origin
-    const secure = url.protocol === 'https:' || development;
-    return secure && hosts.includes(url.host);
+  const ownOrigins = (req: Request): string[] => {
+    const hosts = [first(req.header('x-forwarded-host')), first(req.header('host'))].filter((host): host is string =>
+      Boolean(host)
+    );
+    const proto = first(req.header('x-forwarded-proto'))?.toLowerCase();
+    const schemes =
+      proto === 'https' || proto === 'http' ? [`${proto}:`] : development ? ['https:', 'http:'] : ['https:'];
+    return hosts
+      .flatMap((host) => schemes.map((scheme) => originOf(scheme, host)))
+      .filter((origin): origin is string => Boolean(origin));
+  };
+
+  const originAllowed = (req: Request, value: string): boolean => {
+    const origin = exactOrigin(value);
+    if (!origin) return false;
+    if (development && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(origin).hostname)) return true;
+    return extra.has(origin) || ownOrigins(req).includes(origin);
   };
 
   return (req, res, next) => {
