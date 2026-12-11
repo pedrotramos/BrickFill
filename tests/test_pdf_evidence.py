@@ -499,3 +499,32 @@ def _page():
     from brickfill.visual_evidence import PageCapture
 
     return PageCapture(url=NONCANONICAL, capture_id="c-1")
+
+
+@pytest.mark.parametrize("url", ["https://аpple.com/a.pdf", "https://faß.de/a.pdf", "https://example.com\\path/a.pdf"])
+def test_unicode_and_backslash_hosts_are_refusals_for_pdfs_and_screenshots(url, tmp_path, monkeypatch):
+    lookups, seen = [], []
+
+    async def dns(host, port):
+        lookups.append(host)
+        return [PUBLIC_IP]
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200, content=b"%PDF-")
+
+    async def go():
+        async with (
+            httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http,
+            CaptureCollector("fc-key", EvidenceArchive(str(tmp_path)), "run-1", http_client=http) as collector,
+        ):
+            with pytest.raises(PdfRefused):
+                await fetch_pdf(url, http, resolve=dns)
+            reason = await collector._capture_pdf(collector.pages.setdefault("x", _page()), url)
+            with pytest.raises(ValueError):
+                await collector._download(url)
+            return reason
+
+    monkeypatch.setattr("brickfill.net_guard.resolve_host", dns)
+    assert run(go())
+    assert lookups == [] and seen == []

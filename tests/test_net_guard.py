@@ -547,3 +547,106 @@ def test_the_httpx_private_transport_attribute_still_exists():
     mock = httpx.MockTransport(ok)
     assert httpx.AsyncClient(transport=mock)._transport is mock
     assert httpx.AsyncClient()._transport is not None
+
+
+# --- QA round 3: ASCII-only hosts, backslashes, control characters ----------------------------------------------
+
+
+def counted_fetch(url, **options):
+    lookups, requests = [], []
+
+    async def dns(host, port):
+        lookups.append(host)
+        return ["1.1.1.1"]
+
+    def handler(request):
+        requests.append(request)
+        return httpx.Response(200, content=PNG)
+
+    try:
+        return fetch(handler, url, resolve=dns, **options), lookups, requests
+    except FetchRefused:
+        assert lookups == [] and requests == [], "refused only after a DNS lookup or a request"
+        raise
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://аpple.com/a.png",  # Cyrillic a
+        "https://examplе.com/a.png",  # Cyrillic e
+        "https://faßl.de/a.png",  # sharp s
+        "https://faß.de/a.png",
+        "https://bücher.example/a.png",  # Unicode IDN
+        "https://①.example.com/a.png",
+        "https://example.com／.evil.com/a.png",  # fullwidth solidus
+        "https://example。com/a.png",  # ideographic full stop
+        "https://K.example.com/a.png",  # Kelvin sign, casefolds to ascii k
+        "https://exa\u200bmple.com/a.png",  # zero-width space
+        "https://\ud800.example.com/a.png",  # lone surrogate
+    ],
+)
+def test_non_ascii_hosts_are_refused_before_dns(url):
+    with pytest.raises(FetchRefused):
+        counted_fetch(url)
+
+
+def test_punycode_hosts_still_work():
+    (content, _final), lookups, requests = counted_fetch("https://xn--80ak6aa92e.com/a.png")
+    assert content == PNG and lookups == ["xn--80ak6aa92e.com"] and len(requests) == 1
+
+
+def test_ascii_forms_that_were_fine_stay_fine():
+    for url in (
+        "https://CDN.Example.COM/a.png",
+        "https://cdn.example.com./a.png",
+        "https://www2.census.gov/a.png",
+        "https://cdn.example.com/a%2eb/%2e%2e/a.png",
+        "https://cdn.example.com/café.png?q=ü",  # non-ASCII outside the host is encoded by httpx
+    ):
+        (content, _final), _lookups, _requests = counted_fetch(url)
+        assert content == PNG
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.com\\path/image.png",
+        "https://example.com\\@evil.com/image.png",
+        "https:\\\\example.com/image.png",
+        "https://example.com/a\\b.png",
+        "https://exam ple.com/a.png",
+        "https://example.com/a b.png",
+        "https://example.com/a.png\n",
+        "https://example.com/a\r\nHost: evil.com",
+        "https://example.com/a\tb.png",
+        "https://example.com/\x00.png",
+        "https://example.com/\x7f.png",
+        "\thttps://example.com/a.png",
+        "https://example.com/a b.png",
+    ],
+)
+def test_backslashes_control_characters_and_whitespace_are_refused_before_dns(url):
+    with pytest.raises(FetchRefused):
+        counted_fetch(url)
+
+
+def test_a_redirect_to_a_backslash_or_unicode_host_is_refused():
+    for target in ("https://example.com\\evil.com/a.png", "https://аpple.com/a.png"):
+        requests = []
+
+        def handler(request, target=target, requests=requests):
+            requests.append(request)
+            return httpx.Response(302, headers={"location": target})
+
+        with pytest.raises(FetchRefused):
+            fetch(handler)
+        assert len(requests) == 1  # the first hop only
+
+
+def test_no_unicode_error_escapes_fetch_public():
+    async def dns(host, port):
+        raise UnicodeError("label too long")
+
+    with pytest.raises(FetchRefused):
+        fetch(ok, resolve=dns)
