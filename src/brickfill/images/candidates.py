@@ -6,8 +6,14 @@ Sources, in the order of the *prior* weight: JSON-LD ``Product.image``/``ImageOb
 the page URL, canonicalised (scheme/host lower-cased, default port and fragment dropped) and deduplicated.
 
 Dropped: non-http(s) schemes (``data:``, ``blob:``, ``javascript:``), SVG, URLs with credentials or longer than 2048
-characters, tracking pixels (a declared side below 100 px), and anything whose URL path, class, id or alt names a
-logo/icon/sprite/banner/badge/payment/flag/avatar (whole-word match, so "flagship" survives).
+characters, tracking pixels (a declared side below 100 px), and anything whose URL (hostname labels, path segments,
+query keys and values), class, id or alt names a logo/icon/sprite/banner/badge/payment/flag/avatar. Matching is by whole
+token, never substring: ``logo.example.com``, ``/site-logo.png`` and ``?kind=badge`` are dropped, while
+``flagship.example.com`` and ``?v=catalog`` survive.
+
+The query string is part of a candidate's identity: CDN variants that differ only in the query (``?w=400`` vs
+``?w=1600``) are intentionally kept as distinct candidates, because the query often selects a different rendition; the
+measure/dedupe stage (dHash) collapses true duplicates after download.
 
 Prior score (rank and cap only; it never publishes anything). ``prior = discovery weight + trust + tier + tokens + size
 - position penalty``, floored at 0:
@@ -28,7 +34,7 @@ import logging
 import re
 from dataclasses import replace
 from html.parser import HTMLParser
-from urllib.parse import urljoin, urlsplit, urlunsplit
+from urllib.parse import unquote_plus, urljoin, urlsplit, urlunsplit
 
 from brickfill.images.models import Candidate, Page
 
@@ -98,6 +104,12 @@ def _join(base: str, ref: str) -> str:
         return urljoin(base, ref.strip()) if base else ref.strip()
     except ValueError:
         return ""
+
+
+def _is_noise_url(url: str) -> bool:
+    """Whole-token noise match on hostname labels, path segments and (decoded) query keys/values."""
+    parts = urlsplit(url)
+    return any(_NOISE.search(text) for text in (parts.hostname or "", parts.path, unquote_plus(parts.query)) if text)
 
 
 def _is_svg(url: str) -> bool:
@@ -318,7 +330,7 @@ def extract_candidates(
             if any(d is not None and d < MIN_DECLARED_SIDE for d in (raw.w, raw.h)):
                 logger.debug("dropped tracking-size image %s", loggable_ref(url))
                 continue
-            if _NOISE.search(urlsplit(url).path) or _NOISE.search(raw.marker) or _NOISE.search(raw.alt):
+            if _is_noise_url(url) or _NOISE.search(raw.marker) or _NOISE.search(raw.alt):
                 logger.debug("dropped logo/noise image %s", loggable_ref(url))
                 continue
             cand = Candidate(
