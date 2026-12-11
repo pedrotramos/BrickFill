@@ -6,7 +6,8 @@ import { installSecurity } from './index';
 let server: ReturnType<ReturnType<typeof express>['listen']> | undefined;
 afterEach(() => server?.close());
 
-async function start(env: NodeJS.ProcessEnv = {}) {
+// development: the test server speaks plain http on loopback, which only development accepts as an own origin
+async function start(env: NodeJS.ProcessEnv = { NODE_ENV: 'development' }) {
   const app = express();
   // routes registered BEFORE the security step, like AppKit's plugin routes and the static assets
   app.get('/api/files/evidence/raw', (_req, res) => void res.send('file'));
@@ -26,7 +27,10 @@ describe('installSecurity', () => {
     const base = await start();
     for (const path of ['/', '/api/ping', '/api/files/evidence/raw', '/assets/app.js', '/missing']) {
       const response = await fetch(base + path);
-      expect(response.headers.get('content-security-policy'), path).toContain("default-src 'self'");
+      // Express's own 404 page sets a stricter CSP (default-src 'none') of its own: any policy is fine there
+      expect(response.headers.get('content-security-policy'), path).toContain(
+        path === '/missing' ? 'default-src' : "default-src 'self'"
+      );
       expect(response.headers.get('x-content-type-options'), path).toBe('nosniff');
     }
   });

@@ -20,7 +20,7 @@ describe('classify', () => {
 
 describe('TokenBuckets', () => {
   it('allows the burst, then refuses with the seconds until the next token', () => {
-    let now = 0;
+    const now = 0;
     const buckets = new TokenBuckets({ now: () => now });
     for (let i = 0; i < 10; i += 1) expect(buckets.take('u', 'enrich').allowed).toBe(true);
     const refused = buckets.take('u', 'enrich');
