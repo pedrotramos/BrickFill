@@ -1,6 +1,6 @@
 """Vision probe (IMG-0): what a serving endpoint accepts for the image-scoring call. Model tokens only, no Firecrawl.
 
-Five small chat-completions calls against one endpoint, shaped like the IMG-3 call (no tools), with synthetic images
+Up to five small chat-completions calls against one endpoint, shaped like the IMG-3 call (no tools), with synthetic images
 drawn here by Pillow (no third-party photo leaves the machine):
 
 1. ``image_input``      one 1024 px JPEG as an ``image_url`` base64 part: is image input accepted?
@@ -16,11 +16,12 @@ writes) numbers, booleans and fixed error messages: never a token, a header or a
 says which parse path IMG-3 takes: STRUCTURED (``response_format`` with images), TOLERANT (``agent.py``'s
 ``_extract_json`` path), NO_VISION (a 4xx naming image input as unsupported; exit code 1) or INCONCLUSIVE (auth,
 rate limit, 5xx, network or any other failure that says nothing about the endpoint; exit code 2: fix and re-run).
-Errors are recorded as the exception class (only a plain identifier, else ``Exception``), the HTTP status and a fixed
+Errors are recorded as the exception class (only a name in a closed list of builtin, openai, httpx and databricks-sdk
+classes, else ``Exception``), the HTTP status and a fixed
 message, never the exception's text. Only two failures are findings: a 4xx naming image input as unsupported on the
 image call (NO_VISION) and a 4xx naming response_format as unsupported on the structured call (TOLERANT); any other
-failed call makes the run INCONCLUSIVE.
-Results template: docs/images-probe.md.
+failed call makes the run INCONCLUSIVE. NO_VISION stops the probe after the first call (the others carry images and are
+moot), so it can never hide a later failure. Results template: docs/images-probe.md.
 """
 
 from __future__ import annotations
@@ -163,20 +164,48 @@ def redact(text: str) -> str:
     return text
 
 
-_CLASS_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,60}$")
-# a name that looks like it carries a credential: a token prefix, or a long run of letters and digits mixed
-_CREDENTIAL_NAME = re.compile(r"(?i)dapi|dose|^eyJ|(?=[A-Za-z_]*\d)[A-Za-z0-9]{20,}")
+# Class names that may be printed: builtins and the classes of the HTTP/SDK packages this script talks through
+# (openai, httpx, databricks-sdk), enumerated from the installed packages. Any other name, however harmless it looks,
+# prints as ``Exception``: a class name is attacker-influenced text (a library can build one from a header or a URL),
+# so it is never trusted by shape, only by membership.
+KNOWN_EXCEPTION_NAMES = frozenset(
+    {
+        # builtins
+        "Exception", "OSError", "IOError", "ConnectionError", "ConnectionResetError", "ConnectionAbortedError",
+        "ConnectionRefusedError", "BrokenPipeError", "TimeoutError", "FileNotFoundError", "PermissionError",
+        "IsADirectoryError", "NotADirectoryError", "FileExistsError", "ValueError", "KeyError", "TypeError",
+        "AttributeError", "IndexError", "RuntimeError", "NotImplementedError", "LookupError", "UnicodeError",
+        "UnicodeDecodeError", "UnicodeEncodeError", "ImportError", "ModuleNotFoundError", "AssertionError",
+        "OverflowError", "ArithmeticError", "RecursionError", "MemoryError", "EOFError", "BlockingIOError",
+        "InterruptedError", "JSONDecodeError", "SSLError", "SSLCertVerificationError", "gaierror", "herror",
+        # openai
+        "OpenAIError", "APIError", "APIStatusError", "APITimeoutError", "APIConnectionError",
+        "APIResponseValidationError", "BadRequestError", "AuthenticationError", "PermissionDeniedError",
+        "NotFoundError", "ConflictError", "UnprocessableEntityError", "RateLimitError", "InternalServerError",
+        "LengthFinishReasonError", "ContentFilterFinishReasonError", "InvalidWebhookSignatureError",
+        # httpx / httpcore
+        "HTTPError", "HTTPStatusError", "RequestError", "TransportError", "TimeoutException", "ConnectTimeout",
+        "ReadTimeout", "WriteTimeout", "PoolTimeout", "NetworkError", "ConnectError", "ReadError", "WriteError",
+        "CloseError", "ProxyError", "ProtocolError", "LocalProtocolError", "RemoteProtocolError",
+        "UnsupportedProtocol", "DecodingError", "TooManyRedirects", "InvalidURL", "StreamError",
+        "StreamConsumed", "StreamClosed", "ResponseNotRead", "RequestNotRead",
+        # databricks-sdk
+        "DatabricksError", "OperationFailed", "OperationTimeout", "OAuthError", "BadRequest", "Unauthenticated",
+        "PermissionDenied", "NotFound", "ResourceDoesNotExist", "Aborted", "AlreadyExists", "ResourceAlreadyExists",
+        "ResourceConflict", "ResourceExhausted", "RequestLimitExceeded", "TooManyRequests", "Cancelled", "DataLoss",
+        "DeadlineExceeded", "InternalError", "InvalidParameterValue", "InvalidState", "NotImplemented",
+        "TemporarilyUnavailable", "Unknown", "PrivateLinkValidationError",
+    }
+)  # fmt: skip
 
 
 def _safe_name(exc: BaseException) -> str:
-    """The exception's class name only if it is a plain identifier that does not look like a credential."""
+    """The exception's class name if it is in ``KNOWN_EXCEPTION_NAMES``, else ``Exception``."""
     try:
         name = type(exc).__name__
     except Exception:  # noqa: BLE001 - a hostile class may raise anywhere
         return "Exception"
-    if not isinstance(name, str) or not _CLASS_NAME.fullmatch(name) or _CREDENTIAL_NAME.search(name):
-        return "Exception"
-    return name if redact(name) == name else "Exception"
+    return name if isinstance(name, str) and name in KNOWN_EXCEPTION_NAMES else "Exception"
 
 
 def _safe(read: Callable[[], Any], default: Any = None) -> Any:
@@ -299,6 +328,18 @@ def _call(client: Any, arguments: dict[str, Any]) -> tuple[dict[str, Any], Any]:
     return {**record, "usage": _usage(response)}, response
 
 
+def _skipped() -> dict[str, Any]:
+    """The record of a call that was not made (the probe stopped at a clear NO_VISION)."""
+    return {
+        "accepted": False,
+        "error_type": None,
+        "status_code": None,
+        "error_category": "SKIPPED",
+        "error": None,
+        "usage": _usage(None),
+    }
+
+
 def _messages(text: str, images: Sequence[bytes], cache: bool = False) -> list[dict[str, Any]]:
     head: dict[str, Any] = {"type": "text", "text": text}
     if cache:
@@ -307,23 +348,33 @@ def _messages(text: str, images: Sequence[bytes], cache: bool = False) -> list[d
 
 
 def run_probe(client: Any, endpoint: str, nonce: str | None = None) -> dict[str, Any]:
-    """The five calls on ``client`` (an OpenAI-style client); returns the results, free of payloads and secrets."""
+    """Up to five calls on ``client`` (an OpenAI-style client); results are free of payloads and secrets.
+
+    Stops after the first call when the endpoint clearly takes no image input (NO_VISION); the others are recorded as
+    skipped.
+    """
     nonce = nonce or uuid.uuid4().hex
     images = [synthetic_image(0), synthetic_image(1)]
     base = {"model": endpoint, "max_tokens": MAX_TOKENS}
     say = "Name the object in the image in one word."
 
     image_input, _ = _call(client, {**base, "messages": _messages(say, images[:1])})
-    baseline, _ = _call(client, {**base, "messages": _messages(say, [])})
+    # A clear "image input unsupported" ends the probe: calls 2-5 carry images, so they are moot, and no later failure
+    # can sit next to the finding. At most five calls are ever made.
+    stop = image_input["error_category"] == "IMAGE_UNSUPPORTED"
+    baseline = _skipped() if stop else _call(client, {**base, "messages": _messages(say, [])})[0]
     tokens_per_image = None
     with_image, without = image_input["usage"]["prompt_tokens"], baseline["usage"]["prompt_tokens"]
     if image_input["accepted"] and baseline["accepted"] and with_image is not None and without is not None:
         tokens_per_image = with_image - without
 
     response_format = {"type": "json_schema", "json_schema": {"name": "image_probe", "schema": SCHEMA, "strict": True}}
-    structured, response = _call(
-        client, {**base, "messages": _messages(QUESTION, images), "response_format": response_format}
-    )
+    if stop:
+        structured, response = _skipped(), None
+    else:
+        structured, response = _call(
+            client, {**base, "messages": _messages(QUESTION, images), "response_format": response_format}
+        )
     structured["valid_json"] = structured["accepted"] and _valid(_content(response))
     structured["images_sent"] = len(images)
     structured["entries_returned"] = len(json.loads(_content(response))["images"]) if structured["valid_json"] else None
@@ -337,8 +388,9 @@ def run_probe(client: Any, endpoint: str, nonce: str | None = None) -> dict[str,
     }
     if structured["valid_json"]:
         cache_arguments["response_format"] = response_format
-    first, _ = _call(client, cache_arguments)
-    second, _ = _call(client, cache_arguments)
+    first, second = (
+        (_skipped(), _skipped()) if stop else (_call(client, cache_arguments)[0], _call(client, cache_arguments)[0])
+    )
 
     inconclusive = [
         name
@@ -349,9 +401,9 @@ def run_probe(client: Any, endpoint: str, nonce: str | None = None) -> dict[str,
             ("cache.first", first),
             ("cache.second", second),
         )
-        if not record["accepted"] and record["error_category"] not in FINDINGS.get(name, set())
+        if not record["accepted"] and record["error_category"] not in FINDINGS.get(name, set()) | {"SKIPPED"}
     ]
-    if image_input["error_category"] == "IMAGE_UNSUPPORTED":
+    if stop:
         decision = "NO_VISION"
     elif inconclusive:
         decision = "INCONCLUSIVE"
@@ -377,6 +429,16 @@ def run_probe(client: Any, endpoint: str, nonce: str | None = None) -> dict[str,
             "hit": second["accepted"] and second["usage"]["cache_read_tokens"] > 0,
         },
         "inconclusive_calls": inconclusive,
+        "skipped_calls": [
+            name
+            for name, record in (
+                ("text_baseline", baseline),
+                ("structured_with_images", structured),
+                ("cache.first", first),
+                ("cache.second", second),
+            )
+            if record["error_category"] == "SKIPPED"
+        ],
         "decision": decision,
     }
 

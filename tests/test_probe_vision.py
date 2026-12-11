@@ -9,6 +9,7 @@ import base64
 import importlib.util
 import io
 import json
+import re
 from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
@@ -442,7 +443,8 @@ def test_a_rate_limited_cache_call_is_inconclusive() -> None:
 def test_recorded_errors_are_allowlisted_and_never_contain_the_exception_text() -> None:
     hostile = f"400 headers={{'X-Api-Key': 'k-{SECRET}'}} body=data:image/jpeg;base64,/9j/4AAQSkZJRg image unsupported"
     message = probe._error(StatusError(400, hostile))
-    assert message == "StatusError (HTTP 400): " + probe.ERROR_MESSAGES["IMAGE_UNSUPPORTED"]
+    # StatusError is not a known class name: it prints as Exception, the status and category still show
+    assert message == "Exception (HTTP 400): " + probe.ERROR_MESSAGES["IMAGE_UNSUPPORTED"]
 
 
 def test_redact_scrubs_quoted_headers_data_uris_and_long_base64_runs() -> None:
@@ -523,3 +525,111 @@ def test_a_4xx_naming_the_format_without_saying_unsupported_is_inconclusive() ->
     results = probe.run_probe(StubClient(handler), ENDPOINT)
     assert results["structured_with_images"]["error_category"] == "REJECTED"
     assert results["decision"] == "INCONCLUSIVE"
+
+
+# --- QA round 3: closed class-name allowlist, stop at NO_VISION -----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Authorization_Bearer_qaSecret",
+        "ApiKey_qaSecret",
+        "Password_qaSecret",
+        "SomethingEntirelyHarmless",
+        "MyCustomError",
+        "BadRequestErrorX",
+        "badrequesterror",
+    ],
+)
+def test_any_identifier_shaped_name_outside_the_allowlist_prints_exception(name: str) -> None:
+    hostile = type(name, (Exception,), {})("msg")
+    assert probe._safe_name(hostile) == "Exception"
+    assert probe._error(hostile).startswith("Exception")
+
+
+def test_the_allowlist_holds_only_plain_credential_free_identifiers_and_the_known_sdk_names() -> None:
+    names = probe.KNOWN_EXCEPTION_NAMES
+    assert {
+        "TimeoutError",
+        "ConnectionError",
+        "OSError",
+        "ValueError",
+        "KeyError",
+        "TypeError",
+        "RuntimeError",
+    } <= names
+    assert {"APIStatusError", "APITimeoutError", "APIConnectionError", "RateLimitError", "AuthenticationError"} <= names
+    assert {"BadRequestError", "InternalServerError", "HTTPStatusError", "ConnectError", "DatabricksError"} <= names
+    for name in names:
+        assert re.fullmatch(r"[A-Za-z][A-Za-z0-9]*", name), name
+        assert not re.search(r"(?i)secret|password|bearer|cookie|apikey|authorization|dapi|dose|eyj", name), name
+
+
+def test_the_allowlisted_names_are_real_classes_of_the_installed_packages() -> None:
+    import builtins
+    import json as json_module
+    import socket
+    import ssl
+
+    import httpx
+    import openai
+    from databricks.sdk import errors
+
+    modules = [builtins, socket, ssl, json_module, openai, httpx, errors, errors.base]
+    missing = [
+        name
+        for name in probe.KNOWN_EXCEPTION_NAMES
+        if not any(isinstance(getattr(module, name, None), type) for module in modules)
+        and name not in {"JSONDecodeError", "SSLError", "SSLCertVerificationError", "gaierror", "herror"}
+    ]
+    assert missing == []
+
+
+@pytest.mark.parametrize("name", ["TimeoutError", "APITimeoutError", "RateLimitError", "ConnectionError"])
+def test_known_class_names_are_printed(name: str) -> None:
+    assert probe._safe_name(type(name, (Exception,), {})("x")) == name
+
+
+def test_no_vision_stops_after_the_image_call_and_records_the_rest_as_skipped() -> None:
+    def handler(kwargs: dict[str, Any], seen: list[dict[str, Any]]) -> Any:
+        raise StatusError(400, "image_url content is not supported by this model")
+
+    client = StubClient(handler)
+    results = probe.run_probe(client, ENDPOINT)
+    assert len(client.calls) == 1
+    assert results["decision"] == "NO_VISION"
+    assert results["inconclusive_calls"] == []
+    assert results["skipped_calls"] == ["text_baseline", "structured_with_images", "cache.first", "cache.second"]
+    assert results["tokens_per_image"] is None
+    assert results["cache"]["hit"] is False
+
+
+def test_the_summary_and_main_work_on_a_stopped_probe(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    def handler(kwargs: dict[str, Any], seen: list[dict[str, Any]]) -> Any:
+        raise StatusError(400, "image_url content is not supported by this model")
+
+    output = tmp_path / "probe.json"
+    assert probe.main(["--profile", "p", "--output", str(output)], lambda _: StubClient(handler)) == 1
+    assert "decision for IMG-3:           NO_VISION" in capsys.readouterr().out
+    assert json.loads(output.read_text())["skipped_calls"]
+
+
+def test_an_image_refusal_that_is_not_a_clear_4xx_does_not_stop_the_probe() -> None:
+    def handler(kwargs: dict[str, Any], seen: list[dict[str, Any]]) -> Any:
+        if len(seen) == 1:
+            raise StatusError(503, "image input temporarily unavailable")
+        return default_handler(kwargs, seen)
+
+    client = StubClient(handler)
+    results = probe.run_probe(client, ENDPOINT)
+    assert len(client.calls) == 5
+    assert results["decision"] == "INCONCLUSIVE"
+    assert results["skipped_calls"] == []
+
+
+def test_no_run_ever_makes_more_than_five_calls() -> None:
+    for handler in (default_handler, lambda kwargs, seen: (_ for _ in ()).throw(StatusError(503, "down"))):
+        client = StubClient(handler)
+        probe.run_probe(client, ENDPOINT)
+        assert len(client.calls) <= 5

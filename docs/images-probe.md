@@ -33,8 +33,9 @@ endpoint to validate it the same way. The script prints a summary and the JSON r
 error messages only; never headers, tokens or image payloads). `--output` also writes the JSON (outside the repo); do not commit that
 file, copy the values into the table below.
 
-A failed call is recorded as the exception class name (only when it is a plain identifier that does not look like a
-credential, else `Exception`), the HTTP status when known, a category (`error_category`) and a
+A failed call is recorded as the exception class name (only when it is in a closed list of known names: Python
+builtins and the `openai`, `httpx` and `databricks-sdk` error classes, else `Exception`; a class name is never trusted
+by its shape), the HTTP status when known, a category (`error_category`) and a
 fixed message for that category; the exception's own text is never printed or written (it can echo request headers or
 the base64 image body). As a second line of defense, everything printed is scrubbed of header/key/token patterns
 (quoted dict forms included), `data:...;base64,` URIs and long base64-like runs, startup and `--output` errors included.
@@ -42,6 +43,11 @@ the base64 image body). As a second line of defense, everything printed is scrub
 Only two failures are findings: a 4xx naming image input as unsupported on the image call (`NO_VISION`), and a 4xx
 naming `response_format` as unsupported on the structured call (`TOLERANT`). Any other failed call, on any of the five
 calls, makes the run `INCONCLUSIVE`.
+
+**The probe stops at `NO_VISION`.** When the image call (call 1) yields that finding, calls 2-5 are not made: they all
+carry images, so they are moot, and no later failure can hide behind the finding. Their records say
+`error_category: SKIPPED` and `skipped_calls` lists them. The probe makes **at most five calls** in every case (five
+when call 1 does not end it, one when it does).
 
 Exit codes: `0` the probe ran and the endpoint takes images (`STRUCTURED` or `TOLERANT`); `1` the endpoint rejected
 image input with a 4xx that names image input as unsupported (`NO_VISION`); `2` `INCONCLUSIVE` (an auth failure such as

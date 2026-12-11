@@ -183,7 +183,7 @@ def test_the_two_documented_findings_keep_their_decisions_and_exit_codes() -> No
     no_vision_results = probe.run_probe(no_vision_client, ENDPOINT, nonce="qa")
     assert no_vision_results["decision"] == "NO_VISION"
     assert probe.EXIT_CODES[no_vision_results["decision"]] == 1
-    assert len(no_vision_client.calls) == 5
+    assert len(no_vision_client.calls) == 1  # NO_VISION stops the probe after the image call
 
     def no_format(kwargs: dict[str, Any], calls: list[dict[str, Any]]) -> Any:
         if len(calls) == 3:
@@ -198,26 +198,27 @@ def test_the_two_documented_findings_keep_their_decisions_and_exit_codes() -> No
 
 
 @pytest.mark.parametrize("other_call", [2, 3, 4, 5])
-def test_image_finding_plus_any_unrelated_failure_is_inconclusive(
+def test_image_finding_stops_the_probe_so_no_later_failure_can_sit_next_to_it(
     other_call: int, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Ported from QA round 3: the structural fix makes the finding + unrelated failure combination unreachable."""
+
     def handler(kwargs: dict[str, Any], calls: list[dict[str, Any]]) -> Any:
         if len(calls) == 1:
             raise StatusError(400, "image_url input is not supported")
-        if len(calls) == other_call:
-            raise StatusError(503, "temporarily unavailable")
-        return successful_handler(kwargs, calls)
+        raise StatusError(503, "temporarily unavailable")  # never reached
 
     client = StubClient(handler)
     results = probe.run_probe(client, ENDPOINT, nonce="qa")
-    assert results["decision"] == "INCONCLUSIVE"
-    assert probe.EXIT_CODES[results["decision"]] == 2
-    assert len(client.calls) == 5
+    assert results["decision"] == "NO_VISION"
+    assert results["inconclusive_calls"] == []
+    assert results["skipped_calls"] == ["text_baseline", "structured_with_images", "cache.first", "cache.second"]
+    assert len(client.calls) == 1
 
     main_client = StubClient(handler)
-    assert probe.main(["--profile", "stub"], lambda _: main_client) == 2
-    assert '"decision": "INCONCLUSIVE"' in capsys.readouterr().out
-    assert len(main_client.calls) == 5
+    assert probe.main(["--profile", "stub"], lambda _: main_client) == 1
+    assert '"decision": "NO_VISION"' in capsys.readouterr().out
+    assert len(main_client.calls) == 1
 
 
 @pytest.mark.parametrize("other_call", [1, 2, 4, 5])

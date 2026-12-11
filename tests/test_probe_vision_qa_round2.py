@@ -132,7 +132,7 @@ def test_exception_attributes_and_cause_never_reach_any_output(
     ):
         assert leaked not in combined
     assert "Traceback" not in captured.err
-    assert len(client.calls) == 5
+    assert len(client.calls) == 1  # NO_VISION stops the probe after the image call
 
 
 def test_hostile_status_property_failure_is_safely_inconclusive(capsys: pytest.CaptureFixture[str]) -> None:
