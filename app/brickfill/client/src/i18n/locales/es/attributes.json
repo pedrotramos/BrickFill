@@ -47,5 +47,52 @@
     "required": "Obligatorios",
     "choices": "Elecciones del equipo",
     "more": "Se muestran {{shown}} de {{count}}, primero las que tienen elecciones del equipo. Busque arriba cualquier otra."
+  },
+  "evidencePanel": {
+    "accept": "Aceptar",
+    "clear": "Borrar valor",
+    "matchedValue": "Valor encontrado",
+    "view": {
+      "label": "Vista de la captura",
+      "crop": "Recorte",
+      "page": "Página completa"
+    },
+    "criticality": {
+      "CRITICAL": "Crítico",
+      "STANDARD": "Estándar",
+      "EDITORIAL": "Editorial"
+    },
+    "criticalityHint": {
+      "CRITICAL": "Se necesita evidencia para cambiar este valor.",
+      "STANDARD": "Agregue una fuente que respalde el cambio.",
+      "EDITORIAL": "El texto se revisa mientras escribe, y la edición aún requiere evidencia.",
+      "EDITORIALNoEvidence": "El texto se revisa mientras escribe; no requiere evidencia."
+    },
+    "standardEvidence": "Respalde el cambio con una captura de pantalla, o con la URL de la fuente y el fragmento que muestra el valor.",
+    "justification": "Justificación de una línea (cuando no hay fuente)",
+    "save": {
+      "ready": "Guardar edición",
+      "addValue": "Ingrese un valor para guardar",
+      "addSource": "Agregue una fuente para guardar",
+      "addSourceOrJustification": "Agregue una fuente o una justificación para guardar",
+      "addReason": "Agregue el motivo para guardar",
+      "fixEvidence": "Corrija la evidencia para guardar",
+      "fixChecks": "Corrija las verificaciones para guardar"
+    },
+    "editorial": {
+      "lengthOk": "{{count}} caracteres",
+      "lengthBad": "{{count}} caracteres (permitido de {{min}} a {{max}})",
+      "bannedOk": "Ningún término prohibido",
+      "bannedBad": "Términos prohibidos: {{terms}}",
+      "vocabularyOk": "El valor está en el vocabulario",
+      "vocabularyBad": "El valor no está en el vocabulario"
+    },
+    "ladder": {
+      "title": "De dónde viene el valor",
+      "description": "Fuentes en el orden en que BrickFill las intentó: la más confiable primero. La primera que pudo mostrar el valor en su página es la referencia.",
+      "used": "Mostrada arriba",
+      "skipped": "Intentada antes",
+      "skippedWhy": "Sin recorte de esta página: {{reason}}"
+    }
   }
 }
