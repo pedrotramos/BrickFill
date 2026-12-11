@@ -25,3 +25,24 @@ Areas that deserve special care:
   error messages are redacted (`src/brickfill/errors.py`).
 - **Review app.** Every write is attributed to the Databricks identity forwarded by Databricks Apps and audited;
   manual evidence uploads are type- and size-checked (`app/brickfill/server`).
+
+## Automated checks
+
+| Check | Where | What it does |
+| --- | --- | --- |
+| gitleaks | `ci.yml` (`Security`, part of `ci-ok`) | Scans the full history for committed secrets. |
+| Dependency review | `ci.yml` (`Security`, part of `ci-ok`) | Fails a pull request that adds a dependency with a high-severity advisory. |
+| npm audit | `security.yml` | `npm audit --omit=dev --audit-level=high` on `app/brickfill` (production dependencies). |
+| pip-audit | `security.yml` | Audits the production set pinned in `uv.lock` (`uv export` piped to `pip-audit`, run with `uvx`, so it is not a project dependency). |
+| CodeQL | `security.yml` | Static analysis for JavaScript/TypeScript and Python; results appear under Security → Code scanning. |
+| Dependabot | `.github/dependabot.yml` | Weekly update pull requests for npm (`/app/brickfill`), uv (`/`, `pyproject.toml` and `uv.lock`) and GitHub Actions. |
+| Pinned actions | every workflow | Third-party actions are pinned to a full commit SHA with the version in a trailing comment; Dependabot bumps them. |
+
+The audit and CodeQL jobs run on pull requests, on pushes to `main` and weekly (new advisories appear without a code
+change). They are **not required checks yet**: `ci-ok` is unchanged. `needs` only works within a single workflow, so
+`ci-ok` cannot wait for jobs in `security.yml` directly. After the scans have run clean on `main`, promote them in one
+of two ways: mark the Security workflow's check contexts (`npm audit`, `pip-audit`, `CodeQL (javascript-typescript)`,
+`CodeQL (python)`) as required in branch protection (`.github/rulesets/main.json`), or add a caller job in `ci.yml`
+that runs `security.yml` as a reusable workflow (`workflow_call`) and add that job to `ci-ok`'s `needs`.
+
+Lock files: npm resolves from `registry.npmjs.org`; `uv.lock` is regenerated with the `Relock` workflow.
