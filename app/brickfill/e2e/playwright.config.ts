@@ -14,10 +14,12 @@ import { defineConfig, devices } from '@playwright/test';
 const PORT = 8000; // fixed by AppKit's dev server
 const baseURL = `http://127.0.0.1:${PORT}`;
 const reuse = process.env.E2E_REUSE_SERVER === '1';
+// Outputs go to app/brickfill/build, which git, Prettier, ESLint and the bundle sync already ignore.
+const OUT = '../build/e2e';
 
 export default defineConfig({
   testDir: './specs',
-  outputDir: './test-results',
+  outputDir: `${OUT}/test-results`,
   // one server, one database: specs use disjoint products but run one after another
   workers: 1,
   fullyParallel: false,
@@ -25,7 +27,9 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   timeout: 60_000,
   expect: { timeout: 10_000 },
-  reporter: process.env.CI ? [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }]] : [['list']],
+  reporter: process.env.CI
+    ? [['list'], ['html', { outputFolder: `${OUT}/playwright-report`, open: 'never' }]]
+    : [['list']],
   use: {
     baseURL,
     locale: 'en-US',

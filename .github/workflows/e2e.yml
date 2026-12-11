@@ -71,7 +71,7 @@ jobs:
         with:
           name: playwright-report
           path: |
-            app/brickfill/e2e/playwright-report
-            app/brickfill/e2e/test-results
+            app/brickfill/build/e2e/playwright-report
+            app/brickfill/build/e2e/test-results
           if-no-files-found: ignore
           retention-days: 14

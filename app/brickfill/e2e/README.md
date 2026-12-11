@@ -15,5 +15,5 @@ npm test                                                  # starts `npm run dev`
 - Database settings: `BRICKFILL_FIXTURE_PG_HOST`, `_PORT`, `_DATABASE`, `_USER`, `_PASSWORD` (never a URL).
 - `specs/` holds the specs, `support/` the helpers (`review.ts` flows, `a11y.ts` axe scan, `fixture.ts` which fixture
   product each spec uses; specs use disjoint products). Screenshots and the axe reports are attached to the HTML report
-  (`playwright-report/`), which CI uploads as the `playwright-report` artifact.
+  (`app/brickfill/build/e2e/playwright-report/`, next to `test-results/`, ignored like every build output), which CI uploads as the `playwright-report` artifact.
 - Lock file: after a local `npm install`, `grep -c npm-proxy package-lock.json` must be 0.
