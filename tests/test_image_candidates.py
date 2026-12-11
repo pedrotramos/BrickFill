@@ -80,7 +80,7 @@ def test_lazy_attributes_and_base_href():
 
 def test_markdown_images():
     md = (
-        "# t\n![Front view](https://cdn.example.com/md/front.jpg \"Front\")\n![](/md/relative.jpg)\n"
+        '# t\n![Front view](https://cdn.example.com/md/front.jpg "Front")\n![](/md/relative.jpg)\n'
         "![logo](https://cdn.example.com/md/logo.png)\n![v](https://cdn.example.com/md/v.svg)\n"
     )
     got = by_url(extract_candidates([Page(url="https://shop.example.com/p/x1", markdown=md)]))
@@ -96,10 +96,7 @@ def test_markdown_images():
 
 def test_noise_is_dropped():
     got = urls(extract_candidates([page_of("noise.html")]))
-    assert got == [
-        "https://shop.example.com/img/flagship-front.jpg",
-        "https://shop.example.com/img/real-product.jpg",
-    ] or sorted(got) == [
+    assert sorted(got) == [
         "https://shop.example.com/img/flagship-front.jpg",
         "https://shop.example.com/img/real-product.jpg",
     ]
@@ -135,7 +132,9 @@ def test_tracking_pixels_dropped_by_declared_size():
     for attrs in ('width="1" height="1"', 'width="99" height="500"', 'width="500" height="40"'):
         html = f'<img src="/a/p.jpg" {attrs}>'
         assert extract_candidates([Page(url="https://shop.example.com/", raw_html=html)]) == []
-    ok = extract_candidates([Page(url="https://shop.example.com/", raw_html='<img src="/a/p.jpg" width="100" height="100">')])
+    ok = extract_candidates(
+        [Page(url="https://shop.example.com/", raw_html='<img src="/a/p.jpg" width="100" height="100">')]
+    )
     assert len(ok) == 1
 
 
@@ -167,8 +166,12 @@ def test_max_twelve_default_and_override():
 
 def test_prior_score_documented_and_ordered():
     assert "prior" in (cand_mod.__doc__ or "").lower()
-    assert DISCOVERY_WEIGHTS["jsonld"] > DISCOVERY_WEIGHTS["og"] > DISCOVERY_WEIGHTS["img"] > DISCOVERY_WEIGHTS["markdown"]
-    got = extract_candidates([page_of("jsonld_product.html"), page_of("img_srcset.html", url="https://other.example.com/p")])
+    assert (
+        DISCOVERY_WEIGHTS["jsonld"] > DISCOVERY_WEIGHTS["og"] > DISCOVERY_WEIGHTS["img"] > DISCOVERY_WEIGHTS["markdown"]
+    )
+    got = extract_candidates(
+        [page_of("jsonld_product.html"), page_of("img_srcset.html", url="https://other.example.com/p")]
+    )
     priors = [c.prior for c in got]
     assert priors == sorted(priors, reverse=True)
     assert got[0].discovery == "jsonld"
@@ -211,9 +214,11 @@ def test_hostile_page_does_not_raise():
     assert not any("%00" in u or "\x00" in u for u in urls(got))
 
 
-@pytest.mark.parametrize("pages", [[], [Page(url="https://a.example.com/")], [Page(url="", raw_html="<img src=/a.jpg>")]])
+@pytest.mark.parametrize(
+    "pages", [[], [Page(url="https://a.example.com/")], [Page(url="", raw_html="<img src=/a.jpg>")]]
+)
 def test_empty_and_missing(pages):
-    assert extract_candidates(pages) == [] or all(c.url.startswith("https://") for c in extract_candidates(pages))
+    assert extract_candidates(pages) == []
 
 
 def test_none_fields_and_oversized_html():
@@ -279,10 +284,10 @@ def test_package_does_not_import_firecrawl_or_network_modules():
                 names = [node.module or ""] + [f"{node.module}.{a.name}" for a in node.names]
             for n in names:
                 assert not any(b in n for b in banned), f"{f.name} imports {n}"
+    src = str(Path(cand_mod.__file__).parents[2])
     code = (
-        "import sys, brickfill.images, brickfill.images.candidates;"
+        f"import sys; sys.path.insert(0, {src!r}); import brickfill.images, brickfill.images.candidates;"
         "bad=[m for m in sys.modules if 'firecrawl' in m or m in ('brickfill.mcp_client','brickfill.visual_evidence')];"
         "sys.exit(1 if bad else 0)"
     )
-    src = str(Path(cand_mod.__file__).parents[2])
-    assert subprocess.run([sys.executable, "-I", "-c", code], env={"PYTHONPATH": src}, check=False).returncode == 0
+    assert subprocess.run([sys.executable, "-I", "-c", code], check=False).returncode == 0
