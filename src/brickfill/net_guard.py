@@ -141,9 +141,12 @@ async def _fetch(
     client: httpx.AsyncClient | None,
     accept: str,
 ) -> tuple[bytes, str]:
-    owned = client is None
-    http = client or httpx.AsyncClient(
-        trust_env=False,  # an environment proxy would defeat the pinned connection
+    # Never the caller's client itself: a client built with trust_env=True mounts the environment proxy, which would
+    # carry the request to the proxy instead of the pinned address. Ours reuses only its base transport (the direct
+    # one; tests inject a MockTransport there) and ignores the environment. httpx has no public accessor for it.
+    http = httpx.AsyncClient(
+        transport=client._transport if client is not None else None,
+        trust_env=False,
         follow_redirects=False,
         timeout=httpx.Timeout(timeout, connect=min(CONNECT_TIMEOUT, timeout)),
     )
@@ -190,7 +193,7 @@ async def _fetch(
                 raise FetchRefused(f"Download failed: {type(exc).__name__}") from exc
         raise FetchRefused("Too many redirects")
     finally:
-        if owned:
+        if client is None:  # a borrowed transport belongs to the caller
             await http.aclose()
 
 
@@ -214,7 +217,7 @@ async def fetch_public(
 
     ``allow_content_types`` is a subset of ``{"jpeg", "png", "webp", "pdf"}`` checked against the magic bytes.
     ``timeout`` is the per-read timeout (connect is capped at 5 s); ``deadline`` bounds the whole download.
-    ``client`` lets tests inject a transport; it is never closed here.
+    ``client`` lends its transport (tests inject a MockTransport); its proxy mounts are dropped and it is never closed.
     """
     allow = frozenset(allow_content_types)
     if not allow or not allow <= KINDS:
