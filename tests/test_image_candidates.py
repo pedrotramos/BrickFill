@@ -152,6 +152,38 @@ def test_word_boundary_does_not_drop_flagship_or_iconic():
     assert len(extract_candidates([Page(url="https://shop.example.com/", raw_html=html)])) == 2
 
 
+@pytest.mark.parametrize(
+    "src",
+    [
+        "https://logo.example.com/product.jpg",  # hostname label
+        "https://cdn.example.com/product.jpg?kind=badge",  # query value
+        "https://cdn.example.com/product.jpg?badge=1",  # query key
+    ],
+)
+def test_noise_in_hostname_or_query_dropped(src):
+    page = Page(url="https://shop.example.com/", raw_html=f'<img src="{src}">')
+    assert extract_candidates([page]) == []
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        "https://flagship.example.com/product.jpg",  # whole-token rule: "flag" inside "flagship" is not noise
+        "https://cdn.example.com/product.jpg?v=catalog",
+    ],
+)
+def test_hostname_and_query_without_noise_tokens_survive(src):
+    page = Page(url="https://shop.example.com/", raw_html=f'<img src="{src}">')
+    assert urls(extract_candidates([page])) == [src]
+
+
+def test_query_only_variants_are_distinct_candidates():
+    html = '<img src="https://cdn.example.com/a.jpg?w=400"><img src="https://cdn.example.com/a.jpg?w=1600">'
+    got = urls(extract_candidates([Page(url="https://shop.example.com/", raw_html=html)]))
+    assert sorted(got) == ["https://cdn.example.com/a.jpg?w=1600", "https://cdn.example.com/a.jpg?w=400"]
+    assert "query" in (cand_mod.__doc__ or "").lower() and "distinct" in (cand_mod.__doc__ or "").lower()
+
+
 # --- ranking, caps, dedupe ---------------------------------------------------------------------------------------
 
 
