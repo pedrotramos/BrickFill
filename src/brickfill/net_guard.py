@@ -60,8 +60,10 @@ def _embedded_ipv4(address: ipaddress.IPv6Address) -> ipaddress.IPv4Address | No
 
 def is_public_address(address: str) -> bool:
     """True only for a globally routable address; embedded IPv4 forms are judged by the IPv4 inside."""
+    if "%" in address:
+        return False  # scoped (zone) addresses are link-local by nature
     try:
-        parsed = ipaddress.ip_address(address.split("%")[0])
+        parsed = ipaddress.ip_address(address)
     except ValueError:
         return False
     if isinstance(parsed, ipaddress.IPv6Address):
@@ -86,11 +88,20 @@ def _validate_url(url: str) -> tuple[str, str]:
         raise FetchRefused("Download only on port 443")
     if parts.username is not None or parts.password is not None:
         raise FetchRefused("Credentials in the address are not accepted")
-    host = (parts.hostname or "").rstrip(".").casefold()
+    if "%" in parts.netloc:
+        raise FetchRefused("Zone identifiers and percent-encoded hosts are not accepted")
+    raw = (parts.hostname or "").casefold()
+    host = raw.rstrip(".")
     try:
         literal = str(ipaddress.ip_address(host)) if host else ""
     except ValueError:
         literal = ""
+    if literal and raw != literal:
+        raise FetchRefused("Host is not a canonical address")  # e.g. a trailing dot
+    # a DNS name or a canonical IP literal only: "001.001.001.001", "1.1.1", "0x7f.0.0.1" are IPv4 spellings
+    # (numeric last label) that resolvers and URL parsers read differently
+    if not literal and host and (host.rsplit(".", 1)[-1].isdigit() or host.startswith("0x") or ".0x" in host):
+        raise FetchRefused("Host is not a canonical address")
     if not literal and (not host or "." not in host or host == "localhost" or host.endswith(BLOCKED_SUFFIXES)):
         raise FetchRefused("Host is not a public name")
     return host, literal
@@ -128,8 +139,10 @@ KINDS = frozenset({"jpeg", "png", "webp", "pdf"})
 
 
 def _pinned(url: str, address: str) -> httpx.URL:
-    parsed = httpx.URL(url)
-    return parsed.copy_with(host=address, fragment=None)
+    try:
+        return httpx.URL(url).copy_with(host=address, fragment=None)
+    except (httpx.InvalidURL, ValueError) as exc:  # never let a URL-construction error escape the guard
+        raise FetchRefused("Invalid address") from exc
 
 
 async def _fetch(
@@ -143,7 +156,9 @@ async def _fetch(
 ) -> tuple[bytes, str]:
     # Never the caller's client itself: a client built with trust_env=True mounts the environment proxy, which would
     # carry the request to the proxy instead of the pinned address. Ours reuses only its base transport (the direct
-    # one; tests inject a MockTransport there) and ignores the environment. httpx has no public accessor for it.
+    # one; tests inject a MockTransport there) and ignores the environment. httpx has no public accessor for it, so
+    # this reads the private ``_transport``: httpx is pinned <1 in pyproject (locked 0.28.1) and
+    # tests/test_net_guard.py fails loudly if the attribute ever disappears.
     http = httpx.AsyncClient(
         transport=client._transport if client is not None else None,
         trust_env=False,
@@ -168,7 +183,10 @@ async def _fetch(
                         location = response.headers.get("location")
                         if not location:
                             raise FetchRefused("Redirect without a location")
-                        current = urljoin(current, location)
+                        try:
+                            current = urljoin(current, location)
+                        except ValueError as exc:
+                            raise FetchRefused("Invalid redirect address") from exc
                         continue
                     if response.status_code >= 400:
                         raise FetchRefused(f"Download answered HTTP {response.status_code}")
