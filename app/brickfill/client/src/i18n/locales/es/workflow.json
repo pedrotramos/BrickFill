@@ -1,0 +1,26 @@
+{
+  "state": {
+    "NOT_ENRICHED": "Sin enriquecer",
+    "ENRICHING": "Enriqueciendo",
+    "AWAITING_REVIEW": "Pendiente de revisión",
+    "IN_REVIEW": "En revisión",
+    "APPROVED": "Aprobado",
+    "PUBLISHED": "Publicado",
+    "REOPENED": "Reabierto",
+    "REJECTED": "Rechazado",
+    "unknown": "Estado desconocido"
+  },
+  "flag": {
+    "previouslyEnriched": "Ya enriquecido",
+    "exception": "Excepción",
+    "imagesToCheck": "Imágenes por revisar"
+  },
+  "flagHint": {
+    "exception": "El último enriquecimiento falló ({{code}}). Abre la ejecución para ver el error y qué hacer."
+  },
+  "quality": {
+    "good": "Buena",
+    "check": "Revisar",
+    "poor": "Mala"
+  }
+}

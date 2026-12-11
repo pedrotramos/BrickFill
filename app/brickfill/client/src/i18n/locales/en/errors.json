@@ -53,5 +53,6 @@
   "ENRICHMENT_TOO_MANY": "Too many products selected for one request.",
   "ENRICHMENT_IN_PROGRESS": "One of these products is already being enriched. Wait for that run to finish.",
   "ENRICHMENT_START_FAILED": "The enrichment job could not be started. Check that the app may run it (bundle run grant_access) and try again.",
-  "ENRICHMENT_LOAD_FAILED": "The enrichment requests could not be loaded."
+  "ENRICHMENT_LOAD_FAILED": "The enrichment requests could not be loaded.",
+  "INVALID_RESPONSE": "The server sent an answer the app cannot read. Reload the page; if it persists, the app may be updating."
 }

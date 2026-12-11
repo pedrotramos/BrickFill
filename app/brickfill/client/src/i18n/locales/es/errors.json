@@ -53,5 +53,6 @@
   "ENRICHMENT_TOO_MANY": "Demasiados productos seleccionados para una solicitud.",
   "ENRICHMENT_IN_PROGRESS": "Uno de estos productos ya se está enriqueciendo. Espera a que termine esa ejecución.",
   "ENRICHMENT_START_FAILED": "No se pudo iniciar el job de enriquecimiento. Comprueba que la app puede ejecutarlo (bundle run grant_access) e inténtalo de nuevo.",
-  "ENRICHMENT_LOAD_FAILED": "No se pudieron cargar las solicitudes de enriquecimiento."
+  "ENRICHMENT_LOAD_FAILED": "No se pudieron cargar las solicitudes de enriquecimiento.",
+  "INVALID_RESPONSE": "El servidor envió una respuesta que la app no puede leer. Recarga la página; si continúa, la app puede estar actualizándose."
 }

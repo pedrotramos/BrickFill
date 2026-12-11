@@ -16,7 +16,23 @@
     "attributes": "Atributos",
     "instructions": "Instrucciones del agente",
     "review": "Revisión",
-    "configure": "Configuración"
+    "configure": "Configuración",
+    "work": "Trabajo",
+    "runs": "Ejecuciones",
+    "rules": "Reglas",
+    "team": "Equipo",
+    "audit": "Auditoría",
+    "more": "Más",
+    "moreTitle": "Más",
+    "liveRuns_one": "{{count}} en curso",
+    "liveRuns_other": "{{count}} en curso",
+    "reviewCount_one": "{{count}} producto por revisar",
+    "reviewCount_other": "{{count}} productos por revisar",
+    "resume": "Continuar",
+    "resumeLabel": "Continuar {{title}}, {{position}} de {{total}}",
+    "shortcuts": "Atajos de teclado",
+    "search": "Buscar o ir a…",
+    "rulesSections": "Secciones de reglas"
   },
   "footer": {
     "product": "BrickFill · acelerador de enriquecimiento de catálogo",
@@ -89,5 +105,34 @@
     "title": "Página no encontrada",
     "description": "Esta dirección no corresponde a ninguna página de la app. Puede estar mal escrita, o el enlace está desactualizado.",
     "home": "Ir al resumen"
+  },
+  "palette": {
+    "title": "Buscar e ir a",
+    "description": "Ve a una página o abre un producto por su GTIN.",
+    "placeholder": "Escribe el nombre de una página o un GTIN…",
+    "empty": "Nada coincide. Escribe un GTIN completo (8 a 14 dígitos) para abrir un producto.",
+    "pages": "Páginas",
+    "products": "Productos",
+    "openProduct": "Abrir producto {{gtin}}",
+    "actions": "Acciones"
+  },
+  "conflict": {
+    "title": "Alguien guardó primero",
+    "description": "{{by}} guardó un cambio a las {{at}}.",
+    "descriptionUnknown": "Otra persona guardó un cambio primero.",
+    "kept": "Tu texto se conserva en este dispositivo. Elige qué versión queda.",
+    "changes": "Qué cambió",
+    "noChanges": "El servidor no indicó qué campos cambiaron.",
+    "field": "Campo",
+    "before": "Antes",
+    "theirs": "Su valor",
+    "empty": "(vacío)",
+    "keepMine": "Conservar el mío",
+    "takeTheirs": "Usar el suyo"
+  },
+  "placeholder": {
+    "title": "Esta pantalla está en camino",
+    "description": "Llega con BrickFill 1.0. Mientras tanto, el catálogo tiene todos los productos.",
+    "catalog": "Abrir el catálogo"
   }
 }

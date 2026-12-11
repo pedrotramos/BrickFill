@@ -14,7 +14,7 @@ function memoryStorage(initial: Record<string, string> = {}) {
 const conflict = {
   by: 'ana@example.com',
   at: '2026-12-11T10:00:00Z',
-  changes: [{ field: 'title', before: 'Old', after: 'Theirs' }],
+  changes: [{ field: 'title', label: null, before: 'Old', after: 'Theirs' }],
   latestEventId: 'evt-9',
 };
 
