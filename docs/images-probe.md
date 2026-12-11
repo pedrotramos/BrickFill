@@ -29,12 +29,20 @@ uv run python scripts/probe_vision.py --profile fe-vm-lojinha-do-tio-pedro \
 ```
 
 `--endpoint` defaults to the enrichment model (`databricks.yml` `model_endpoint`); pass a cheaper vision-capable
-endpoint to validate it the same way. The script prints a summary and the JSON results (numbers, booleans and redacted
+endpoint to validate it the same way. The script prints a summary and the JSON results (numbers, booleans and fixed
 error messages only; never headers, tokens or image payloads). `--output` also writes the JSON (outside the repo); do not commit that
 file, copy the values into the table below.
 
-Exit codes: `0` probe ran and the endpoint takes images; `1` the endpoint refused image input (`NO_VISION`); `2` the
-probe could not start (e.g. expired login; the error is printed redacted).
+A failed call is recorded as the exception class, the HTTP status when known, a category (`error_category`) and a
+fixed message for that category; the exception's own text is never printed or written (it can echo request headers or
+the base64 image body). As a second line of defense, everything printed is scrubbed of header/key/token patterns
+(quoted dict forms included), `data:...;base64,` URIs and long base64-like runs.
+
+Exit codes: `0` the probe ran and the endpoint takes images (`STRUCTURED` or `TOLERANT`); `1` the endpoint rejected
+image input with a 4xx that names image input as unsupported (`NO_VISION`); `2` `INCONCLUSIVE` (an auth failure such as
+an expired login, 401/403, 429, 5xx, a network error or timeout, an unexplained 4xx on the image call, or any other
+error; `inconclusive_calls` names the calls), the probe could not start, or `--output` could not be written (the
+results were printed to stdout first). On `2`, fix the cause and re-run; the result says nothing about the endpoint.
 
 ## Decision for IMG-3
 
@@ -42,7 +50,8 @@ probe could not start (e.g. expired login; the error is printed redacted).
 |------------|---------|------------------|
 | `STRUCTURED` | `response_format` with images accepted and the answer is valid JSON | strict `response_format` on the vision call; pydantic validation still runs |
 | `TOLERANT` | image input accepted, but `response_format` with images refused or the answer is not valid JSON | no `response_format`; the tolerant path in `agent.py` (`_extract_json` → `_keep_valid_items` → one repair turn) |
-| `NO_VISION` | the endpoint refuses image input | choose another `images_model_endpoint`; `check_vision_model()` must fail the run before any paid request |
+| `NO_VISION` | a 4xx on the image call that names image input as unsupported | choose another `images_model_endpoint`; `check_vision_model()` must fail the run before any paid request |
+| `INCONCLUSIVE` | auth, rate limit, 5xx, network, or an unexplained failure on any call | none: fix the cause and re-run |
 
 If `cache.hit` is `false`, IMG-3 still works but the rubric is paid in full on every product: record it and size the
 cost estimate (design §4.10 "Cost control") with the measured `tokens_per_image`.
@@ -56,18 +65,19 @@ _Not run yet. Fill in one block per endpoint probed._
 | Field (JSON path) | Value |
 |-------------------|-------|
 | Image input accepted (`image_input.accepted`) | |
-| Error, if refused (`image_input.error`) | |
+| Error, if refused (`image_input.error_category`, `.status_code`) | |
 | Tokens per 1024 px image (`tokens_per_image`) | |
 | Text baseline prompt tokens (`text_baseline.usage.prompt_tokens`) | |
 | `response_format` with images accepted (`structured_with_images.accepted`) | |
 | Answer valid JSON (`structured_with_images.valid_json`) | |
 | Entries returned / images sent (`entries_returned` / `images_sent`) | |
-| Error, if refused (`structured_with_images.error`) | |
+| Error, if refused (`structured_with_images.error_category`, `.status_code`) | |
 | `cache_control` sent (`cache.cache_control`) | |
 | Cache calls with `response_format` (`cache.with_response_format`) | |
 | Cache write, 1st call (`cache.first.cache_write_tokens`) | |
 | Cache read, 2nd call (`cache.second.cache_read_tokens`) | |
 | Cache hit (`cache.hit`) | |
+| Inconclusive calls (`inconclusive_calls`) | |
 | **Decision** (`decision`) | |
 
 Notes (anything unexpected, e.g. a temperature or `max_tokens` refusal):

@@ -151,7 +151,9 @@ def test_rejected_image_input_is_recorded_and_decides_no_vision() -> None:
 
     results = probe.run_probe(StubClient(handler), ENDPOINT)
     assert results["image_input"]["accepted"] is False
-    assert "does not support image input" in results["image_input"]["error"]
+    assert results["image_input"]["error_category"] == "IMAGE_UNSUPPORTED"
+    assert results["image_input"]["status_code"] == 400
+    assert "this model" not in results["image_input"]["error"], "the exception text is never recorded"
     assert results["image_input"]["error_type"] == "BadRequest"
     assert results["decision"] == "NO_VISION"
 
@@ -359,3 +361,112 @@ def test_default_endpoint_is_the_enrichment_model() -> None:
 
     probe.main(["--profile", "p"], factory)
     assert {call["model"] for call in seen[0].calls} == {ENDPOINT}
+
+
+# --- QA round 1: inconclusive failures, allowlisted errors, output write -------------------------------------------
+
+
+class StatusError(Exception):
+    """Shaped like openai.APIStatusError: the status is an attribute, the text may echo the request."""
+
+    def __init__(self, status_code: int, text: str) -> None:
+        super().__init__(text)
+        self.status_code = status_code
+
+
+class APITimeoutError(Exception):
+    pass
+
+
+@pytest.mark.parametrize(
+    ("error", "category"),
+    [
+        (StatusError(401, "Invalid access token"), "AUTH"),
+        (StatusError(403, "PERMISSION_DENIED on the endpoint"), "AUTH"),
+        (StatusError(429, "REQUEST_LIMIT_EXCEEDED"), "RATE_LIMITED"),
+        (StatusError(503, "image model temporarily unavailable"), "SERVER_ERROR"),
+        (APITimeoutError("Request timed out."), "NETWORK"),
+        (RuntimeError("default auth: your refresh token has expired, run databricks auth login"), "AUTH"),
+        (StatusError(400, "Invalid request: unknown field max_tokens"), "REJECTED"),
+        (ValueError("something else"), "UNKNOWN"),
+    ],
+)
+def test_failures_on_the_image_call_that_do_not_name_image_support_are_inconclusive(
+    error: Exception, category: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def handler(kwargs: dict[str, Any], seen: list[dict[str, Any]]) -> Any:
+        if _images(kwargs):
+            raise error
+        return default_handler(kwargs, seen)
+
+    results = probe.run_probe(StubClient(handler), ENDPOINT)
+    assert results["image_input"]["error_category"] == category
+    assert results["decision"] == "INCONCLUSIVE"
+    assert probe.main(["--profile", "p"], lambda _: StubClient(handler)) == 2
+    assert "NO_VISION" not in capsys.readouterr().out
+
+
+def test_an_openai_style_400_naming_image_input_is_no_vision() -> None:
+    def handler(kwargs: dict[str, Any], seen: list[dict[str, Any]]) -> Any:
+        if _images(kwargs):
+            raise StatusError(400, "Error code: 400 - {'message': 'image_url content is not supported by this model'}")
+        return default_handler(kwargs, seen)
+
+    results = probe.run_probe(StubClient(handler), ENDPOINT)
+    assert results["decision"] == "NO_VISION"
+    assert results["image_input"]["status_code"] == 400
+
+
+def test_a_server_error_on_the_structured_call_is_inconclusive_not_tolerant() -> None:
+    def handler(kwargs: dict[str, Any], seen: list[dict[str, Any]]) -> Any:
+        if "response_format" in kwargs:
+            raise StatusError(502, "bad gateway")
+        return default_handler(kwargs, seen)
+
+    results = probe.run_probe(StubClient(handler), ENDPOINT)
+    assert results["decision"] == "INCONCLUSIVE"
+    assert results["inconclusive_calls"] == ["structured_with_images"]
+
+
+def test_a_rate_limited_cache_call_is_inconclusive() -> None:
+    def handler(kwargs: dict[str, Any], seen: list[dict[str, Any]]) -> Any:
+        if _is_cache_call(kwargs) and sum(map(_is_cache_call, seen)) == 2:
+            raise StatusError(429, "slow down")
+        return default_handler(kwargs, seen)
+
+    results = probe.run_probe(StubClient(handler), ENDPOINT)
+    assert results["decision"] == "INCONCLUSIVE"
+    assert results["cache"]["hit"] is False
+
+
+def test_recorded_errors_are_allowlisted_and_never_contain_the_exception_text() -> None:
+    hostile = f"400 headers={{'X-Api-Key': 'k-{SECRET}'}} body=data:image/jpeg;base64,/9j/4AAQSkZJRg image unsupported"
+    message = probe._error(StatusError(400, hostile))
+    assert message == "StatusError (HTTP 400): " + probe.ERROR_MESSAGES["IMAGE_UNSUPPORTED"]
+
+
+def test_redact_scrubs_quoted_headers_data_uris_and_long_base64_runs() -> None:
+    text = probe.redact(
+        f"""{{"Authorization": "Bearer {SECRET}", 'X-Api-Key': 'k1', 'x-databricks-org-token': 'k2'}} """
+        f"data:image/png;base64,iVBORw0KGgo= {'QUJD' * 20}"
+    )
+    for leaked in (SECRET, "X-Api-Key", "k1", "k2", "base64", "iVBORw0KGgo", "QUJDQUJD"):
+        assert leaked not in text
+
+
+def test_redaction_leaves_the_normal_results_untouched(capsys: pytest.CaptureFixture[str]) -> None:
+    results = probe.run_probe(StubClient(), ENDPOINT)
+    text = json.dumps(results, indent=2, sort_keys=True)
+    assert probe.redact(text) == text
+    assert probe.redact(probe._summary(results)) == probe._summary(results)
+
+
+def test_an_output_under_a_missing_directory_exits_2_after_printing_the_results(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code = probe.main(["--profile", "p", "--output", str(tmp_path / "missing" / "probe.json")], lambda _: StubClient())
+    captured = capsys.readouterr()
+    assert code == 2
+    assert '"decision": "STRUCTURED"' in captured.out
+    assert "Could not write --output (FileNotFoundError)" in captured.err
+    assert "Traceback" not in captured.err

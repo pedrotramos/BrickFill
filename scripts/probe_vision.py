@@ -12,9 +12,12 @@ drawn here by Pillow (no third-party photo leaves the machine):
     uv run python scripts/probe_vision.py --profile <PROFILE> [--endpoint databricks-claude-sonnet-5-5] [--output f.json]
 
 It authenticates as the invoking user through the Databricks SDK and the named CLI profile only, and prints (and
-writes) numbers, booleans and redacted error messages: never a token, a header or an image payload. The decision line
+writes) numbers, booleans and fixed error messages: never a token, a header or an image payload. The decision line
 says which parse path IMG-3 takes: STRUCTURED (``response_format`` with images), TOLERANT (``agent.py``'s
-``_extract_json`` path) or NO_VISION (the endpoint takes no images; exit code 1). Results template: docs/images-probe.md.
+``_extract_json`` path), NO_VISION (a 4xx naming image input as unsupported; exit code 1) or INCONCLUSIVE (auth,
+rate limit, 5xx, network or any other failure that says nothing about the endpoint; exit code 2: fix and re-run).
+Errors are recorded as the exception class, the HTTP status and a fixed message, never the exception's text.
+Results template: docs/images-probe.md.
 """
 
 from __future__ import annotations
@@ -37,15 +40,42 @@ IMAGE_PX = 1024  # long edge sent to the model (design §4.10)
 JPEG_QUALITY = 80
 MAX_TOKENS = 256
 ENDPOINT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")
-MAX_ERROR_CHARS = 300
 
+# Defense in depth for the printed text only: errors are never printed raw (see ``_error``), so these patterns are the
+# second line, applied to everything the script prints or writes.
 SECRET_PATTERNS = [
+    re.compile(r"data:[\w.+/-]*;base64,[A-Za-z0-9+/=_-]*"),
     re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]+"),
     re.compile(r"\bdapi[0-9a-fA-F]{16,}(-\d+)?\b"),
     re.compile(r"\bdose[0-9a-fA-F]{16,}\b"),
     re.compile(r"\beyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*"),
-    re.compile(r"(?i)\b(authorization|x-databricks-[a-z-]*token|api[_-]?key|token|secret|password)\b\s*[:=]\s*\S+"),
+    # header or setting name, optionally quoted (dict/JSON forms), then its value, optionally quoted
+    re.compile(
+        r"(?i)['\"]?\b(authorization|cookie|set-cookie|x-[a-z0-9-]*(?:key|token|auth)[a-z0-9-]*|api[_-]?key|access[_-]?token"
+        r"|token|secret|password|client[_-]?secret)\b['\"]?\s*[:=]\s*(?:'[^']*'|\"[^\"]*\"|[^\s,;}]+)"
+    ),
+    re.compile(r"[A-Za-z0-9+/_-]{40,}={0,2}"),  # any long base64-like run (payloads, keys)
 ]
+
+# What a failed call records: a fixed message per category, never the exception's text (which can echo request
+# headers or the base64 image body). INCONCLUSIVE categories say nothing about the endpoint's capabilities.
+ERROR_MESSAGES = {
+    "IMAGE_UNSUPPORTED": "the endpoint rejected the request as not supporting image input",
+    "FORMAT_UNSUPPORTED": "the endpoint rejected response_format / json_schema for this request",
+    "REJECTED": "the endpoint rejected the request (4xx)",
+    "AUTH": "authentication or permission failure (log in again with the CLI profile)",
+    "RATE_LIMITED": "rate limited (429): retry later",
+    "SERVER_ERROR": "server error (5xx): retry later",
+    "NETWORK": "network error or timeout",
+    "UNKNOWN": "unexpected error",
+}
+EXIT_CODES = {"STRUCTURED": 0, "TOLERANT": 0, "NO_VISION": 1, "INCONCLUSIVE": 2}
+INCONCLUSIVE = frozenset({"AUTH", "RATE_LIMITED", "SERVER_ERROR", "NETWORK", "UNKNOWN"})
+_NETWORK = re.compile(r"(?i)timeout|timed out|connection|connect|network|dns|ssl|unreachable")
+_AUTH = re.compile(r"(?i)unauthori[sz]ed|forbidden|expired|invalid (access )?token|credential|authenticat|permission")
+_IMAGE = re.compile(r"(?i)image|vision|multimodal|image_url")
+_UNSUPPORTED = re.compile(r"(?i)not support|unsupported|does not accept|not accepted|not allowed|not enabled|invalid")
+_FORMAT = re.compile(r"(?i)response_format|json_schema|structured output")
 
 SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -128,9 +158,41 @@ def redact(text: str) -> str:
     return text
 
 
+def _status(exc: Exception) -> int | None:
+    """The HTTP status of an SDK/openai error (attribute), else a leading ``NNN`` / ``Error code: NNN`` in its text."""
+    for value in (getattr(exc, "status_code", None), getattr(getattr(exc, "response", None), "status_code", None)):
+        if isinstance(value, int) and not isinstance(value, bool) and 100 <= value <= 599:
+            return value
+    found = re.match(r"\s*(?:error code:\s*)?([1-5]\d\d)\b", str(exc), re.IGNORECASE)
+    return int(found.group(1)) if found else None
+
+
+def _category(exc: Exception) -> str:
+    """Classifies a failed call from its type, status and text; the text is read here and never printed."""
+    status, text, kind = _status(exc), str(exc), type(exc).__name__
+    if status is None and "badrequest" in kind.casefold():
+        status = 400
+    if status in (401, 403) or (status is None and _AUTH.search(text)):
+        return "AUTH"
+    if status == 429:
+        return "RATE_LIMITED"
+    if status is not None and status >= 500:
+        return "SERVER_ERROR"
+    if status is None and (_NETWORK.search(kind) or _NETWORK.search(text)):
+        return "NETWORK"
+    if status is not None and 400 <= status < 500:
+        if _IMAGE.search(text) and _UNSUPPORTED.search(text):
+            return "IMAGE_UNSUPPORTED"
+        if _FORMAT.search(text):
+            return "FORMAT_UNSUPPORTED"
+        return "REJECTED"
+    return "UNKNOWN"
+
+
 def _error(exc: Exception) -> str:
-    # redacted before and after the cut, so a secret split by the limit is not half printed
-    return redact(redact(str(exc))[:MAX_ERROR_CHARS])
+    """Allowlist: the exception class, the HTTP status when known and a fixed message, never the exception's text."""
+    status = _status(exc)
+    return f"{type(exc).__name__}" + (f" (HTTP {status})" if status else "") + f": {ERROR_MESSAGES[_category(exc)]}"
 
 
 def _field(value: Any, path: str) -> int | None:
@@ -173,7 +235,8 @@ def _valid(content: str | None) -> bool:
     for item in data["images"]:
         if not isinstance(item, dict) or set(item) != set(properties):
             return False
-        if not isinstance(item["index"], int) or not isinstance(item["watermark"], bool):
+        index = item["index"]
+        if not isinstance(index, int) or isinstance(index, bool) or not isinstance(item["watermark"], bool):
             return False
         if item["role"] not in properties["role"]["enum"] or item["background"] not in properties["background"]["enum"]:
             return False
@@ -183,9 +246,18 @@ def _valid(content: str | None) -> bool:
 def _call(client: Any, arguments: dict[str, Any]) -> tuple[dict[str, Any], Any]:
     try:
         response = client.chat.completions.create(**arguments)
-    except Exception as exc:  # noqa: BLE001 - a refusal is the finding, recorded (redacted) and not raised
-        return {"accepted": False, "error_type": type(exc).__name__, "error": _error(exc), "usage": _usage(None)}, None
-    return {"accepted": True, "error_type": None, "error": None, "usage": _usage(response)}, response
+    except Exception as exc:  # noqa: BLE001 - a refusal is the finding, recorded (fixed message) and not raised
+        record = {
+            "accepted": False,
+            "error_type": type(exc).__name__,
+            "status_code": _status(exc),
+            "error_category": _category(exc),
+            "error": _error(exc),
+            "usage": _usage(None),
+        }
+        return record, None
+    record = {"accepted": True, "error_type": None, "status_code": None, "error_category": None, "error": None}
+    return {**record, "usage": _usage(response)}, response
 
 
 def _messages(text: str, images: Sequence[bytes], cache: bool = False) -> list[dict[str, Any]]:
@@ -229,8 +301,22 @@ def run_probe(client: Any, endpoint: str, nonce: str | None = None) -> dict[str,
     first, _ = _call(client, cache_arguments)
     second, _ = _call(client, cache_arguments)
 
-    if not image_input["accepted"]:
+    inconclusive = [
+        name
+        for name, record in (
+            ("image_input", image_input),
+            ("text_baseline", baseline),
+            ("structured_with_images", structured),
+            ("cache.first", first),
+            ("cache.second", second),
+        )
+        if record["error_category"] in INCONCLUSIVE
+    ]
+    if image_input["error_category"] == "IMAGE_UNSUPPORTED":
         decision = "NO_VISION"
+    elif inconclusive or not image_input["accepted"]:
+        # only a 4xx that names image input as unsupported means "no vision"; anything else proves nothing
+        decision = "INCONCLUSIVE"
     elif structured["valid_json"]:
         decision = "STRUCTURED"
     else:
@@ -252,6 +338,7 @@ def run_probe(client: Any, endpoint: str, nonce: str | None = None) -> dict[str,
             "second": {"accepted": second["accepted"], "error": second["error"], **second["usage"]},
             "hit": second["accepted"] and second["usage"]["cache_read_tokens"] > 0,
         },
+        "inconclusive_calls": inconclusive,
         "decision": decision,
     }
 
@@ -295,15 +382,19 @@ def main(argv: Sequence[str] | None = None, client_factory: Callable[[str], Any]
 
     try:
         results = run_probe(client_factory(args.profile), args.endpoint)
-    except Exception as exc:  # noqa: BLE001 - e.g. an expired login: reported redacted, no traceback (it may hold headers)
-        print(f"Probe failed before any result ({type(exc).__name__}): {_error(exc)}", file=sys.stderr)
+    except Exception as exc:  # noqa: BLE001 - e.g. an expired login: fixed message, no traceback (it may hold headers)
+        print(f"Probe failed before any result: {_error(exc)}", file=sys.stderr)
         return 2
-    text = json.dumps(results, indent=2, sort_keys=True)
-    print(_summary(results))
+    text = redact(json.dumps(results, indent=2, sort_keys=True))
+    print(redact(_summary(results)))
     print(text)
     if args.output:
-        args.output.write_text(text + "\n", encoding="utf-8")
-    return 1 if results["decision"] == "NO_VISION" else 0
+        try:
+            args.output.write_text(text + "\n", encoding="utf-8")
+        except OSError as exc:  # a directory, a missing parent, no permission: the results are on stdout already
+            print(f"Could not write --output ({type(exc).__name__}); the results above were not saved", file=sys.stderr)
+            return 2
+    return EXIT_CODES[results["decision"]]
 
 
 if __name__ == "__main__":
