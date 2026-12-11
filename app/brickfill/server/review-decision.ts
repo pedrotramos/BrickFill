@@ -43,8 +43,13 @@ export async function currentRun(client: Queryable, results: string, ean: string
 /**
  * Whether a decision holds for the current result: a decision is made on one run, and a new run (the product was
  * enriched again) needs a new decision. Rows saved before the app recorded the run hold when they are not older than
- * the result. The queries (next_in_queue, product_list), the job's capacity (lakebase.decision_applies) and the
- * publication apply the same rule.
+ * the result.
+ *
+ * @deprecated The rule now lives once, in SQL: the workflow fragment (src/brickfill/sql/workflow.sql) that the catalog
+ * queries embed. server/workflow.pg.test.ts proves the fragment holds a decision for exactly the cases this function
+ * does. What is left here is the detail route's `applies` flag (catalog-routes.ts); the review-domain split removes
+ * both. The job's capacity (lakebase.decision_applies) and the publication still carry their own copy until they read
+ * the fragment.
  */
 export function decisionApplies(decision: Decision, current: CurrentRun | undefined): boolean {
   if (!current) return false;
