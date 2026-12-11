@@ -60,6 +60,56 @@
   --sidebar-accent-foreground: #0e538b;
   --sidebar-border: #d1d9e1;
   --sidebar-ring: #2272b4;
+  /* Text on a solid success fill (the Published tag): white here, ink in dark where the green is light. */
+  --success-foreground: #ffffff;
+
+  /*
+   * Workflow states (ui-spec §3.2): components consume meaning, not hue. Eight states share the four tones plus
+   * quiet and neutral, told apart by icon, label and fill or dashed border (never color alone). No state token may
+   * reach the action color or anything a customer accent replaces (theme.test.ts).
+   */
+  --state-not-enriched-fg: var(--muted-foreground);
+  --state-not-enriched-bg: transparent;
+  --state-not-enriched-border: var(--border);
+  --state-enriching-fg: var(--info);
+  --state-enriching-bg: var(--info-soft);
+  --state-enriching-border: transparent;
+  --state-awaiting-fg: var(--warning);
+  --state-awaiting-bg: var(--warning-soft);
+  --state-awaiting-border: transparent;
+  --state-in-review-fg: var(--secondary-foreground);
+  --state-in-review-bg: var(--secondary);
+  --state-in-review-border: var(--border);
+  --state-approved-fg: var(--success);
+  --state-approved-bg: var(--success-soft);
+  --state-approved-border: transparent;
+  --state-published-fg: var(--success-foreground);
+  --state-published-bg: var(--success);
+  --state-published-border: var(--success);
+  --state-reopened-fg: var(--warning);
+  --state-reopened-bg: var(--warning-soft);
+  --state-reopened-border: var(--warning);
+  --state-rejected-fg: var(--destructive);
+  --state-rejected-bg: var(--danger-soft);
+  --state-rejected-border: transparent;
+  /* Image quality verdicts: the same soft pairs. */
+  --quality-good-fg: var(--success);
+  --quality-good-bg: var(--success-soft);
+  --quality-check-fg: var(--warning);
+  --quality-check-bg: var(--warning-soft);
+  --quality-poor-fg: var(--destructive);
+  --quality-poor-bg: var(--danger-soft);
+  /* Evidence markup over a crop: amber outline and wash, not a new hue (ui-spec §6.1). */
+  --highlight-crop: color-mix(in oklch, var(--warning) 35%, transparent);
+  /* Generated editorial copy only (ADR-UI-4): the system serif, no webfont. One line to revert to sans. */
+  --font-content: ui-serif, 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  /* Motion answers an action; prefers-reduced-motion turns every duration to zero (below). */
+  --motion-fast: 120ms ease-out;
+  --motion-base: 180ms cubic-bezier(0.2, 0, 0, 1);
+  --motion-wipe: 200ms ease-out;
+  --motion-done: 400ms ease-out;
+  /* Height of what sticks to the bottom (phone tab bar, decision bar): focus is never hidden under it (WCAG 2.4.11). */
+  --sticky-bottom: 0px;
 }
 
 /* The two dark blocks must stay identical (theme.test.ts): one for a .dark class, one for the system setting. */
@@ -105,6 +155,7 @@
   --sidebar-accent-foreground: #8acaff;
   --sidebar-border: #2a343c;
   --sidebar-ring: #4299e0;
+  --success-foreground: #11171c;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -150,6 +201,7 @@
     --sidebar-accent-foreground: #8acaff;
     --sidebar-border: #2a343c;
     --sidebar-ring: #4299e0;
+    --success-foreground: #11171c;
   }
 }
 
@@ -160,6 +212,16 @@
 @layer base {
   p {
     line-height: inherit;
+  }
+  html {
+    scroll-padding-bottom: calc(var(--sticky-bottom) + 0.5rem);
+  }
+}
+
+/* Phones: the bottom tab bar is fixed, so the page reserves its height (and the home-indicator area). */
+@media (max-width: 767.98px) {
+  :root {
+    --sticky-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -360,4 +422,6 @@ a.bg-primary:hover {
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
   --color-danger-soft: var(--danger-soft);
+  --color-success-foreground: var(--success-foreground);
+  --font-editorial: var(--font-content);
 }

@@ -1,0 +1,61 @@
+{
+  "title": "Keyboard shortcuts",
+  "description": "Every shortcut also has a visible button. Keys stay in the same place whatever the interface language.",
+  "singleKeys": "Single-key shortcuts",
+  "singleKeysHint": "Turn off if you use voice control or a tool that types letters. Shortcuts with ⌘ or Ctrl keep working.",
+  "then": "then",
+  "group": {
+    "general": "General",
+    "navigation": "Go to",
+    "lists": "Lists",
+    "workstationValues": "Review: values",
+    "workstationProduct": "Review: product",
+    "gallery": "Images",
+    "batch": "Batch sample"
+  },
+  "action": {
+    "palette": "Search and go to",
+    "help": "Show keyboard shortcuts",
+    "go": {
+      "overview": "Overview",
+      "review": "Review",
+      "catalog": "Catalog",
+      "runs": "Runs",
+      "rules": "Rules",
+      "audit": "Audit"
+    },
+    "lists": {
+      "search": "Focus search",
+      "next": "Next row",
+      "previous": "Previous row",
+      "open": "Open row"
+    },
+    "workstation": {
+      "next": "Next value",
+      "previous": "Previous value",
+      "accept": "Accept value and go to the next",
+      "edit": "Edit value",
+      "clear": "Clear value",
+      "compare": "Compare with published",
+      "images": "Images step",
+      "content": "Content step",
+      "previousProduct": "Previous product",
+      "nextProduct": "Next product",
+      "approve": "Approve product",
+      "reject": "Reject product"
+    },
+    "gallery": {
+      "select": "Select or move image",
+      "cover": "Set as cover",
+      "earlier": "Move earlier",
+      "later": "Move later",
+      "reject": "Reject image",
+      "original": "Original or normalized",
+      "confirm": "Confirm images"
+    },
+    "batch": {
+      "pass": "Sample passes",
+      "defect": "Sample has a defect"
+    }
+  }
+}

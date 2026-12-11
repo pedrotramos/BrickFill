@@ -16,7 +16,23 @@
     "attributes": "Attributes",
     "instructions": "Agent instructions",
     "review": "Review",
-    "configure": "Configure"
+    "configure": "Configure",
+    "work": "Work",
+    "runs": "Runs",
+    "rules": "Rules",
+    "team": "Team",
+    "audit": "Audit",
+    "more": "More",
+    "moreTitle": "More",
+    "liveRuns_one": "{{count}} live",
+    "liveRuns_other": "{{count}} live",
+    "reviewCount_one": "{{count}} product to review",
+    "reviewCount_other": "{{count}} products to review",
+    "resume": "Resume",
+    "resumeLabel": "Resume {{title}}, {{position}} of {{total}}",
+    "shortcuts": "Keyboard shortcuts",
+    "search": "Search or jump to…",
+    "rulesSections": "Rules sections"
   },
   "footer": {
     "product": "BrickFill · catalog enrichment accelerator",
@@ -89,5 +105,34 @@
     "title": "Page not found",
     "description": "This address does not match any page of the app. It may have been mistyped, or the link is out of date.",
     "home": "Go to the overview"
+  },
+  "palette": {
+    "title": "Search and go to",
+    "description": "Go to a page, or open a product by its GTIN.",
+    "placeholder": "Type a page name or a GTIN…",
+    "empty": "Nothing matches. Type a full GTIN (8 to 14 digits) to open a product.",
+    "pages": "Pages",
+    "products": "Products",
+    "openProduct": "Open product {{gtin}}",
+    "actions": "Actions"
+  },
+  "conflict": {
+    "title": "Someone saved this first",
+    "description": "{{by}} saved a change at {{at}}.",
+    "descriptionUnknown": "Someone else saved a change first.",
+    "kept": "Your text is kept on this device. Choose which version stays.",
+    "changes": "What changed",
+    "noChanges": "The server did not say which fields changed.",
+    "field": "Field",
+    "before": "Before",
+    "theirs": "Their value",
+    "empty": "(empty)",
+    "keepMine": "Keep mine",
+    "takeTheirs": "Use theirs"
+  },
+  "placeholder": {
+    "title": "This screen is on its way",
+    "description": "It arrives with BrickFill 1.0. Until then, the catalog has every product.",
+    "catalog": "Open the catalog"
   }
 }

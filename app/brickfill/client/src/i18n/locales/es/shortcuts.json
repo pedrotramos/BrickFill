@@ -1,0 +1,61 @@
+{
+  "title": "Atajos de teclado",
+  "description": "Cada atajo también tiene un botón visible. Las teclas están en el mismo lugar en cualquier idioma de la interfaz.",
+  "singleKeys": "Atajos de una tecla",
+  "singleKeysHint": "Desactívalos si usas control por voz o una herramienta que escribe letras. Los atajos con ⌘ o Ctrl siguen funcionando.",
+  "then": "luego",
+  "group": {
+    "general": "General",
+    "navigation": "Ir a",
+    "lists": "Listas",
+    "workstationValues": "Revisión: valores",
+    "workstationProduct": "Revisión: producto",
+    "gallery": "Imágenes",
+    "batch": "Muestra del lote"
+  },
+  "action": {
+    "palette": "Buscar e ir a",
+    "help": "Mostrar atajos de teclado",
+    "go": {
+      "overview": "Resumen",
+      "review": "Revisión",
+      "catalog": "Catálogo",
+      "runs": "Ejecuciones",
+      "rules": "Reglas",
+      "audit": "Auditoría"
+    },
+    "lists": {
+      "search": "Ir a la búsqueda",
+      "next": "Fila siguiente",
+      "previous": "Fila anterior",
+      "open": "Abrir fila"
+    },
+    "workstation": {
+      "next": "Valor siguiente",
+      "previous": "Valor anterior",
+      "accept": "Aceptar valor e ir al siguiente",
+      "edit": "Editar valor",
+      "clear": "Borrar valor",
+      "compare": "Comparar con lo publicado",
+      "images": "Paso de imágenes",
+      "content": "Paso de contenido",
+      "previousProduct": "Producto anterior",
+      "nextProduct": "Producto siguiente",
+      "approve": "Aprobar producto",
+      "reject": "Rechazar producto"
+    },
+    "gallery": {
+      "select": "Seleccionar o mover imagen",
+      "cover": "Usar como portada",
+      "earlier": "Mover antes",
+      "later": "Mover después",
+      "reject": "Rechazar imagen",
+      "original": "Original o normalizada",
+      "confirm": "Confirmar imágenes"
+    },
+    "batch": {
+      "pass": "La muestra pasa",
+      "defect": "La muestra tiene un defecto"
+    }
+  }
+}
