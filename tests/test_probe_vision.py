@@ -1,0 +1,349 @@
+"""Offline tests of the vision probe (scripts/probe_vision.py, IMG-0) with a stub OpenAI-style client.
+
+Nothing here reaches a workspace: the client is a stub that records every request and answers like FMAPI.
+"""
+
+from __future__ import annotations
+
+import base64
+import importlib.util
+import io
+import json
+from collections.abc import Callable
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("probe_vision", ROOT / "scripts" / "probe_vision.py")
+assert SPEC and SPEC.loader
+probe = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(probe)
+
+ENDPOINT = "databricks-claude-sonnet-5-5"
+# Fake credentials assembled at runtime (no literal for the secret scanner to flag; none of them is real).
+SECRET = "dap" + "i" + "0123456789abcdef" * 2
+JWT = ".".join(
+    base64.urlsafe_b64encode(part.encode()).decode().rstrip("=")
+    for part in ('{"alg":"none"}', '{"sub":"stub"}', "signature-of-the-stub")
+)
+VALID_ANSWER = json.dumps({"images": [{"index": 0, "role": "FRONT", "background": "STUDIO", "watermark": False}]})
+
+
+def _images(kwargs: dict[str, Any]) -> list[str]:
+    urls = []
+    for message in kwargs["messages"]:
+        content = message.get("content")
+        if isinstance(content, list):
+            urls += [part["image_url"]["url"] for part in content if part.get("type") == "image_url"]
+    return urls
+
+
+def _has_cache_control(kwargs: dict[str, Any]) -> bool:
+    return any(
+        isinstance(message.get("content"), list) and any("cache_control" in part for part in message["content"])
+        for message in kwargs["messages"]
+    )
+
+
+def _first_text(kwargs: dict[str, Any]) -> str:
+    content = kwargs["messages"][0]["content"]
+    if isinstance(content, str):
+        return content
+    return next((part["text"] for part in content if part.get("type") == "text"), "")
+
+
+def _is_cache_call(kwargs: dict[str, Any]) -> bool:
+    """The cache probe is the only call that carries the long rubric."""
+    return len(_first_text(kwargs)) >= 16000
+
+
+def _response(content: str | None, **usage: Any) -> Any:
+    return SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content=content))],
+        usage=SimpleNamespace(**usage) if usage else None,
+    )
+
+
+def default_handler(kwargs: dict[str, Any], seen: list[dict[str, Any]]) -> Any:
+    """FMAPI-like: 1500 tokens per image over a 100-token text prompt; cache read on the second cached call."""
+    images = len(_images(kwargs))
+    if _is_cache_call(kwargs):
+        cached_before = sum(1 for call in seen[:-1] if _is_cache_call(call))
+        if cached_before == 0:
+            return _response(
+                VALID_ANSWER,
+                prompt_tokens=40 + 1500 * images,
+                completion_tokens=30,
+                cache_creation_input_tokens=4600,
+                cache_read_input_tokens=0,
+            )
+        return _response(
+            VALID_ANSWER,
+            prompt_tokens=40 + 1500 * images,
+            completion_tokens=30,
+            cache_creation_input_tokens=0,
+            cache_read_input_tokens=4600,
+        )
+    content = VALID_ANSWER if "response_format" in kwargs else "mug"
+    return _response(content, prompt_tokens=100 + 1500 * images, completion_tokens=5)
+
+
+class StubClient:
+    def __init__(self, handler: Callable[[dict[str, Any], list[dict[str, Any]]], Any] = default_handler) -> None:
+        self.calls: list[dict[str, Any]] = []
+        self.api_key = SECRET
+        self.default_headers = {"Authorization": f"Bearer {SECRET}"}
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+        self._handler = handler
+
+    def _create(self, **kwargs: Any) -> Any:
+        self.calls.append(kwargs)
+        return self._handler(kwargs, self.calls)
+
+
+class BadRequest(Exception):
+    pass
+
+
+def _decode(url: str) -> Image.Image:
+    assert url.startswith("data:image/jpeg;base64,")
+    return Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1])))
+
+
+# --- synthetic images ---------------------------------------------------------------------------------------------
+
+
+def test_synthetic_images_are_1024px_jpegs_and_deterministic() -> None:
+    first = probe.synthetic_image(0)
+    assert first == probe.synthetic_image(0)
+    assert first != probe.synthetic_image(1)
+    for variant in (0, 1):
+        with Image.open(io.BytesIO(probe.synthetic_image(variant))) as image:
+            assert image.format == "JPEG"
+            assert max(image.size) == 1024
+
+
+# --- criterion: image input accepted -------------------------------------------------------------------------------
+
+
+def test_image_input_is_sent_as_a_base64_image_url_part_and_recorded_accepted() -> None:
+    client = StubClient()
+    results = probe.run_probe(client, ENDPOINT)
+    image_call = client.calls[0]
+    assert image_call["model"] == ENDPOINT
+    urls = _images(image_call)
+    assert len(urls) == 1
+    with _decode(urls[0]) as image:
+        assert max(image.size) == 1024
+    assert results["image_input"]["accepted"] is True
+    assert results["image_input"]["error"] is None
+
+
+def test_rejected_image_input_is_recorded_and_decides_no_vision() -> None:
+    def handler(kwargs: dict[str, Any], seen: list[dict[str, Any]]) -> Any:
+        if _images(kwargs):
+            raise BadRequest("Error code: 400 - this model does not support image input")
+        return default_handler(kwargs, seen)
+
+    results = probe.run_probe(StubClient(handler), ENDPOINT)
+    assert results["image_input"]["accepted"] is False
+    assert "does not support image input" in results["image_input"]["error"]
+    assert results["image_input"]["error_type"] == "BadRequest"
+    assert results["decision"] == "NO_VISION"
+
+
+# --- criterion: response_format strict schema WITH images ----------------------------------------------------------
+
+
+def test_structured_call_sends_strict_schema_together_with_images() -> None:
+    client = StubClient()
+    results = probe.run_probe(client, ENDPOINT)
+    structured = [call for call in client.calls if "response_format" in call]
+    assert structured, "no response_format call"
+    for call in structured:
+        assert call["response_format"]["type"] == "json_schema"
+        assert call["response_format"]["json_schema"]["strict"] is True
+        assert _images(call), "response_format must be probed with images"
+        assert "tools" not in call
+    assert results["structured_with_images"]["accepted"] is True
+    assert results["structured_with_images"]["valid_json"] is True
+    assert results["decision"] == "STRUCTURED"
+
+
+def test_refused_response_format_with_images_decides_the_tolerant_path() -> None:
+    def handler(kwargs: dict[str, Any], seen: list[dict[str, Any]]) -> Any:
+        if "response_format" in kwargs:
+            raise BadRequest("response_format is not supported with image inputs")
+        return default_handler(kwargs, seen)
+
+    results = probe.run_probe(StubClient(handler), ENDPOINT)
+    assert results["image_input"]["accepted"] is True
+    assert results["structured_with_images"]["accepted"] is False
+    assert results["decision"] == "TOLERANT"
+
+
+def test_accepted_but_invalid_json_also_decides_the_tolerant_path() -> None:
+    def handler(kwargs: dict[str, Any], seen: list[dict[str, Any]]) -> Any:
+        if "response_format" in kwargs:
+            return _response('Sure! ```json {"images": [] ```', prompt_tokens=10, completion_tokens=5)
+        return default_handler(kwargs, seen)
+
+    results = probe.run_probe(StubClient(handler), ENDPOINT)
+    assert results["structured_with_images"]["accepted"] is True
+    assert results["structured_with_images"]["valid_json"] is False
+    assert results["decision"] == "TOLERANT"
+
+
+# --- criterion: cache read tokens on the 2nd call ------------------------------------------------------------------
+
+
+def test_two_cached_calls_share_a_byte_identical_prefix_and_record_the_cache_read() -> None:
+    client = StubClient()
+    results = probe.run_probe(client, ENDPOINT)
+    cached = [call for call in client.calls if _is_cache_call(call)]
+    assert len(cached) == 2
+    assert all(map(_has_cache_control, cached))
+    first, second = (call["messages"][0]["content"][0] for call in cached)
+    assert first == second
+    assert first["cache_control"] == {"type": "ephemeral"}
+    assert len(first["text"]) >= 16000, "rubric must exceed the largest Claude minimum cacheable prefix"
+    assert results["cache"]["first"]["cache_write_tokens"] == 4600
+    assert results["cache"]["second"]["cache_read_tokens"] == 4600
+    assert results["cache"]["hit"] is True
+
+
+def test_cache_reads_reported_in_prompt_tokens_details_are_recognised() -> None:
+    def handler(kwargs: dict[str, Any], seen: list[dict[str, Any]]) -> Any:
+        details = SimpleNamespace(
+            cached_tokens=4096 if _is_cache_call(kwargs) and sum(map(_is_cache_call, seen)) == 2 else 0
+        )
+        return _response(VALID_ANSWER, prompt_tokens=5000, completion_tokens=5, prompt_tokens_details=details)
+
+    client = StubClient(handler)
+    results = probe.run_probe(client, "databricks-gemini-3-8-flash")
+    assert sum(map(_is_cache_call, client.calls)) == 2
+    assert not any(map(_has_cache_control, client.calls)), "cache_control is only sent to Claude endpoints"
+    assert results["cache"]["second"]["cache_read_tokens"] == 4096
+    assert results["cache"]["hit"] is True
+
+
+def test_no_cache_read_is_recorded_as_a_miss() -> None:
+    def handler(kwargs: dict[str, Any], seen: list[dict[str, Any]]) -> Any:
+        return _response(VALID_ANSWER, prompt_tokens=5000, completion_tokens=5)
+
+    results = probe.run_probe(StubClient(handler), ENDPOINT)
+    assert results["cache"]["hit"] is False
+    assert results["cache"]["second"]["cache_read_tokens"] == 0
+
+
+def test_each_run_uses_a_fresh_prefix_so_a_rerun_measures_write_then_read() -> None:
+    a, b = StubClient(), StubClient()
+    probe.run_probe(a, ENDPOINT)
+    probe.run_probe(b, ENDPOINT)
+    prefix = [_first_text(next(c for c in client.calls if _is_cache_call(c))) for client in (a, b)]
+    assert prefix[0] != prefix[1]
+
+
+# --- criterion: tokens per image at 1024 px ------------------------------------------------------------------------
+
+
+def test_tokens_per_image_is_the_prompt_delta_against_the_same_prompt_without_the_image() -> None:
+    client = StubClient()
+    results = probe.run_probe(client, ENDPOINT)
+    assert results["image_px"] == 1024
+    assert results["tokens_per_image"] == 1500
+    image_call, baseline = client.calls[0], client.calls[1]
+    assert not _images(baseline)
+    assert [m["role"] for m in baseline["messages"]] == [m["role"] for m in image_call["messages"]]
+
+
+def test_missing_usage_or_choices_do_not_crash_and_leave_tokens_unknown() -> None:
+    def handler(kwargs: dict[str, Any], seen: list[dict[str, Any]]) -> Any:
+        return SimpleNamespace(choices=[], usage=None)
+
+    results = probe.run_probe(StubClient(handler), ENDPOINT)
+    assert results["tokens_per_image"] is None
+    assert results["structured_with_images"]["valid_json"] is False
+    assert results["cache"]["hit"] is False
+
+
+# --- criterion: prints no secrets ----------------------------------------------------------------------------------
+
+
+def test_errors_are_redacted_and_never_echo_tokens_or_headers() -> None:
+    def handler(kwargs: dict[str, Any], seen: list[dict[str, Any]]) -> Any:
+        raise BadRequest(f"401 headers={{'Authorization': 'Bearer {SECRET}'}} token={JWT} key {SECRET}")
+
+    results = probe.run_probe(StubClient(handler), ENDPOINT)
+    dumped = json.dumps(results)
+    assert SECRET not in dumped
+    assert JWT not in dumped
+    assert "Bearer" not in results["image_input"]["error"] or "[REDACTED]" in results["image_input"]["error"]
+
+
+def test_main_prints_and_writes_results_without_secrets(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    profiles: list[str] = []
+
+    def factory(profile: str) -> StubClient:
+        profiles.append(profile)
+        return StubClient()
+
+    output = tmp_path / "probe.json"
+    code = probe.main(["--profile", "dev-profile", "--endpoint", ENDPOINT, "--output", str(output)], factory)
+    assert code == 0
+    assert profiles == ["dev-profile"]
+    printed = capsys.readouterr().out
+    written = output.read_text()
+    for text in (printed, written):
+        assert SECRET not in text
+        assert "Authorization" not in text
+    data = json.loads(written)
+    assert data["decision"] == "STRUCTURED"
+    assert data["endpoint"] == ENDPOINT
+    assert "base64" not in written, "image payloads are never written to the results"
+
+
+def test_main_exits_non_zero_when_the_endpoint_takes_no_images(capsys: pytest.CaptureFixture[str]) -> None:
+    def handler(kwargs: dict[str, Any], seen: list[dict[str, Any]]) -> Any:
+        if _images(kwargs):
+            raise BadRequest("image input not supported")
+        return default_handler(kwargs, seen)
+
+    assert probe.main(["--profile", "p", "--endpoint", ENDPOINT], lambda _: StubClient(handler)) == 1
+    assert "NO_VISION" in capsys.readouterr().out
+
+
+def test_redact_masks_known_secret_shapes() -> None:
+    text = probe.redact(f"Bearer {SECRET} then {JWT} and {SECRET} and Authorization: Basic abc==")
+    assert SECRET not in text and JWT not in text and "abc==" not in text
+
+
+# --- hostile or malformed arguments --------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("endpoint", ["", "../serving", "a b", "x" * 100, "endpoint;rm", "https://host/x"])
+def test_malformed_endpoint_names_are_refused_before_any_client_is_built(endpoint: str) -> None:
+    built: list[str] = []
+    with pytest.raises(SystemExit):
+        probe.main(["--profile", "p", "--endpoint", endpoint], lambda profile: built.append(profile))
+    assert built == []
+
+
+def test_profile_is_required() -> None:
+    with pytest.raises(SystemExit):
+        probe.main(["--endpoint", ENDPOINT], lambda profile: StubClient())
+
+
+def test_default_endpoint_is_the_enrichment_model() -> None:
+    seen: list[StubClient] = []
+
+    def factory(profile: str) -> StubClient:
+        seen.append(StubClient())
+        return seen[-1]
+
+    probe.main(["--profile", "p"], factory)
+    assert {call["model"] for call in seen[0].calls} == {ENDPOINT}
