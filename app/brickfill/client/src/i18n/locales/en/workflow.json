@@ -1,0 +1,26 @@
+{
+  "state": {
+    "NOT_ENRICHED": "Not enriched",
+    "ENRICHING": "Enriching",
+    "AWAITING_REVIEW": "Awaiting review",
+    "IN_REVIEW": "In review",
+    "APPROVED": "Approved",
+    "PUBLISHED": "Published",
+    "REOPENED": "Reopened",
+    "REJECTED": "Rejected",
+    "unknown": "Unknown state"
+  },
+  "flag": {
+    "previouslyEnriched": "Previously enriched",
+    "exception": "Exception",
+    "imagesToCheck": "Images to check"
+  },
+  "flagHint": {
+    "exception": "The last enrichment failed ({{code}}). Open the run for the error and what to do next."
+  },
+  "quality": {
+    "good": "Good",
+    "check": "Check",
+    "poor": "Poor"
+  }
+}

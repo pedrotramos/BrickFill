@@ -15,8 +15,24 @@
     "templates": "Modelos de categoria",
     "attributes": "Atributos",
     "instructions": "Instruções do agente",
-    "review": "Revisão",
-    "configure": "Configuração"
+    "review": "Conferência",
+    "configure": "Configuração",
+    "work": "Trabalho",
+    "runs": "Execuções",
+    "rules": "Regras",
+    "team": "Equipe",
+    "audit": "Auditoria",
+    "more": "Mais",
+    "moreTitle": "Mais",
+    "liveRuns_one": "{{count}} ao vivo",
+    "liveRuns_other": "{{count}} ao vivo",
+    "reviewCount_one": "{{count}} produto para conferir",
+    "reviewCount_other": "{{count}} produtos para conferir",
+    "resume": "Continuar",
+    "resumeLabel": "Continuar {{title}}, {{position}} de {{total}}",
+    "shortcuts": "Atalhos de teclado",
+    "search": "Buscar ou ir para…",
+    "rulesSections": "Seções de regras"
   },
   "footer": {
     "product": "BrickFill · acelerador de enriquecimento de catálogo",
@@ -39,9 +55,9 @@
   "notUpdatedYet": "Ainda não atualizado",
   "status": {
     "ENRICHED": "Enriquecido",
-    "REVIEW_REQUIRED": "Revisão necessária",
+    "REVIEW_REQUIRED": "Precisa de conferência",
     "PENDING": "Pendente",
-    "IN_REVIEW": "Em revisão",
+    "IN_REVIEW": "Em conferência",
     "APPROVED": "Aprovado",
     "REJECTED": "Rejeitado"
   },
@@ -89,5 +105,34 @@
     "title": "Página não encontrada",
     "description": "Este endereço não corresponde a nenhuma página do app. Ele pode ter sido digitado errado, ou o link está desatualizado.",
     "home": "Ir para a visão geral"
+  },
+  "palette": {
+    "title": "Buscar e ir para",
+    "description": "Vá para uma página ou abra um produto pelo GTIN.",
+    "placeholder": "Digite o nome de uma página ou um GTIN…",
+    "empty": "Nada encontrado. Digite um GTIN completo (8 a 14 dígitos) para abrir um produto.",
+    "pages": "Páginas",
+    "products": "Produtos",
+    "openProduct": "Abrir produto {{gtin}}",
+    "actions": "Ações"
+  },
+  "conflict": {
+    "title": "Alguém salvou antes",
+    "description": "{{by}} salvou uma alteração às {{at}}.",
+    "descriptionUnknown": "Outra pessoa salvou uma alteração antes.",
+    "kept": "Seu texto fica guardado neste dispositivo. Escolha qual versão fica.",
+    "changes": "O que mudou",
+    "noChanges": "O servidor não informou quais campos mudaram.",
+    "field": "Campo",
+    "before": "Antes",
+    "theirs": "Valor da outra pessoa",
+    "empty": "(vazio)",
+    "keepMine": "Manter o meu",
+    "takeTheirs": "Usar o da outra pessoa"
+  },
+  "placeholder": {
+    "title": "Esta tela está a caminho",
+    "description": "Ela chega com o BrickFill 1.0. Até lá, o catálogo tem todos os produtos.",
+    "catalog": "Abrir o catálogo"
   }
 }
