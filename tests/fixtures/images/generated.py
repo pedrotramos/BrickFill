@@ -20,9 +20,10 @@ OFF_WHITE = (244, 241, 236)
 BODY = (20, 40, 120)
 CAP = (200, 30, 30)
 
-# Product geometry on the 1200 px canvas: the foreground box is x 300..900, y 200..960 (long side 760 px).
-PRODUCT_BOX = (300, 200, 900, 960)
-PRODUCT_LONG = 760
+# Product geometry on the 1200 px canvas (GROW stretches the base drawing around the centre): a realistic shot where the
+# product fills most of the frame, so normalizing it to 85 % of a 2000 px canvas needs less than a 2x enlargement.
+GROW = 1.3
+PRODUCT_LONG = round((960 - 200) * GROW)  # 988 px
 # the white label's centre relative to the product box (x fraction, y fraction)
 LABEL_CENTER_FRAC = (0.5, (600 - 200) / 760)
 
@@ -30,6 +31,13 @@ LABEL_CENTER_FRAC = (0.5, (600 - 200) / 760)
 def _jpeg(img: Image.Image, quality: int = 92, **kw) -> bytes:
     out = io.BytesIO()
     img.convert("RGB").save(out, "JPEG", quality=quality, **kw)
+    return out.getvalue()
+
+
+def jpeg_raw(img: Image.Image, quality: int = 92) -> bytes:
+    """JPEG in the image's own mode (CMYK stays CMYK)."""
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=quality)
     return out.getvalue()
 
 
@@ -67,7 +75,7 @@ def draw_product(
     """The product on ``bg``. ``outline`` draws a closed edge (needed when body and background are both white)."""
     img = bg.copy().resize(size) if isinstance(bg, Image.Image) else Image.new("RGB", size, bg)
     d = ImageDraw.Draw(img)
-    k = scale * size[0] / SIDE
+    k = scale * size[0] / SIDE * GROW
     cx, cy = size[0] / 2, size[1] / 2
 
     def box(x0: float, y0: float, x1: float, y1: float) -> tuple[float, float, float, float]:
@@ -181,7 +189,7 @@ def transparent_png() -> bytes:
     """RGBA product on a fully transparent background (transparent pixels hold black, as many exports do)."""
     flat = draw_product()
     mask = Image.new("L", flat.size, 0)
-    ImageDraw.Draw(mask).rectangle((300, 200, 900, 960), fill=255)
+    ImageDraw.Draw(mask).rectangle((200, 60, 1000, 1090), fill=255)
     rgba = Image.new("RGBA", flat.size, (0, 0, 0, 0))
     rgba.paste(flat, (0, 0), mask)
     return png(rgba)

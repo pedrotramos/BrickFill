@@ -7,11 +7,11 @@ import io
 from pathlib import Path
 
 import pytest
-from brickfill.images.measure import ImageRejected
-from brickfill.images.normalize import NormalizeSettings, normalize_image
 from fixtures.images import generated as gen
 from PIL import Image, ImageChops
 
+from brickfill.images.measure import ImageRejected
+from brickfill.images.normalize import NormalizeSettings, normalize_image
 from brickfill.net_guard import sniff
 
 CANVAS = 2000
@@ -72,7 +72,7 @@ def test_interior_whites_survive_background_removal():
         assert all(c >= 250 for c in img.getpixel((int(cx), int(cy)))), name  # label stays white
         assert img.getpixel((int(cx), int(box[1] + (box[3] - box[1]) * 0.9))) != (255, 255, 255)  # body is not eaten
     # and the label did not turn the product into a hole: dark body pixels remain around it
-    dark = sum(1 for p in img.resize((200, 200)).getdata() if p[2] > p[0] + 40)
+    dark = sum(1 for p in img.resize((200, 200)).get_flattened_data() if p[2] > p[0] + 40)
     assert dark > 1000
 
 

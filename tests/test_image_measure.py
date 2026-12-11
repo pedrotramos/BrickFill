@@ -6,6 +6,10 @@ import hashlib
 import io
 
 import pytest
+from fixtures.images import generated as gen
+from PIL import Image
+
+from brickfill.images import measure
 from brickfill.images.measure import (
     MAX_PIXELS,
     ImageRejected,
@@ -14,10 +18,6 @@ from brickfill.images.measure import (
     measure_image,
     size_gate,
 )
-from fixtures.images import generated as gen
-from PIL import Image
-
-from brickfill.images import measure
 from brickfill.images.models import Measured
 
 
@@ -184,3 +184,32 @@ def test_output_of_decode_is_independent_of_the_input_buffer():
     data = gen.white_background()
     decoded = measure.decode_image(data)
     assert Image.open(io.BytesIO(data)).size == decoded.image.size
+
+
+# --- colour modes and odd-but-valid files -------------------------------------------------------------------------
+
+
+def test_cmyk_jpeg_without_profile_decodes_to_rgb():
+    cmyk = gen.draw_product().convert("CMYK")
+    decoded = measure.decode_image(gen.jpeg_raw(cmyk))
+    assert decoded.image.mode == "RGB"
+    assert measure_image(gen.jpeg_raw(cmyk)).background_uniform is True
+
+
+def test_sixteen_bit_gray_png_is_scaled_not_clipped():
+    img = Image.new("I;16", (800, 800), 65535)
+    decoded = measure.decode_image(gen.png(img))
+    assert decoded.image.getpixel((5, 5)) == (255, 255, 255)
+
+
+def test_palette_png_with_transparency_is_flattened_on_white():
+    img = gen.draw_product(size=(700, 700)).convert("P")
+    img.info["transparency"] = img.getpixel((0, 0))
+    decoded = measure.decode_image(gen.png(img, transparency=img.info["transparency"]))
+    assert "alpha_flatten" in decoded.treatments
+    assert decoded.image.getpixel((0, 0)) == (255, 255, 255)
+
+
+def test_unusable_icc_profile_is_ignored_not_fatal():
+    data = gen.jpeg(gen.draw_product(), icc_profile=b"garbage-not-a-profile" * 10)
+    assert measure_image(data).width == 1200
