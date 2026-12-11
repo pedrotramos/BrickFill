@@ -317,6 +317,18 @@ def test_main_exits_non_zero_when_the_endpoint_takes_no_images(capsys: pytest.Ca
     assert "NO_VISION" in capsys.readouterr().out
 
 
+def test_a_client_that_cannot_authenticate_exits_2_without_a_traceback_or_secret(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def factory(profile: str) -> StubClient:
+        raise RuntimeError(f"default auth: cannot configure, headers Authorization: Bearer {SECRET}")
+
+    assert probe.main(["--profile", "p"], factory) == 2
+    captured = capsys.readouterr()
+    assert SECRET not in captured.out + captured.err
+    assert "RuntimeError" in captured.err
+
+
 def test_redact_masks_known_secret_shapes() -> None:
     text = probe.redact(f"Bearer {SECRET} then {JWT} and {SECRET} and Authorization: Basic abc==")
     assert SECRET not in text and JWT not in text and "abc==" not in text
