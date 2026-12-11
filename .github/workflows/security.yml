@@ -1,0 +1,67 @@
+# Supply-chain scans: dependency audits (npm, Python) and CodeQL (JS/TS, Python).
+# These jobs are deliberately NOT part of "ci-ok" yet: they start as informational checks so a new advisory cannot
+# block unrelated work. Once they have run clean on main, add the job names to the required checks (see SECURITY.md).
+name: Security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    # New advisories appear without a code change: re-scan weekly (Monday 06:17 UTC).
+    - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  npm-audit:
+    name: npm audit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app/brickfill
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: app/brickfill/.nvmrc
+      # Production dependencies only: dev tooling never ships in the app.
+      - run: npm audit --omit=dev --audit-level=high
+
+  pip-audit:
+    name: pip-audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      # Audits exactly what uv.lock pins (production set). pip-audit runs through uvx, so it is not a project dependency.
+      - run: uv export --frozen --no-dev --no-emit-project --no-hashes -o "$RUNNER_TEMP/requirements-audit.txt"
+      - run: uvx pip-audit --no-deps --disable-pip -r "$RUNNER_TEMP/requirements-audit.txt"
+
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, python]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: /language:${{ matrix.language }}
