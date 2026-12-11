@@ -1,4 +1,5 @@
 import type { Application } from 'express';
+import { migrationStep } from '../db/migrate';
 import { manualEvidenceStore, setupCatalogRoutes } from './catalog-routes';
 import { setupConfigRoutes } from './config-routes';
 import { setupLakebaseQueryRoutes } from './lakebase-query-routes';
@@ -39,6 +40,7 @@ export interface RegistryStep {
  */
 export const migrationSteps: RegistryStep[] = [
   // <registry:migrations:begin>
+  migrationStep(),
   // <registry:migrations:end>
 ];
 
