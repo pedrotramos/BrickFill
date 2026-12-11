@@ -62,7 +62,7 @@ describe('probeWorkflowTables', () => {
   it('asks Postgres which of the later tables exist', async () => {
     const asked: unknown[] = [];
     const db = {
-      query(text: string, values: unknown[] = []) {
+      query(_text: string, values: unknown[] = []) {
         asked.push(values[0]);
         return Promise.resolve({ rows: [{ exists: values[0] === '"brickfill_app".work_item' }] });
       },
@@ -107,10 +107,10 @@ describe('the four consumers read the one fragment', () => {
       'review',
       'category',
       'issue',
+      'refresh_token',
       'sort',
       'page_size',
       'page_offset',
-      'refresh_token',
     ]);
   });
 });

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { postgresSchema } from '../../app-config';
+import { runMigrations } from '../../db/migrate';
 import { loadLakebaseQueries } from '../../lakebase-queries';
 import { buildCoreDataset } from './dataset';
 import { seedFixture } from './index';
@@ -81,6 +82,8 @@ describe.skipIf(!enabled)('fixture seed on Postgres', () => {
   });
 
   it('serves the existing catalog queries: overview, list, next in queue, detail', async () => {
+    // as the fixture mode does: the seed first, then the migrations (the queries read what 010 adds)
+    await runMigrations(pool, { directory: join(__dirname, '../../migrations'), schemas });
     const [overview] = await rows('catalog_overview', {});
     expect(overview.product_count).toBe(core.products.length);
     expect(overview.pending_count).toBe(
