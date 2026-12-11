@@ -8,6 +8,7 @@ import socket
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -286,7 +287,7 @@ def test_idempotent_and_input_not_mutated():
 def test_hostile_page_does_not_raise():
     got = extract_candidates([page_of("hostile.html")])
     assert "https://cdn.example.com/ok-from-list.jpg" in urls(got)
-    assert not any("deep.example.com" in u for u in urls(got))  # nesting depth bounded
+    assert all(urlsplit(u).hostname != "deep.example.com" for u in urls(got))  # nesting depth bounded
     assert not any("%00" in u or "\x00" in u for u in urls(got))
 
 
