@@ -33,7 +33,13 @@ Resolver = Callable[[str, int], Awaitable[list[str]]]
 
 
 class FetchRefused(ValueError):
-    """The download was refused or failed (blocked address, redirect loop, too large, wrong content...)."""
+    """The download was refused or failed (blocked address, redirect loop, too large, wrong content...).
+
+    ``received`` is the number of body bytes read off the wire before the failure, all hops included (0 when nothing was
+    read), so a caller with a byte budget can charge failed and partial downloads too.
+    """
+
+    received: int = 0
 
 
 async def resolve_host(host: str, port: int) -> list[str]:
@@ -162,6 +168,7 @@ async def _fetch(
     resolve: Resolver | None,
     client: httpx.AsyncClient | None,
     accept: str,
+    received: list[int] | None = None,
 ) -> tuple[bytes, str]:
     # Never the caller's client itself: a client built with trust_env=True mounts the environment proxy, which would
     # carry the request to the proxy instead of the pinned address. Ours reuses only its base transport (the direct
@@ -207,6 +214,8 @@ async def _fetch(
                     checked = False
                     async for part in response.aiter_bytes():
                         total += len(part)
+                        if received is not None:
+                            received[0] += len(part)
                         if total > max_bytes:
                             raise FetchRefused("Download exceeds the size limit")
                         parts.append(part)
@@ -249,9 +258,19 @@ async def fetch_public(
     allow = frozenset(allow_content_types)
     if not allow or not allow <= KINDS:
         raise ValueError(f"allow_content_types must be a non-empty subset of {sorted(KINDS)}")
+    received = [0]  # body bytes read so far; survives the cancellation wait_for does on a timeout
     try:
-        return await asyncio.wait_for(_fetch(url, max_bytes, timeout, allow, resolve, client, accept), deadline)
+        return await asyncio.wait_for(
+            _fetch(url, max_bytes, timeout, allow, resolve, client, accept, received), deadline
+        )
+    except FetchRefused as exc:
+        exc.received = received[0]
+        raise
     except TimeoutError as exc:
-        raise FetchRefused("Download timed out") from exc
+        refused = FetchRefused("Download timed out")
+        refused.received = received[0]
+        raise refused from exc
     except UnicodeError as exc:  # a name no resolver or URL parser could encode
-        raise FetchRefused("Invalid address") from exc
+        refused = FetchRefused("Invalid address")
+        refused.received = received[0]
+        raise refused from exc
