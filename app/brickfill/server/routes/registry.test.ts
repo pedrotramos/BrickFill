@@ -64,9 +64,11 @@ describe('route registry', () => {
     expect(calls).toEqual(['m1']);
   });
 
-  it('is the only place that imports the route setups: server.ts no longer does', () => {
-    const server = readFileSync(join(__dirname, '..', 'server.ts'), 'utf8');
-    expect(server).not.toMatch(/from '\.\/routes\/(?!registry)/);
-    expect(server).toContain("from './routes/registry'");
+  it('is the only place that imports the route setups: neither server.ts nor app.ts does', () => {
+    for (const file of ['server.ts', 'app.ts']) {
+      const source = readFileSync(join(__dirname, '..', file), 'utf8');
+      expect(source, file).not.toMatch(/from '\.\/routes\/(?!registry)/);
+    }
+    expect(readFileSync(join(__dirname, '..', 'app.ts'), 'utf8')).toContain("from './routes/registry'");
   });
 });

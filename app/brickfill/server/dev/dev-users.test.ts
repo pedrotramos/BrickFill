@@ -137,14 +137,15 @@ describe('devIdentityMiddleware', () => {
 });
 
 describe('GET /api/me', () => {
-  it('has the shape of design 4.2', () => {
+  it('has the shape of design 4.2 and 4.13: limits.dailyProducts|null, budget.monthly|null, alertPercent, alert', () => {
     const me = meResponse(DEV_USERS[0]!, { batchEnabled: false });
     expect(Object.keys(me).sort()).toEqual(['budget', 'capabilities', 'email', 'limits', 'roles']);
     expect(me.email).toBe(DEV_USERS[0]!.email);
-    expect(me.limits).toEqual({ dailyProductLimit: DEV_USERS[0]!.dailyProductLimit, usedToday: expect.any(Number) });
+    expect(me.limits).toEqual({ dailyProducts: DEV_USERS[0]!.dailyProductLimit, usedToday: expect.any(Number) });
     expect(me.budget).toEqual({
-      monthlyCreditBudget: expect.anything(),
+      monthly: expect.any(Number),
       used: expect.any(Number),
+      alertPercent: 80,
       alert: expect.any(Boolean),
     });
   });
@@ -157,5 +158,14 @@ describe('GET /api/me', () => {
     };
     setupDevRoutes({ server: { extend: (fn: (app: unknown) => void) => fn(app) } } as never, {});
     expect(order).toEqual(['use', 'get /api/me']);
+  });
+});
+
+describe('GET /api/me for the unlimited user', () => {
+  it('reports null, not a number, for "no limit"', () => {
+    const me = meResponse(DEV_USERS[2]!);
+    expect(me.limits.dailyProducts).toBeNull();
+    expect(Object.keys(me.limits).sort()).toEqual(['dailyProducts', 'usedToday']);
+    expect(Object.keys(me.budget).sort()).toEqual(['alert', 'alertPercent', 'monthly', 'used']);
   });
 });
