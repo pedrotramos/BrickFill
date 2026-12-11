@@ -14,33 +14,27 @@ Scanned PDFs (no text layer) can be read by an injected :class:`DocumentParser` 
 
 from __future__ import annotations
 
-import asyncio
-import ipaddress
 import math
 import re
-import socket
 import threading
-from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
-from urllib.parse import urljoin, urlsplit
 
 import httpx
 
+from brickfill import net_guard
+
 MAX_PDF_BYTES = 30 * 1024 * 1024
 MAX_PDF_PAGES = 250
-MAX_REDIRECTS = 6
 RENDER_SCALE = 2.0
 MAX_RENDER_PIXELS = 40_000_000
 # Text segments whose vertical centers are this close (in points, and within most of the line height) share a row.
 ROW_TOLERANCE_PT = 14.0
-PDF_SIGNATURE = b"%PDF-"
-BLOCKED_SUFFIXES = (".local", ".internal", ".localhost", ".lan", ".home", ".corp", ".intranet", ".arpa")
 
 # PDFium is not thread-safe: every call into it goes through this lock.
 _PDFIUM = threading.Lock()
 
-Resolver = Callable[[str, int], Awaitable[list[str]]]
+Resolver = net_guard.Resolver
 
 
 class PdfRefused(ValueError):
@@ -48,89 +42,44 @@ class PdfRefused(ValueError):
 
 
 async def _resolve(host: str, port: int) -> list[str]:
-    infos = await asyncio.get_running_loop().getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    return [str(info[4][0]) for info in infos]
+    return await net_guard.resolve_host(host, port)
+
+
+def _refused(exc: net_guard.FetchRefused) -> PdfRefused:
+    message = str(exc)
+    if "content type" in message:
+        message = "The address does not serve a PDF"
+    return PdfRefused(message)
 
 
 async def check_public_url(url: str, resolve: Resolver | None = None) -> None:
     """Only HTTPS on port 443 to a host that resolves exclusively to public addresses."""
-    parts = urlsplit(url)
-    if parts.scheme != "https":
-        raise PdfRefused("PDF download only over HTTPS")
     try:
-        port = parts.port or 443
-    except ValueError as exc:
-        raise PdfRefused("Invalid PDF address") from exc
-    if port != 443:
-        raise PdfRefused("PDF download only on port 443")
-    host = (parts.hostname or "").rstrip(".").casefold()
-    if not host or "." not in host or host == "localhost" or host.endswith(BLOCKED_SUFFIXES):
-        raise PdfRefused("PDF host is not a public name")
-    try:
-        literal = ipaddress.ip_address(host)
-    except ValueError:
-        literal = None
-    try:
-        addresses = [str(literal)] if literal else await (resolve or _resolve)(host, port)
-    except OSError as exc:  # socket.gaierror: the name does not resolve
-        raise PdfRefused("PDF host does not resolve") from exc
-    if not addresses:
-        raise PdfRefused("PDF host does not resolve")
-    for address in addresses:
-        try:
-            parsed = ipaddress.ip_address(address.split("%")[0])
-        except ValueError as exc:
-            raise PdfRefused("PDF host resolves to an invalid address") from exc
-        if not parsed.is_global:
-            raise PdfRefused("PDF host resolves to a non-public address")
-
-
-def _check_signature(content: bytes) -> None:
-    # a few servers send whitespace or a byte order mark before the signature
-    if PDF_SIGNATURE not in content[:1024]:
-        raise PdfRefused("The address does not serve a PDF")
+        await net_guard.check_public_url(url, resolve or _resolve)
+    except net_guard.FetchRefused as exc:
+        raise _refused(exc) from exc
 
 
 async def fetch_pdf(
     url: str,
-    http: httpx.AsyncClient,
+    http: httpx.AsyncClient | None = None,
     *,
     resolve: Resolver | None = None,
     max_bytes: int = MAX_PDF_BYTES,
 ) -> tuple[bytes, str]:
-    """Download a PDF (content, final URL) with redirects followed by hand, each hop checked like the first one."""
-    current = url
-    for _hop in range(MAX_REDIRECTS + 1):
-        await check_public_url(current, resolve)
-        async with http.stream(
-            "GET", current, headers={"Accept": "application/pdf,*/*;q=0.5"}, follow_redirects=False
-        ) as response:
-            if response.status_code in (301, 302, 303, 307, 308):
-                location = response.headers.get("location")
-                if not location:
-                    raise PdfRefused("PDF redirect without a location")
-                current = urljoin(current, location)
-                continue
-            if response.status_code >= 400:
-                raise PdfRefused(f"PDF download answered HTTP {response.status_code}")
-            declared = response.headers.get("content-length")
-            if declared and declared.isdigit() and int(declared) > max_bytes:
-                raise PdfRefused("PDF exceeds the download size limit")
-            parts: list[bytes] = []
-            total = 0
-            checked = False
-            async for part in response.aiter_bytes():
-                total += len(part)
-                if total > max_bytes:
-                    raise PdfRefused("PDF exceeds the download size limit")
-                parts.append(part)
-                if not checked and total >= 1024:
-                    _check_signature(b"".join(parts))  # stop early on an HTML page
-                    checked = True
-            content = b"".join(parts)
-            _check_signature(content)
-            return content, current
-    raise PdfRefused("Too many redirects for the PDF download")
+    """Download a PDF (content, final URL) through :func:`net_guard.fetch_public` (pinned IP, checked redirects)."""
+    try:
+        return await net_guard.fetch_public(
+            url,
+            max_bytes,
+            30,
+            frozenset({"pdf"}),
+            resolve=resolve or _resolve,
+            client=http,
+            accept="application/pdf,*/*;q=0.5",
+        )
+    except net_guard.FetchRefused as exc:
+        raise _refused(exc) from exc
 
 
 # --- text map ---------------------------------------------------------------------------------------------------

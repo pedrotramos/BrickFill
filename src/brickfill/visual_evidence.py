@@ -20,6 +20,7 @@ from databricks.sdk.errors import DatabricksError
 from PIL import Image
 from tenacity import AsyncRetrying, stop_after_attempt, wait_exponential
 
+from brickfill import net_guard
 from brickfill.errors import safe_exception_message
 from brickfill.issues import make
 from brickfill.models import (
@@ -821,16 +822,10 @@ class CaptureCollector:
     async def _download(self, url: str) -> bytes:
         if self._http is None:
             raise RuntimeError("HTTP client is unavailable")
-        async with self._http.stream("GET", url) as response:
-            response.raise_for_status()
-            parts: list[bytes] = []
-            total = 0
-            async for part in response.aiter_bytes():
-                total += len(part)
-                if total > MAX_IMAGE_BYTES:
-                    raise ValueError("Screenshot exceeds the download size limit")
-                parts.append(part)
-            return b"".join(parts)
+        content, _final = await net_guard.fetch_public(
+            url, MAX_IMAGE_BYTES, 30, frozenset({"png", "jpeg", "webp"}), client=self._http
+        )
+        return content
 
     def crop(self, evidence: VisualEvidence, value: str, label: str = "") -> VisualEvidence:
         """Crop the value from the source's full-page capture; ``capture_code`` says why when there is no crop."""
