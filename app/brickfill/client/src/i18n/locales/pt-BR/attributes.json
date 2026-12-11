@@ -47,5 +47,51 @@
     "required": "Obrigatórios",
     "choices": "Escolhas da equipe",
     "more": "Mostrando {{shown}} de {{count}}, primeiro as que têm escolhas da equipe. Busque acima qualquer outra."
+  },
+  "evidencePanel": {
+    "accept": "Aceitar",
+    "clear": "Limpar valor",
+    "matchedValue": "Valor encontrado",
+    "view": {
+      "label": "Visualização da captura",
+      "crop": "Recorte",
+      "page": "Página inteira"
+    },
+    "criticality": {
+      "CRITICAL": "Crítico",
+      "STANDARD": "Padrão",
+      "EDITORIAL": "Editorial"
+    },
+    "criticalityHint": {
+      "CRITICAL": "É preciso evidência para alterar este valor.",
+      "STANDARD": "Adicione uma fonte para sustentar a alteração.",
+      "EDITORIAL": "O texto é conferido enquanto você digita; não exige evidência."
+    },
+    "standardEvidence": "Sustente a alteração com uma captura de tela, ou com a URL da fonte e o trecho que mostra o valor.",
+    "justification": "Justificativa de uma linha (quando não há fonte)",
+    "save": {
+      "ready": "Salvar edição",
+      "addValue": "Informe um valor para salvar",
+      "addSource": "Adicione uma fonte para salvar",
+      "addSourceOrJustification": "Adicione uma fonte ou uma justificativa para salvar",
+      "addReason": "Informe o motivo para salvar",
+      "fixEvidence": "Corrija a evidência para salvar",
+      "fixChecks": "Corrija as verificações para salvar"
+    },
+    "editorial": {
+      "lengthOk": "{{count}} caracteres",
+      "lengthBad": "{{count}} caracteres (permitido de {{min}} a {{max}})",
+      "bannedOk": "Nenhum termo proibido",
+      "bannedBad": "Termos proibidos: {{terms}}",
+      "vocabularyOk": "O valor está no vocabulário",
+      "vocabularyBad": "O valor não está no vocabulário"
+    },
+    "ladder": {
+      "title": "De onde vem o valor",
+      "description": "Fontes na ordem em que o BrickFill as tentou: a mais confiável primeiro. A primeira que conseguiu mostrar o valor na página é a referência.",
+      "used": "Mostrada acima",
+      "skipped": "Tentada antes",
+      "skippedWhy": "Sem recorte desta página: {{reason}}"
+    }
   }
 }

@@ -26,6 +26,110 @@ export const emptyDraft: ManualEvidenceDraft = { sourceUrl: '', excerpt: '', not
 export const MAX_SCREENSHOT_BYTES = 10 * 1024 * 1024;
 export const ACCEPTED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
+/** How much proof an attribute's value needs (ui-spec 4.5): Critical needs evidence, Standard a source or a justification, Editorial live checks. */
+export type Criticality = 'CRITICAL' | 'STANDARD' | 'EDITORIAL';
+
+const CRITICAL_CODE =
+  /(^|[_\-.])(gtin|ean|upc|isbn|sku|height|width|depth|length|weight|dimension|dimensions|volume|voltage|amperage|power|wattage|allerg\w*|anvisa|compliance|certification|registration|warning)([_\-.]|$)|allergen|gtin|voltage|anvisa|net_?weight|gross_?weight/i;
+const EDITORIAL_CODE =
+  /^(title|name_?title|short_?description|long_?description|description|faq|bullets?|marketing_?text)$/i;
+
+/** The bundle's own criticality wins; until it sends one, identity, measures and compliance are critical and copy is editorial. */
+export function classifyCriticality({
+  code,
+  criticality,
+}: {
+  code: string;
+  name?: string;
+  criticality?: Criticality | null;
+}): Criticality {
+  if (criticality) return criticality;
+  if (EDITORIAL_CODE.test(code)) return 'EDITORIAL';
+  return CRITICAL_CODE.test(code) ? 'CRITICAL' : 'STANDARD';
+}
+
+export type MissingPart = 'value' | 'source' | 'justification' | 'reason';
+
+export interface EditRequirement {
+  canSave: boolean;
+  /** What is still missing, in the order to ask for it. */
+  missing: MissingPart[];
+  /** i18n key of the save button's text: it states what is missing. */
+  labelKey: string;
+}
+
+const MIN_REASON = 3;
+const MIN_JUSTIFICATION = 10;
+const draftStarted = (draft: ManualEvidenceDraft) =>
+  Boolean(draft.file || draft.sourceUrl.trim() || draft.excerpt.trim());
+
+/**
+ * Whether an edit can be saved and what it lacks, by criticality. A value and a reason are always needed. Critical
+ * needs a valid source. Standard needs a source, or a one-line justification where the server accepts it
+ * (`justificationOnly`); the server today refuses an edit without evidence, so by default Standard also needs one.
+ * Editorial needs none (live checks stand in for it).
+ */
+export function editRequirement({
+  criticality,
+  value,
+  reason,
+  draft,
+  justification = '',
+  justificationOnly = false,
+}: {
+  criticality: Criticality;
+  value: string;
+  reason: string;
+  draft: ManualEvidenceDraft;
+  justification?: string;
+  justificationOnly?: boolean;
+}): EditRequirement {
+  const missing: MissingPart[] = [];
+  if (!value.trim()) missing.push('value');
+  const sourceOk = !draftProblem(draft);
+  let sourceKey = 'addSource';
+  if (criticality === 'STANDARD' && justificationOnly) {
+    if (!sourceOk && justification.trim().length < MIN_JUSTIFICATION) {
+      missing.push('source');
+      sourceKey = 'addSourceOrJustification';
+    }
+  } else if (criticality !== 'EDITORIAL' && !sourceOk) {
+    missing.push('source');
+  }
+  if (reason.trim().length < MIN_REASON) missing.push('reason');
+  const invalidStart = missing.includes('source') && draftStarted(draft);
+  const first = missing[0];
+  const labelKey = !first
+    ? 'ready'
+    : first === 'value'
+      ? 'addValue'
+      : first === 'source'
+        ? invalidStart
+          ? 'fixEvidence'
+          : sourceKey
+        : 'addReason';
+  return { canSave: missing.length === 0, missing, labelKey: `attributes:evidencePanel.save.${labelKey}` };
+}
+
+/** The first accepted image of a paste, drop or file chooser (all three share it); null when there is none. */
+export function pickImageFile(files: ArrayLike<File> | null | undefined): File | null {
+  return Array.from(files ?? []).find((item) => ACCEPTED_IMAGE_TYPES.includes(item.type)) ?? null;
+}
+
+/** Postel: a numeric edit accepts "1,5" and "1.5" (and "1.234,5" / "1,234.5"); stored with a point. Anything else is untouched. */
+export function normalizeNumeric(input: string): string {
+  const text = input.trim();
+  if (!/^\d[\d.,]*$/.test(text)) return input;
+  const lastComma = text.lastIndexOf(',');
+  const lastPoint = text.lastIndexOf('.');
+  if (lastComma < 0 && lastPoint < 0) return text;
+  const decimal = lastComma > lastPoint ? ',' : '.';
+  const other = decimal === ',' ? /\./g : /,/g;
+  // a single separator kind is the decimal mark; the earlier ones of the other kind are thousands
+  const normalized = text.replace(other, '').replace(decimal, '.');
+  return /^\d+(\.\d+)?$/.test(normalized) ? normalized : input;
+}
+
 export function manualEvidenceFileUrl(path: string): string {
   return `/api/files/manual_evidence/raw?${new URLSearchParams({ path })}`;
 }
