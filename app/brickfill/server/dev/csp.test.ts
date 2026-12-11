@@ -33,7 +33,7 @@ describe('registerDevCsp', () => {
   }
 
   it('makes the development CSP allow the preamble and the websocket', async () => {
-    await registerDevCsp();
+    await registerDevCsp({ NODE_ENV: 'development' });
     const policy = csp({ NODE_ENV: 'development' });
     expect(policy).toMatch(/script-src 'self' 'sha256-[^']+' 'sha256-[^']+'/);
     expect(policy).toContain("connect-src 'self' ws://localhost:* ws://127.0.0.1:*");

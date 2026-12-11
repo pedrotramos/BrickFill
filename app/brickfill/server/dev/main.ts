@@ -1,4 +1,5 @@
 import { startServer } from '../app';
+import { registerDevCsp } from './csp';
 import { fixtureStartOptions } from './entry';
 import { applyFixtureEnv, fixtureConfig, resolveFixtureHost } from './fixture-mode';
 
@@ -11,6 +12,7 @@ async function main() {
   if (process.env.BRICKFILL_FIXTURE === '1' && process.env.NODE_ENV !== 'development') {
     console.warn('BRICKFILL_FIXTURE is ignored unless NODE_ENV=development.');
   }
+  await registerDevCsp();
   const config = fixtureConfig();
   if (!config) {
     await startServer();
