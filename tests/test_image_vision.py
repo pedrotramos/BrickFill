@@ -16,6 +16,9 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from PIL import Image
+
+from brickfill.images import vision
 from brickfill.images.vision import (
     ImageScore,
     ProductFacts,
@@ -27,9 +30,6 @@ from brickfill.images.vision import (
     request_schema,
     score_images,
 )
-from PIL import Image
-
-from brickfill.images import vision
 
 ENDPOINT = "databricks-claude-sonnet-5-5"
 FACTS = ProductFacts(title="Acme Kettle 1.7L", brand="Acme", model="K-17", color="black", category="Kettles")
@@ -262,7 +262,9 @@ def test_product_facts_are_json_encoded_data_in_the_user_message_only():
     user = stub.calls[0]["messages"][1]["content"]
     text = next(p["text"] for p in user if p["type"] == "text" and "product" in p["text"])
     block = text[text.index("{") :]
-    assert json.loads(block.split("\n\n", 1)[0])["product"]["title"] == hostile.title  # escaped, cannot break out
+    assert json.loads(block.split("\n\n", 1)[0])["product"]["title"] == re.sub(
+        r"\s+", " ", hostile.title
+    )  # one line, escaped: cannot break out
 
 
 def test_product_facts_are_truncated():

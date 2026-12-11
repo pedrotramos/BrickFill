@@ -10,6 +10,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fixtures.images import generated as gen
+
+from brickfill.images import select as sel
+from brickfill.images.measure import measure_image
+from brickfill.images.models import Measured, Verdict
 from brickfill.images.select import (
     Entry,
     SelectRules,
@@ -19,11 +24,6 @@ from brickfill.images.select import (
     verdict_for,
 )
 from brickfill.images.vision import ImageScore
-from fixtures.images import generated as gen
-
-from brickfill.images import select as sel
-from brickfill.images.measure import measure_image
-from brickfill.images.models import Measured, Verdict
 
 RULES = SelectRules()
 CODE = re.compile(r"^IMG_[A-Z_]+$")
@@ -114,7 +114,7 @@ def test_poor_rules(kwargs, code):
         ({"s": {"watermark": {"present": True, "confidence": 0.59}}}, "IMG_WATERMARK_SUSPECTED"),
         (
             {"s": {"identity": {"match": "YES", "color_matches": False, "reason": "blue, not black"}}},
-            "IMG_IDENTITY_UNCLEAR",
+            "IMG_COLOR_MISMATCH",
         ),
     ],
 )
@@ -258,6 +258,13 @@ def test_lightness_spread_penalty_is_15_above_10_lstar():
     assert result.penalties["LIGHTING"] == 15 and result.outliers["d"] in {"LIGHTING", "BACKGROUND"}
     calm = [entry(str(i), m={"background_lightness": 99.0 - i}) for i in range(3)]
     assert "LIGHTING" not in consistency(calm, RULES).penalties
+
+
+def test_an_image_without_a_uniform_background_is_charged_once_not_also_for_lighting_and_colour():
+    base = [entry(str(i), product_lab=(50.0, 10.0, 10.0)) for i in range(3)]
+    busy = entry("b", m={"background_uniform": False, "background_lightness": 54.0}, product_lab=(60.0, 0.0, 0.0))
+    result = consistency([*base, busy], RULES)
+    assert result.penalties == {"BACKGROUND": 25.0} and result.outliers == {"b": "BACKGROUND"}
 
 
 def test_colour_outlier_penalty_is_15_when_delta_e_to_the_median_exceeds_12():
