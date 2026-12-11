@@ -113,7 +113,7 @@ def firecrawl(screenshot: bytes, maps: list[dict | None]):
         return items
 
     def handler(request: httpx.Request) -> httpx.Response:
-        if request.url == SCREENSHOT_URL:
+        if request.url.path == "/screenshot.png":  # the guarded download connects to the pinned IP
             return httpx.Response(200, content=screenshot)
         assert request.url == "https://api.firecrawl.dev/v2/scrape"
         data = {
@@ -180,7 +180,7 @@ def test_focused_capture_shoots_the_full_page_in_the_tall_window(tmp_path):
     focus_shot = "https://cdn.example.com/focus.png"
 
     def handler(request: httpx.Request) -> httpx.Response:
-        if request.url == focus_shot:
+        if request.url.path == "/focus.png":
             return httpx.Response(200, content=png(1920, 2499))
         sent.append(json.loads(request.content))
         reveal = {"href": PAGE_URL, "found": True, "revealedBy": []}
