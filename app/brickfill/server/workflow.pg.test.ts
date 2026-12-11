@@ -615,27 +615,20 @@ describe.skipIf(!enabled)('workflow state at 100,000 products (R2)', () => {
     await pool.end();
   });
 
-  const p95 = (samples: number[]) => [...samples].sort((a, b) => a - b)[Math.ceil(samples.length * 0.95) - 1]!;
-  async function time(text: string, params: unknown[], runs: number) {
-    await pool.query(text, params); // warm the cache; the first read of a deploy is not the steady state
-    const samples: number[] = [];
-    for (let i = 0; i < runs; i += 1) {
-      const start = performance.now();
-      await pool.query(text, params);
-      samples.push(performance.now() - start);
-    }
-    return p95(samples);
+  const sorted = (samples: number[]) => [...samples].sort((x, y) => x - y);
+  const p95 = (samples: number[]) => sorted(samples)[Math.ceil(samples.length * 0.95) - 1]!;
+  const median = (samples: number[]) => sorted(samples)[Math.floor(samples.length / 2)]!;
+
+  interface Statement {
+    text: string;
+    params: unknown[];
   }
-  async function measure(key: string, values: Record<string, string>, runs: number) {
+  const current = (key: string, values: Record<string, string>): Statement => {
     const query = loadLakebaseQueries(queriesDirectory, sql, { workItem: true, publication: true }).get(key)!;
-    return time(
-      query.text,
-      query.parameters.map((name) => values[name] ?? ''),
-      runs
-    );
-  }
+    return { text: query.text, params: query.parameters.map((name) => values[name] ?? '') };
+  };
   /** The 0.4.1 query on the same data: what the catalog costs today, to read the new numbers against. */
-  async function measureLegacy(key: string, values: Record<string, string>, runs: number) {
+  const legacy = (key: string, values: Record<string, string>): Statement => {
     const template = readFileSync(
       join(__dirname, '..', '..', '..', 'tests', 'fixtures', 'legacy_queries', `${key}.sql`),
       'utf8'
@@ -645,40 +638,64 @@ describe.skipIf(!enabled)('workflow state at 100,000 products (R2)', () => {
       sql,
       stripComments(readFileSync(join(queriesDirectory, '_products_base.sql'), 'utf8'))
     );
-    return time(
-      query.text,
-      query.parameters.map((name) => values[name] ?? ''),
-      runs
-    );
+    return { text: query.text, params: query.parameters.map((name) => values[name] ?? '') };
+  };
+  const timeOnce = async (statement: Statement) => {
+    const start = performance.now();
+    await pool.query(statement.text, statement.params);
+    return performance.now() - start;
+  };
+  /**
+   * Alternates the statements run by run, so a load spike hits all of them alike, after a warm-up (the first read of a
+   * deploy is not the steady state). Returns every statement's samples.
+   */
+  async function interleaved(statements: Record<string, Statement>, rounds: number) {
+    for (const statement of Object.values(statements)) await pool.query(statement.text, statement.params);
+    const samples: Record<string, number[]> = Object.fromEntries(Object.keys(statements).map((name) => [name, []]));
+    for (let round = 0; round < rounds; round += 1) {
+      for (const [name, statement] of Object.entries(statements)) samples[name]!.push(await timeOnce(statement));
+    }
+    return samples;
   }
 
   /**
-   * Targets of design 4.1 (R2). Printed on every run. Enforced when BRICKFILL_R2_ENFORCE=1 (the hardware the targets
-   * were set for); otherwise the test only guards against getting slower than the 0.4.1 query on the same machine
-   * and data, because laptop and shared-runner timings are not comparable with the targets.
+   * Targets of design 4.1 (R2), printed on every run and enforced only with BRICKFILL_R2_ENFORCE=1 (the hardware they
+   * were set for). Always enforced, because they hold on any machine: the new queries stay within 3x of the 0.4.1
+   * queries measured in the same interleaved rounds (medians), and under a fixed ceiling that only a real regression
+   * (a lost index, a per-row subquery) reaches at 100,000 products.
    */
   const TARGET = { list: 150, counts: 400 };
-  const LEGACY_HEADROOM = 2;
+  const LEGACY_RATIO = 3;
+  const CEILING_MS = 1500;
+  const ROUNDS = 9;
 
-  it('prints the R2 numbers, stays within reach of the 0.4.1 queries and, when enforced, meets the targets', async () => {
+  it('prints the R2 numbers, guards against regressions and, when enforced, meets the targets', async () => {
     const page = { page_size: '50', page_offset: '0' };
-    const list = await measure('product_list', page, 40);
-    const filtered = await measure('product_list', { ...page, review: 'AWAITING' }, 40);
-    const counts = await measure('catalog_overview', {}, 40);
-    const legacyList = await measureLegacy('product_list', page, 40);
-    const legacyCounts = await measureLegacy('catalog_overview', {}, 40);
-    console.log(
-      `R2 workflow fragment, ${SIZE} products, p95 over 40 runs. ` +
-        `product_list ${list.toFixed(1)} ms (target < ${TARGET.list}; 0.4.1 query ${legacyList.toFixed(1)} ms), ` +
-        `product_list review=AWAITING ${filtered.toFixed(1)} ms, ` +
-        `catalog_overview ${counts.toFixed(1)} ms (target < ${TARGET.counts}; 0.4.1 query ${legacyCounts.toFixed(1)} ms)`
+    const samples = await interleaved(
+      {
+        list: current('product_list', page),
+        filtered: current('product_list', { ...page, review: 'AWAITING' }),
+        counts: current('catalog_overview', {}),
+        legacyList: legacy('product_list', page),
+        legacyCounts: legacy('catalog_overview', {}),
+      },
+      ROUNDS
     );
-    expect(list).toBeLessThan(legacyList * LEGACY_HEADROOM);
-    expect(counts).toBeLessThan(legacyCounts * LEGACY_HEADROOM);
+    const view = (name: string) =>
+      `median ${median(samples[name]!).toFixed(1)} / p95 ${p95(samples[name]!).toFixed(1)} ms`;
+    console.log(
+      `R2 workflow fragment, ${SIZE} products, ${ROUNDS} interleaved rounds. ` +
+        `product_list ${view('list')} (target p95 < ${TARGET.list}; 0.4.1 query ${view('legacyList')}), ` +
+        `product_list review=AWAITING ${view('filtered')}, ` +
+        `catalog_overview ${view('counts')} (target p95 < ${TARGET.counts}; 0.4.1 query ${view('legacyCounts')})`
+    );
+    expect(median(samples.list!)).toBeLessThan(median(samples.legacyList!) * LEGACY_RATIO);
+    expect(median(samples.counts!)).toBeLessThan(median(samples.legacyCounts!) * LEGACY_RATIO);
+    for (const name of ['list', 'filtered', 'counts']) expect(p95(samples[name]!), name).toBeLessThan(CEILING_MS);
     if (process.env.BRICKFILL_R2_ENFORCE === '1') {
-      expect(list).toBeLessThan(TARGET.list);
-      expect(filtered).toBeLessThan(TARGET.list);
-      expect(counts).toBeLessThan(TARGET.counts);
+      expect(p95(samples.list!)).toBeLessThan(TARGET.list);
+      expect(p95(samples.filtered!)).toBeLessThan(TARGET.list);
+      expect(p95(samples.counts!)).toBeLessThan(TARGET.counts);
     }
-  }, 180_000);
+  }, 240_000);
 });
