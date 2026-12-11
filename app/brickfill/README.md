@@ -86,8 +86,13 @@ docker compose -f ../../docker-compose.dev.yml up -d     # Postgres 16 on 127.0.
 BRICKFILL_FIXTURE=1 npm run dev                          # seeds on first start, then serves http://localhost:8000
 ```
 
-- The flag counts only with `NODE_ENV=development` (what `npm run dev` sets, never `npm start`), and the database
-  must be on this machine: any other host is refused. Production never gets a password pool.
+- `npm run dev` starts `server/dev/main.ts` (run by tsx), the only entry that knows fixture mode. The production build
+  starts from `server/server.ts` and contains no file from `server/dev` (a test builds it and checks); `npm start` cannot
+  reach the fixture code, the `X-Dev-User` bypass or a password pool.
+- The flag counts only with `NODE_ENV=development`. The database must be on this machine (127.0.0.0/8, `::1` in any
+  textual form, or `localhost`, which is resolved once and must answer loopback only), on a port from 1024 to 65535; any
+  other host is refused. The HTTP server binds to `127.0.0.1` only, because `X-Dev-User` is an authentication bypass.
+  (Vite's HMR websocket, port 24678, is AppKit's and is not bound by this setting.)
 - Switch the person behind a request with the `X-Dev-User` header (`reviewer`, `requester`, `admin`, or the e-mail);
   `GET /api/me` answers for that user. Without it, requests are `LOCAL_REVIEWER_EMAIL` if it is a fixture user, else the reviewer.
 - Settings (all optional): `BRICKFILL_FIXTURE_PG_HOST`, `_PORT`, `_DATABASE`, `_USER`, `_PASSWORD` (loopback defaults of the

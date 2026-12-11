@@ -79,20 +79,26 @@ export interface Me {
   email: string;
   roles: Role[];
   capabilities: string[];
-  limits: { dailyProductLimit: number | null; usedToday: number };
-  budget: { monthlyCreditBudget: number | null; used: number; alert: boolean };
+  limits: { dailyProducts: number | null; usedToday: number };
+  budget: { monthly: number | null; used: number; alertPercent: number; alert: boolean };
 }
 
 const MONTHLY_BUDGET = 2000;
 const MONTHLY_USED = 1240;
+const ALERT_PERCENT = 80;
 
 export function meResponse(user: DevUser, options: { batchEnabled?: boolean } = {}): Me {
   return {
     email: user.email,
     roles: user.roles,
     capabilities: capabilitiesFor(user.roles, options),
-    limits: { dailyProductLimit: user.dailyProductLimit, usedToday: user.usedToday },
-    budget: { monthlyCreditBudget: MONTHLY_BUDGET, used: MONTHLY_USED, alert: MONTHLY_USED >= MONTHLY_BUDGET * 0.8 },
+    limits: { dailyProducts: user.dailyProductLimit, usedToday: user.usedToday },
+    budget: {
+      monthly: MONTHLY_BUDGET,
+      used: MONTHLY_USED,
+      alertPercent: ALERT_PERCENT,
+      alert: MONTHLY_USED >= (MONTHLY_BUDGET * ALERT_PERCENT) / 100,
+    },
   };
 }
 

@@ -16,7 +16,14 @@ describe('createPlugins', () => {
   });
 
   it('passes the host and the pool a caller asks for (the dev entry binds loopback and uses a password pool)', () => {
-    const pool = { host: '127.0.0.1', port: 54329, database: 'd', user: 'u', password: 'p', sslMode: 'disable' };
+    const pool = {
+      host: '127.0.0.1',
+      port: 54329,
+      database: 'd',
+      user: 'u',
+      password: 'p',
+      sslMode: 'disable' as const,
+    };
     const plugins = createPlugins({
       evidenceRoot: undefined,
       manualEvidenceRoot: undefined,

@@ -1,3 +1,5 @@
+// `pg` is not declared in package.json: it is installed as a dependency of @databricks/appkit. This file and the Postgres
+// tests are its only users, and pg-dependency.test.ts fails with an explanation if it ever stops resolving.
 import pg from 'pg';
 import { readAppSchema } from '../app-config';
 import { readLakebaseSchema, readResultsSchema } from '../lakebase-queries';

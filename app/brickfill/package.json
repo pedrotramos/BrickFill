@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "NODE_ENV=production node --env-file-if-exists=./.env ./dist/server.js",
-    "dev": "NODE_ENV=development node --env-file-if-exists=./.env --import tsx ./server/server.ts",
+    "dev": "NODE_ENV=development node --env-file-if-exists=./.env --import tsx ./server/dev/main.ts",
     "build:client": "tsc -b tsconfig.client.json && vite build --config client/vite.config.ts",
     "build:server": "tsc -b tsconfig.server.json && tsdown -c tsdown.server.config.ts",
     "build": "npm run build:server && npm run build:client",
