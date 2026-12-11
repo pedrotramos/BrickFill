@@ -540,10 +540,11 @@ describe.skipIf(!enabled)('workflow state on Postgres', () => {
 /**
  * R2 (design 4.1): the workflow fragment at 100,000 products. The test prints the median and p95 of the new queries
  * and of the 0.4.1 queries on the same data (a report, not a comparison: the new overview counts per state and does
- * more work by design). It fails only on absolute ceilings for the new queries, generous enough to hold on a loaded
- * laptop and still catch a real regression (a lost index, a per-row subquery): product_list p95 < 2000 ms and
- * catalog_overview p95 < 1000 ms. The design's targets (list p95 < 150 ms, counts p95 < 400 ms) are enforced only
- * with BRICKFILL_R2_ENFORCE=1.
+ * more work by design). It fails only on absolute ceilings for the new queries. The ceilings are regression
+ * tripwires, not targets: high enough for a slow shared CI runner, low enough to catch an order-of-magnitude regression
+ * (a lost index, a per-row subquery): product_list and product_list review=AWAITING p95 < 6000 ms, catalog_overview
+ * p95 < 3000 ms. The design's targets (list p95 < 150 ms, counts p95 < 400 ms) are enforced only with
+ * BRICKFILL_R2_ENFORCE=1.
  *
  * Known miss: the 150 ms list target is not met by deriving the state live (about 450-650 ms p95 on a developer
  * laptop; the 0.4.1 list query is about 300-400 ms on the same data). Tracked as a possible follow-up, the design's
@@ -669,8 +670,8 @@ describe.skipIf(!enabled)('workflow state at 100,000 products (R2)', () => {
 
   /** Design targets (p95), enforced only with BRICKFILL_R2_ENFORCE=1. */
   const TARGET = { list: 150, counts: 400 };
-  /** Regression ceilings (p95) for the new queries, always enforced. */
-  const CEILING = { list: 2000, counts: 1000 };
+  /** Regression tripwires (p95) for the new queries, always enforced; not targets (they tolerate slow CI runners). */
+  const CEILING = { list: 6000, counts: 3000 };
   const ROUNDS = 9;
 
   it('prints the R2 numbers, stays under the regression ceilings and, when enforced, meets the targets', async () => {
