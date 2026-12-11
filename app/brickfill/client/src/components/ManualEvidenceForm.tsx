@@ -3,7 +3,7 @@ import { Button, Input, Label, Textarea } from '@databricks/appkit-ui/react';
 import { CircleCheck, CircleDashed, ImagePlus, X } from 'lucide-react';
 import { useTranslation } from '../i18n/react';
 import { formatNumber } from '../lib/formatters';
-import { ACCEPTED_IMAGE_TYPES, type ManualEvidenceDraft, draftProblem } from '../lib/manual-evidence';
+import { ACCEPTED_IMAGE_TYPES, type ManualEvidenceDraft, draftProblem, pickImageFile } from '../lib/manual-evidence';
 
 interface ManualEvidenceFormProps {
   value: ManualEvidenceDraft;
@@ -11,11 +11,6 @@ interface ManualEvidenceFormProps {
   /** Shown above the fields, e.g. why the evidence is required. */
   description?: string;
 }
-
-const imageOf = (files: FileList | null | undefined) =>
-  Array.from(files ?? []).find((item) => ACCEPTED_IMAGE_TYPES.includes(item.type)) ??
-  Array.from(files ?? [])[0] ??
-  null;
 
 /**
  * Evidence a reviewer attaches: a screenshot (dropped, pasted or chosen), or the source URL with the excerpt that
@@ -39,7 +34,8 @@ export function ManualEvidenceForm({ value, onChange, description }: ManualEvide
   const onDrop = (event: DragEvent) => {
     event.preventDefault();
     setDragging(false);
-    const file = imageOf(event.dataTransfer.files);
+    // a file of another type still lands in the draft, so the form says why it is refused
+    const file = pickImageFile(event.dataTransfer.files) ?? event.dataTransfer.files[0] ?? null;
     if (file) setFile(file);
   };
 
@@ -47,7 +43,7 @@ export function ManualEvidenceForm({ value, onChange, description }: ManualEvide
     <div
       className="space-y-4"
       onPaste={(event) => {
-        const file = Array.from(event.clipboardData.files).find((item) => ACCEPTED_IMAGE_TYPES.includes(item.type));
+        const file = pickImageFile(event.clipboardData.files);
         if (file) {
           event.preventDefault();
           setFile(file);
