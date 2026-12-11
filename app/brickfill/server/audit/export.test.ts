@@ -95,8 +95,8 @@ function fakeLog(total: number) {
     db: {
       async query(text: string, params: unknown[] = []) {
         queries.push({ text, params });
-        const limit = Number(params.at(-1));
-        const after = text.includes('(at, event_id) <') ? String(params.at(-2)) : null;
+        const limit = Number(params[params.length - 1]);
+        const after = text.includes('(at, event_id) <') ? String(params[params.length - 2]) : null;
         const rows = all.filter((item) => after === null || item.event_id < after).slice(0, limit);
         return { rows };
       },
@@ -112,7 +112,7 @@ describe('exceedsCap', () => {
       db: {
         async query(_text: string, params: unknown[] = []) {
           seen.push(params);
-          return { rows: [{ n: Math.min(n, Number(params.at(-1))) }] };
+          return { rows: [{ n: Math.min(n, Number(params[params.length - 1])) }] };
         },
       },
     };
@@ -121,7 +121,8 @@ describe('exceedsCap', () => {
   it('is false at the cap and true past it, counting at most one row past the cap', async () => {
     const atCap = counting(5);
     expect(await exceedsCap(atCap.db, '"app"', {}, 5)).toBe(false);
-    expect(atCap.seen[0]!.at(-1)).toBe(6);
+    const counted = atCap.seen[0]!;
+    expect(counted[counted.length - 1]).toBe(6);
     expect(await exceedsCap(counting(6).db, '"app"', {}, 5)).toBe(true);
   });
 });

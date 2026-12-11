@@ -111,7 +111,7 @@ describe('eventLogQuery', () => {
     const query = eventLogQuery(S, {}, PAGE_SIZE + 1);
     expect(query.text).toMatch(/FROM "brickfill_app"\.event_log/);
     expect(query.text).toMatch(/ORDER BY at DESC, event_id DESC/);
-    expect(query.params.at(-1)).toBe(51);
+    expect(query.params[query.params.length - 1]).toBe(51);
   });
 
   it('passes every filter value as a parameter, never inside the SQL text', () => {

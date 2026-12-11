@@ -40,9 +40,9 @@ function fakeDb(options: { events?: number; teamTable?: boolean; admins?: string
         const email = String(params[0]);
         return { rows: admins.includes(email) ? [{ found: 1 }] : [] };
       }
-      if (/count\(\*\)/.test(text)) return { rows: [{ n: Math.min(events, Number(params.at(-1))) }] };
+      if (/count\(\*\)/.test(text)) return { rows: [{ n: Math.min(events, Number(params[params.length - 1])) }] };
       if (/event_log/.test(text)) {
-        const limit = Number(params.at(-1));
+        const limit = Number(params[params.length - 1]);
         return { rows: Array.from({ length: Math.min(events, limit) }, (_unused, i) => eventRow(i + 1)) };
       }
       return { rows: [] };

@@ -9,6 +9,7 @@ import { setupCategoryTemplateRoutes } from './category-templates-routes';
 import { setupEnrichmentRoutes } from './enrichment-routes';
 import { setupSettingsRoutes } from './settings-routes';
 import { setupSecurity } from '../security';
+import { setupAuditRoutes } from './audit-routes';
 
 /** What every step receives: the AppKit instance (after its plugins are ready) and the reviewers' screenshot root. */
 export interface RegistryContext {
@@ -60,6 +61,7 @@ export const routeSteps: RegistryStep[] = [
   { name: 'agent-instructions', run: ({ appkit }) => setupAgentInstructionsRoutes(appkit as never) },
   { name: 'enrichment', run: ({ appkit }) => setupEnrichmentRoutes(appkit as never) },
   { name: 'lakebase-query', run: ({ appkit }) => setupLakebaseQueryRoutes(appkit as never) },
+  { name: 'audit', run: ({ appkit }) => setupAuditRoutes(appkit as never) },
   // <registry:routes:end>
 ];
 
