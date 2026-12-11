@@ -13,6 +13,8 @@ export function fixtureStartOptions(config: FixtureConfig, env: NodeJS.ProcessEn
     host: config.serverHost,
     lakebase: { pool: config.pool },
     beforeRoutes: async (appkit) => {
+      // there is a database now: the registry's migration step runs (it skips in plain development)
+      process.env.BRICKFILL_MIGRATE_ON_START = '1';
       await setupFixtureMode(appkit as never, config, env);
     },
   };

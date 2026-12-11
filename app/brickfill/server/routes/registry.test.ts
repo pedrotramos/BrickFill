@@ -29,8 +29,8 @@ describe('route registry', () => {
     ]);
   });
 
-  it('starts with no migration step (BE-2 appends the runner)', () => {
-    expect(migrationSteps).toEqual([]);
+  it('has the schema migration runner (BE-2) as its only migration step', () => {
+    expect(migrationSteps.map((step) => step.name)).toEqual(['migrations']);
   });
 
   it('runs every migration step before the first route step, in order, awaiting each', async () => {
