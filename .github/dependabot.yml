@@ -1,0 +1,36 @@
+# Weekly update PRs for every ecosystem the repo ships. They run the normal CI; nothing is merged automatically.
+# npm lock files must keep resolving from registry.npmjs.org (not an internal proxy host): check the diff of
+# app/brickfill/package-lock.json before merging an npm update.
+# Python uses the uv ecosystem, which updates pyproject.toml and uv.lock together (uv.lock cannot be regenerated
+# locally: pypi.org is unreachable there; use the "Relock" workflow if a PR needs a manual relock).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /app/brickfill
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    # pyproject.toml keeps bounded ranges (">=X,<next major"). Leave them alone when the new release already fits
+    # (only uv.lock changes); widen them only for a release outside the range, as a reviewable manifest change.
+    versioning-strategy: increase-if-necessary
+    open-pull-requests-limit: 5
+    groups:
+      python-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns: ["*"]
