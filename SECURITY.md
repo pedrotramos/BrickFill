@@ -35,12 +35,14 @@ Areas that deserve special care:
 | npm audit | `security.yml` | `npm audit --omit=dev --audit-level=high` on `app/brickfill` (production dependencies). |
 | pip-audit | `security.yml` | Audits the production set pinned in `uv.lock` (`uv export` piped to `pip-audit`, run with `uvx`, so it is not a project dependency). |
 | CodeQL | `security.yml` | Static analysis for JavaScript/TypeScript and Python; results appear under Security → Code scanning. |
-| Dependabot | `.github/dependabot.yml` | Weekly update pull requests for npm (`/app/brickfill`), pip/uv (`/`) and GitHub Actions. |
+| Dependabot | `.github/dependabot.yml` | Weekly update pull requests for npm (`/app/brickfill`), uv (`/`, `pyproject.toml` and `uv.lock`) and GitHub Actions. |
 | Pinned actions | every workflow | Third-party actions are pinned to a full commit SHA with the version in a trailing comment; Dependabot bumps them. |
 
 The audit and CodeQL jobs run on pull requests, on pushes to `main` and weekly (new advisories appear without a code
-change). They are **not required checks yet**: `ci-ok` is unchanged. After they have run clean on `main`, promote them
-by adding the jobs (`npm audit`, `pip-audit`, the CodeQL jobs) to the `needs` list of `ci-ok` in `ci.yml`, which keeps
-`ci-ok` the single required status check in `.github/rulesets/main.json`.
+change). They are **not required checks yet**: `ci-ok` is unchanged. `needs` only works within a single workflow, so
+`ci-ok` cannot wait for jobs in `security.yml` directly. After the scans have run clean on `main`, promote them in one
+of two ways: mark the Security workflow's check contexts (`npm audit`, `pip-audit`, `CodeQL (javascript-typescript)`,
+`CodeQL (python)`) as required in branch protection (`.github/rulesets/main.json`), or add a caller job in `ci.yml`
+that runs `security.yml` as a reusable workflow (`workflow_call`) and add that job to `ci-ok`'s `needs`.
 
 Lock files: npm resolves from `registry.npmjs.org`; `uv.lock` is regenerated with the `Relock` workflow.
