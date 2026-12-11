@@ -41,7 +41,7 @@ export interface AttributeView {
   aiValue: string | null;
   effectiveValue: string | null;
   confidence: number | string | null | undefined;
-  /** How much proof an edit needs; from the review bundle, else derived from the code (`classifyCriticality`). */
+  /** How much proof an edit needs, from the review bundle. Absent = unknown: no class label, evidence required. */
   criticality?: Criticality | null;
   override?: HumanOverride;
   /** Sources that back the value, most reputable first. */

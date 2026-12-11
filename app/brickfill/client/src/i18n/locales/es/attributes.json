@@ -65,7 +65,8 @@
     "criticalityHint": {
       "CRITICAL": "Se necesita evidencia para cambiar este valor.",
       "STANDARD": "Agregue una fuente que respalde el cambio.",
-      "EDITORIAL": "El texto se revisa mientras escribe; no requiere evidencia."
+      "EDITORIAL": "El texto se revisa mientras escribe, y la edición aún requiere evidencia.",
+      "EDITORIALNoEvidence": "El texto se revisa mientras escribe; no requiere evidencia."
     },
     "standardEvidence": "Respalde el cambio con una captura de pantalla, o con la URL de la fuente y el fragmento que muestra el valor.",
     "justification": "Justificación de una línea (cuando no hay fuente)",

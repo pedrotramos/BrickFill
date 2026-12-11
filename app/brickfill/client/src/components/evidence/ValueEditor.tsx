@@ -14,9 +14,10 @@ import { ManualEvidenceForm } from '../ManualEvidenceForm';
 import { ToneBadge } from '../StatusBadge';
 
 /**
- * Editing one value with the proof its criticality needs: Critical requires evidence (shield tag), Standard a source
- * (or a one-line justification where the server takes it), Editorial live checks instead of an evidence field.
- * The save button says what is missing.
+ * Editing one value with its evidence. The class tag and its rules appear only for a criticality the host supplied;
+ * unknown criticality keeps today's rule (evidence required). Editorial texts get live checks; they drop the evidence
+ * field only with `editorialWithoutEvidence`, and Standard takes a justification only with `justificationOnly`, both
+ * set by the host when the server accepts them. The save button says what is missing.
  */
 export function ValueEditor({
   criticality,
@@ -25,14 +26,16 @@ export function ValueEditor({
   onCancel,
   rules = {},
   justificationOnly = false,
+  editorialWithoutEvidence = false,
 }: {
-  criticality: Criticality;
+  criticality: Criticality | null;
   initialValue: string;
   /** Resolves to the error message to show, or null when saved. */
   onSave: (value: string, reason: string, evidence: ManualEvidenceDraft) => Promise<string | null>;
   onCancel: () => void;
   rules?: EditorialRules;
   justificationOnly?: boolean;
+  editorialWithoutEvidence?: boolean;
 }) {
   const { t } = useTranslation();
   const [value, setValue] = useState(initialValue);
@@ -48,7 +51,9 @@ export function ValueEditor({
     draft: evidence,
     justification,
     justificationOnly,
+    editorialWithoutEvidence,
   });
+  const evidenceField = !(criticality === 'EDITORIAL' && editorialWithoutEvidence);
   const checks = criticality === 'EDITORIAL' ? editorialChecks(value, rules) : [];
   const checksFailed = checks.some((check) => !check.ok);
   const canSave = requirement.canSave && !checksFailed && !saving;
@@ -70,18 +75,20 @@ export function ValueEditor({
   };
 
   return (
-    <div className="space-y-5 rounded-lg border p-4" data-criticality={criticality}>
-      <div className="flex flex-wrap items-center gap-2">
-        <ToneBadge
-          icon={criticality === 'CRITICAL' ? ShieldCheck : undefined}
-          tone={criticality === 'CRITICAL' ? 'danger' : 'quiet'}
-        >
-          {t(`attributes:evidencePanel.criticality.${criticality}`)}
-        </ToneBadge>
-        <span className="text-xs text-muted-foreground">
-          {t(`attributes:evidencePanel.criticalityHint.${criticality}`)}
-        </span>
-      </div>
+    <div className="space-y-5 rounded-lg border p-4" data-criticality={criticality ?? 'UNKNOWN'}>
+      {criticality ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <ToneBadge
+            icon={criticality === 'CRITICAL' ? ShieldCheck : undefined}
+            tone={criticality === 'CRITICAL' ? 'danger' : 'quiet'}
+          >
+            {t(`attributes:evidencePanel.criticality.${criticality}`)}
+          </ToneBadge>
+          <span className="text-xs text-muted-foreground">
+            {t(`attributes:evidencePanel.criticalityHint.${criticality}${evidenceField ? '' : 'NoEvidence'}`)}
+          </span>
+        </div>
+      ) : null}
       <div className="space-y-1.5">
         <Label htmlFor="attribute-new-value">{t('product:attributes.edit.newValue')}</Label>
         {criticality === 'EDITORIAL' ? (
@@ -122,14 +129,14 @@ export function ValueEditor({
           onChange={(event) => setReason(event.target.value)}
         />
       </div>
-      {criticality !== 'EDITORIAL' ? (
+      {evidenceField ? (
         <div className="space-y-3 border-t pt-4">
           <h4 className="text-sm font-semibold">{t('product:evidenceForm.legend')}</h4>
           <ManualEvidenceForm
             description={t(
-              criticality === 'CRITICAL'
-                ? 'product:attributes.edit.evidenceRequired'
-                : 'attributes:evidencePanel.standardEvidence'
+              criticality === 'STANDARD'
+                ? 'attributes:evidencePanel.standardEvidence'
+                : 'product:attributes.edit.evidenceRequired'
             )}
             value={evidence}
             onChange={setEvidence}

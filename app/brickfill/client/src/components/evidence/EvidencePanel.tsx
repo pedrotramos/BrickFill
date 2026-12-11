@@ -87,8 +87,10 @@ export interface EvidencePanelProps {
   onRemoveEvidence?: (id: number) => Promise<string | null>;
   /** Live checks of editorial texts (banned terms, vocabulary, length), from the deployment's rules. */
   editorialRules?: EditorialRules;
-  /** The server accepts a Standard edit with a justification instead of a source. */
+  /** Capability: the server accepts a Standard edit with a justification instead of a source (default false). */
   justificationOnly?: boolean;
+  /** Capability: the server accepts an Editorial edit without evidence (default false). */
+  editorialWithoutEvidence?: boolean;
   /** Tells the host when the editor opens or closes (a sheet freezes ‹ › while a draft is open). */
   onEditingChange?: (editing: boolean) => void;
   /** Space above the content, e.g. for the sheet's close button. */
@@ -118,7 +120,8 @@ function PanelBody({
   onAddEvidence,
   onRemoveEvidence,
   editorialRules,
-  justificationOnly,
+  justificationOnly = false,
+  editorialWithoutEvidence = false,
   onEditingChange,
   header,
 }: EvidencePanelProps) {
@@ -367,6 +370,7 @@ function PanelBody({
               <ValueEditor
                 criticality={criticality}
                 initialValue={attribute.effectiveValue ?? attribute.aiValue ?? ''}
+                editorialWithoutEvidence={editorialWithoutEvidence}
                 justificationOnly={justificationOnly}
                 rules={editorialRules}
                 onCancel={() => setEditing(false)}

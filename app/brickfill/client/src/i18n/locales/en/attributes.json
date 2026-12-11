@@ -65,7 +65,8 @@
     "criticalityHint": {
       "CRITICAL": "Evidence is required to change this value.",
       "STANDARD": "Add a source to back the change.",
-      "EDITORIAL": "Text is checked as you type; no evidence needed."
+      "EDITORIAL": "Text is checked as you type, and the edit still needs evidence.",
+      "EDITORIALNoEvidence": "Text is checked as you type; no evidence needed."
     },
     "standardEvidence": "Back the change with a screenshot, or a source URL and the excerpt that shows the value.",
     "justification": "One-line justification (when there is no source)",

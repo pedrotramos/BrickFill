@@ -26,26 +26,17 @@ export const emptyDraft: ManualEvidenceDraft = { sourceUrl: '', excerpt: '', not
 export const MAX_SCREENSHOT_BYTES = 10 * 1024 * 1024;
 export const ACCEPTED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
-/** How much proof an attribute's value needs (ui-spec 4.5): Critical needs evidence, Standard a source or a justification, Editorial live checks. */
+/** How much proof an attribute's value needs (ui-spec 4.5), as the review bundle reports it. */
 export type Criticality = 'CRITICAL' | 'STANDARD' | 'EDITORIAL';
 
-const CRITICAL_CODE =
-  /(^|[_\-.])(gtin|ean|upc|isbn|sku|height|width|depth|length|weight|dimension|dimensions|volume|voltage|amperage|power|wattage|allerg\w*|anvisa|compliance|certification|registration|warning)([_\-.]|$)|allergen|gtin|voltage|anvisa|net_?weight|gross_?weight/i;
-const EDITORIAL_CODE =
-  /^(title|name_?title|short_?description|long_?description|description|faq|bullets?|marketing_?text)$/i;
+const CRITICALITIES: readonly Criticality[] = ['CRITICAL', 'STANDARD', 'EDITORIAL'];
 
-/** The bundle's own criticality wins; until it sends one, identity, measures and compliance are critical and copy is editorial. */
-export function classifyCriticality({
-  code,
-  criticality,
-}: {
-  code: string;
-  name?: string;
-  criticality?: Criticality | null;
-}): Criticality {
-  if (criticality) return criticality;
-  if (EDITORIAL_CODE.test(code)) return 'EDITORIAL';
-  return CRITICAL_CODE.test(code) ? 'CRITICAL' : 'STANDARD';
+/**
+ * The criticality the host supplied (from the review bundle), or null when it is unknown. Never guessed: an unknown
+ * class shows no class label and keeps the server's rule (every edit carries evidence).
+ */
+export function classifyCriticality({ criticality }: { criticality?: Criticality | null }): Criticality | null {
+  return criticality && CRITICALITIES.includes(criticality) ? criticality : null;
 }
 
 export type MissingPart = 'value' | 'source' | 'justification' | 'reason';
@@ -64,10 +55,11 @@ const draftStarted = (draft: ManualEvidenceDraft) =>
   Boolean(draft.file || draft.sourceUrl.trim() || draft.excerpt.trim());
 
 /**
- * Whether an edit can be saved and what it lacks, by criticality. A value and a reason are always needed. Critical
- * needs a valid source. Standard needs a source, or a one-line justification where the server accepts it
- * (`justificationOnly`); the server today refuses an edit without evidence, so by default Standard also needs one.
- * Editorial needs none (live checks stand in for it).
+ * Whether an edit can be saved and what it lacks. A value and a reason are always needed, and so is valid evidence:
+ * the override endpoint refuses an edit without it. Two relaxations exist only where the host says the server accepts
+ * them, and only for a criticality the host supplied: `justificationOnly` lets a Standard edit save with a one-line
+ * justification, `editorialWithoutEvidence` lets an Editorial edit save with no evidence (live checks stand in).
+ * Unknown criticality (null) never relaxes anything.
  */
 export function editRequirement({
   criticality,
@@ -76,13 +68,15 @@ export function editRequirement({
   draft,
   justification = '',
   justificationOnly = false,
+  editorialWithoutEvidence = false,
 }: {
-  criticality: Criticality;
+  criticality: Criticality | null;
   value: string;
   reason: string;
   draft: ManualEvidenceDraft;
   justification?: string;
   justificationOnly?: boolean;
+  editorialWithoutEvidence?: boolean;
 }): EditRequirement {
   const missing: MissingPart[] = [];
   if (!value.trim()) missing.push('value');
@@ -93,7 +87,7 @@ export function editRequirement({
       missing.push('source');
       sourceKey = 'addSourceOrJustification';
     }
-  } else if (criticality !== 'EDITORIAL' && !sourceOk) {
+  } else if (!(criticality === 'EDITORIAL' && editorialWithoutEvidence) && !sourceOk) {
     missing.push('source');
   }
   if (reason.trim().length < MIN_REASON) missing.push('reason');
