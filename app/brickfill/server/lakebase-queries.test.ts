@@ -57,15 +57,17 @@ describe('Lakebase queries before the first enrichment run', () => {
 describe('Review queue', () => {
   const decisionRule = "r.run_id = s.run_id OR (r.run_id IS NULL AND r.updated_at >= s.created_at AT TIME ZONE 'UTC')";
 
-  it('holds a decision only for the run it was made on, in the queue and in the list', () => {
+  it('holds a decision only for the run it was made on, in the queue and in the list (one rule, in the workflow fragment)', () => {
     for (const key of ['next_in_queue', 'product_list']) {
-      expect(queries.get(key)?.text, key).toContain(decisionRule);
+      const text = queries.get(key)?.text ?? '';
+      expect(text, key).toContain(decisionRule);
+      expect(text.split(decisionRule).length - 1, key).toBe(1);
     }
   });
 
-  it('queues every enrichment result without a decision, with or without errors (as the batch capacity)', () => {
+  it('queues the products a person owes a decision: awaiting review, in review and reopened (as the batch capacity)', () => {
     const queue = queries.get('next_in_queue')!.text;
-    expect(queue).toContain('WHERE run_id IS NOT NULL AND');
+    expect(queue).toContain("WHERE workflow_state IN ('AWAITING_REVIEW', 'IN_REVIEW', 'REOPENED')");
     expect(queue).not.toContain("'REVIEW_REQUIRED'");
     expect(queries.get('product_list')!.text).not.toContain("WHEN s.status = 'REVIEW_REQUIRED'");
   });
@@ -76,7 +78,7 @@ describe('catalog review filter', () => {
     const list = queries.get('product_list')!;
     expect(list.parameters).toContain('review');
     // ENRICHED does not look at the decision, so an approved product never leaves it
-    expect(list.text).toMatch(/'ENRICHED' AND s\.run_id IS NOT NULL/);
-    expect(list.text).toContain("'APPROVED', 'REJECTED', 'IN_REVIEW'");
+    expect(list.text).toMatch(/'ENRICHED' AND w\.run_id IS NOT NULL/);
+    expect(list.text).toContain("'APPROVED' AND w.workflow_state IN ('APPROVED', 'PUBLISHED')");
   });
 });
