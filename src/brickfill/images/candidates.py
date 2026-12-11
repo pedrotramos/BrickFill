@@ -6,8 +6,9 @@ Sources, in the order of the *prior* weight: JSON-LD ``Product.image``/``ImageOb
 the page URL, canonicalised (scheme/host lower-cased, default port and fragment dropped) and deduplicated.
 
 Dropped: non-http(s) schemes (``data:``, ``blob:``, ``javascript:``), SVG, URLs with credentials or longer than 2048
-characters, tracking pixels (a declared side below 100 px), and anything whose URL, class, id or alt names a logo/icon/sprite/banner/badge/payment/flag/avatar. Matching is by whole
-token, never substring. In the URL the tokens are looked for in:
+characters, tracking pixels (a declared side below 100 px), and anything whose URL, class, id or alt names a
+logo/icon/sprite/banner/badge/payment/flag/avatar. Matching is by whole token, never substring. In the URL the tokens
+are looked for in:
   (a) hostname labels          ``logo.example.com`` dropped, ``flagship.example.com`` kept
   (b) path segments            ``/site-logo.png`` dropped
   (c) query keys               ``?badge=1`` (also percent-encoded ``?%62adge=1``) dropped
