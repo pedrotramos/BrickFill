@@ -77,11 +77,20 @@ def is_public_address(address: str) -> bool:
 
 def _validate_url(url: str) -> tuple[str, str]:
     """(host, literal-or-empty): raises for anything but https/443 to a public-looking name or address."""
+    # Fail closed on anything the URL parser, httpx and the resolver could read differently: whitespace, control and
+    # format characters anywhere, backslashes anywhere (browsers treat them as "/"), non-ASCII in the authority
+    # (homoglyphs, IDN: callers must pass punycode, "xn--...").
+    if any(ord(char) <= 0x20 or ord(char) == 0x7F or not char.isprintable() or char.isspace() for char in url):
+        raise FetchRefused("Whitespace and control characters are not accepted in the address")
+    if "\\" in url:
+        raise FetchRefused("Backslashes are not accepted in the address")
     try:
         parts = urlsplit(url)
         port = parts.port or 443
-    except ValueError as exc:
+    except ValueError as exc:  # includes UnicodeError
         raise FetchRefused("Invalid address") from exc
+    if not parts.netloc.isascii():
+        raise FetchRefused("Only ASCII hosts are accepted (use punycode, xn--...)")
     if parts.scheme != "https":
         raise FetchRefused("Download only over HTTPS")
     if port != 443:
@@ -244,3 +253,5 @@ async def fetch_public(
         return await asyncio.wait_for(_fetch(url, max_bytes, timeout, allow, resolve, client, accept), deadline)
     except TimeoutError as exc:
         raise FetchRefused("Download timed out") from exc
+    except UnicodeError as exc:  # a name no resolver or URL parser could encode
+        raise FetchRefused("Invalid address") from exc
