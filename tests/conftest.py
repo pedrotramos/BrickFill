@@ -17,6 +17,20 @@ from brickfill.models import (
     SourceTier,
 )
 
+
+@pytest.fixture(autouse=True)
+def offline_dns(monkeypatch):
+    """Tests run offline: the default resolver of ``net_guard`` answers a public address for any name.
+
+    Tests of the guard itself pass their own resolver; none of them reaches the network.
+    """
+
+    async def public(host: str, port: int) -> list[str]:
+        return ["93.184.215.14"]
+
+    monkeypatch.setattr("brickfill.net_guard.resolve_host", public)
+
+
 OFFICIAL_URL = "https://brand.example.com/products/drill-x100"
 RETAILER_URL = "https://shop.example.net/p/drill-x100"
 EAN = "7891234567895"
