@@ -177,6 +177,50 @@ def test_hostname_and_query_without_noise_tokens_survive(src):
     assert urls(extract_candidates([page])) == [src]
 
 
+_BASE_IMG = "https://cdn.example.com/product.jpg"
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        "https://logo.example.com/product.jpg",
+        _BASE_IMG + "?kind=badge",
+        _BASE_IMG + "?badge=1",
+        _BASE_IMG + "?%62adge=1",  # percent-encoded key
+        _BASE_IMG + "?kind=%62adge",  # percent-encoded value under an asset-role key
+        _BASE_IMG + "?type=logo",
+        _BASE_IMG + "?TYPE=Logo",  # key lookup is case-insensitive
+        _BASE_IMG + "?file=site-logo.png",
+    ],
+)
+def test_noise_query_rule_drops(src):
+    page = Page(url="https://shop.example.com/", raw_html=f'<img src="{src}">')
+    assert extract_candidates([page]) == []
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "?utm_campaign=banner_ad",  # value of a non asset-role key is ignored for noise
+        "?brand=Sprite",
+        "?brand=Logo",
+        "?brand=Sprite2",
+        "?creative=ad",
+        "?campaign=badge",
+        "?w=800&fit=icon",
+    ],
+)
+def test_noise_query_rule_keeps(query):
+    page = Page(url="https://shop.example.com/", raw_html=f'<img src="{_BASE_IMG + query}">')
+    assert urls(extract_candidates([page])) == [_BASE_IMG + query]
+
+
+def test_asset_role_key_set_is_the_closed_set():
+    assert cand_mod.ASSET_ROLE_QUERY_KEYS == frozenset(
+        {"kind", "type", "role", "asset", "usage", "purpose", "variant", "file", "filename", "name", "image", "img"}
+    )
+
+
 def test_query_only_variants_are_distinct_candidates():
     html = '<img src="https://cdn.example.com/a.jpg?w=400"><img src="https://cdn.example.com/a.jpg?w=1600">'
     got = urls(extract_candidates([Page(url="https://shop.example.com/", raw_html=html)]))
