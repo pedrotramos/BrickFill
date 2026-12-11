@@ -150,11 +150,31 @@ describe('development CSP', () => {
   });
 });
 
+/**
+ * Bodies of the attribute-less `<script>` elements of a trusted HTML snippet (AppKit's own output), in order: the
+ * executable inline scripts a CSP hash has to cover. Plain string scanning, not a sanitizer; tag names are matched
+ * case-insensitively on a lower-cased copy, and the bodies are cut from the original text.
+ */
+function inlineScripts(html: string): string[] {
+  const lower = html.toLowerCase();
+  const bodies: string[] = [];
+  let from = 0;
+  for (;;) {
+    const open = lower.indexOf('<script', from);
+    if (open < 0) return bodies;
+    const openEnd = lower.indexOf('>', open);
+    const close = openEnd < 0 ? -1 : lower.indexOf('</script', openEnd);
+    if (close < 0) return bodies;
+    if (lower.slice(open + '<script'.length, openEnd).trim() === '') bodies.push(html.slice(openEnd + 1, close));
+    from = close + '</script'.length;
+  }
+}
+
 describe('APPKIT_CONFIG_SCRIPT_HASH', () => {
   it('is the hash of the inline script AppKit injects into every page, in the installed version', async () => {
     const utils = resolve(process.cwd(), 'node_modules/@databricks/appkit/dist/plugins/server/utils.js');
     const { getConfigScript } = (await import(pathToFileURL(utils).href)) as { getConfigScript(): string };
-    const inline = [...getConfigScript().matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
+    const inline = inlineScripts(getConfigScript());
     expect(inline).toHaveLength(1);
     expect(APPKIT_CONFIG_SCRIPT_HASH).toBe(sha256(inline[0]));
   });
