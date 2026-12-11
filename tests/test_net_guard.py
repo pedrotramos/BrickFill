@@ -466,3 +466,84 @@ def test_a_client_of_our_own_ignores_the_environment_proxy(proxy_stub, monkeypat
             fetch_public(URL, max_bytes=10_000, timeout=0.2, allow_content_types=IMAGES, resolve=public_dns, deadline=1)
         )
     assert hits == []
+
+
+# --- QA round: noncanonical hosts, zone identifiers, the private httpx attribute --------------------------------
+
+
+@pytest.mark.parametrize(
+    "host",
+    [
+        "001.001.001.001",
+        "1.1.1",
+        "1.1.1.1.",
+        "0x7f.0.0.1",
+        "0177.0.0.1",
+        "1.2.3.04",
+        "01.1.1.1",
+        "999.1.1.1",
+        "1.1.1.256",
+    ],
+)
+def test_noncanonical_ip_spellings_are_refused_with_no_request(host):
+    seen = []
+
+    async def dns(name, port):
+        return ["1.1.1.1"]  # what a lenient resolver could answer for such a name
+
+    with pytest.raises(FetchRefused):
+        fetch(
+            lambda request: seen.append(request) or httpx.Response(200, content=PNG),
+            f"https://{host}/image.png",
+            resolve=dns,
+        )
+    assert seen == []
+
+
+def test_a_residual_url_construction_error_is_a_refusal(monkeypatch):
+    """Whatever slips past the up-front check: httpx.InvalidURL never leaves fetch_public."""
+    import httpx as httpx_module
+
+    def boom(self, **kwargs):
+        raise httpx_module.InvalidURL("boom")
+
+    monkeypatch.setattr(httpx_module.URL, "copy_with", boom)
+    with pytest.raises(FetchRefused):
+        fetch(ok)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://[2606:2800:220:1:248:1893:25c8:1946%25eth0]/a.png",
+        "https://[fe80::1%25eth0]/a.png",
+        "https://[fe80::1%eth0]/a.png",
+        "https://cdn.example.com%25x/a.png",
+    ],
+)
+def test_zone_identifiers_are_refused(url):
+    seen = []
+    with pytest.raises(FetchRefused):
+        fetch(lambda request: seen.append(request) or httpx.Response(200, content=PNG), url)
+    assert seen == []
+
+
+@pytest.mark.parametrize("address", ["2606:2800:220:1:248:1893:25c8:1946%eth0", "fe80::1%eth0", "93.184.215.14%1"])
+def test_scoped_addresses_are_not_public(address):
+    assert not is_public_address(address)
+
+
+def test_a_scoped_dns_answer_is_refused():
+    async def dns(host, port):
+        return [PUBLIC_IP_6 + "%eth0"]
+
+    with pytest.raises(FetchRefused, match="non-public"):
+        fetch(ok, resolve=dns)
+
+
+def test_the_httpx_private_transport_attribute_still_exists():
+    """net_guard borrows ``AsyncClient._transport`` (no public accessor; httpx is pinned <1, locked 0.28.1). If an
+    upgrade removes it, this fails loudly instead of the guard silently losing its injected transport."""
+    mock = httpx.MockTransport(ok)
+    assert httpx.AsyncClient(transport=mock)._transport is mock
+    assert httpx.AsyncClient()._transport is not None

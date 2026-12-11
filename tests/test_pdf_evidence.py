@@ -463,3 +463,39 @@ def test_screenshot_download_refuses_a_private_address():
         with pytest.raises(ValueError):
             run(go(url))
     assert seen == []
+
+
+NONCANONICAL = "https://001.001.001.001/image.png"
+
+
+def test_noncanonical_host_is_a_pdf_refusal_and_never_crashes_the_capture(tmp_path, monkeypatch):
+    async def dns(host, port):
+        return ["1.1.1.1"]
+
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200, content=b"%PDF-")
+
+    async def go():
+        async with (
+            httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http,
+            CaptureCollector("fc-key", EvidenceArchive(str(tmp_path)), "run-1", http_client=http) as collector,
+        ):
+            with pytest.raises(PdfRefused):
+                await fetch_pdf(NONCANONICAL, http, resolve=dns)
+            status = await collector._capture_pdf(collector.pages.setdefault("x", _page()), NONCANONICAL)
+            with pytest.raises(ValueError):  # the screenshot download: a refusal the caller already handles
+                await collector._download(NONCANONICAL)
+            return status
+
+    monkeypatch.setattr("brickfill.net_guard.resolve_host", dns)
+    assert run(go())  # a refusal message, not an exception
+    assert seen == []
+
+
+def _page():
+    from brickfill.visual_evidence import PageCapture
+
+    return PageCapture(url=NONCANONICAL, capture_id="c-1")
