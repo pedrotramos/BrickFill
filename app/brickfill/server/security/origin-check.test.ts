@@ -98,6 +98,36 @@ describe('originCheck', () => {
     expect(run({ method: 'POST', headers: { ...headers, Origin: 'https://evil.example' } }, env).status).toBe(403);
   });
 
+  it('matches SECURITY_ALLOWED_ORIGINS by scheme as well as host', () => {
+    const httpsOnly = { SECURITY_ALLOWED_ORIGINS: 'https://alias.example.com' };
+    const httpOnly = { SECURITY_ALLOWED_ORIGINS: 'http://legacy.example.com' };
+    expect(
+      run(
+        { method: 'POST', headers: { Host: 'internal:8000', Origin: 'http://alias.example.com' } },
+        httpsOnly
+      ).status
+    ).toBe(403);
+    expect(
+      run(
+        { method: 'POST', headers: { Host: 'internal:8000', Origin: 'https://legacy.example.com' } },
+        httpOnly
+      ).status
+    ).toBe(403);
+  });
+
+  it('rejects Origin values that are not serialized origins', () => {
+    for (const origin of [
+      'https://brickfill.example.com/path',
+      'https://brickfill.example.com?query=1',
+      'https://brickfill.example.com#fragment',
+      'https://user:password@brickfill.example.com',
+    ]) {
+      expect(run({ method: 'POST', headers: { Host: 'brickfill.example.com', Origin: origin } }).status, origin).toBe(
+        403
+      );
+    }
+  });
+
   it('accepts a loopback Origin only in development', () => {
     const headers = { Host: 'localhost:8000', Origin: 'http://localhost:5173' };
     expect(run({ method: 'POST', headers }, { NODE_ENV: 'development' }).next).toBe(true);
