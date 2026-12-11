@@ -5,6 +5,7 @@ The schema test needs the Databricks CLI (``databricks bundle schema``) and is s
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import re
 import shutil
@@ -91,3 +92,31 @@ def test_every_referenced_path_exists(bundle):
             if not (path.parent / value).resolve().exists():
                 missing.append(f"{path.relative_to(ROOT)}: {key} {value}")
     assert not missing
+
+
+# Folders of the app bundle that are development tooling only: the app's source_code_path is the bundle root, so
+# anything here not excluded from the bundle sync would be uploaded with the production app.
+APP_DEV_ONLY = ("e2e",)
+
+
+def _app_sync_excluded(relative: str) -> bool:
+    root = yaml.safe_load((ROOT / "app" / "brickfill" / "databricks.yml").read_text())
+    patterns = (root.get("sync") or {}).get("exclude") or []
+    return any(fnmatch.fnmatchcase(relative, pattern) for pattern in patterns)
+
+
+@pytest.mark.parametrize("folder", APP_DEV_ONLY)
+def test_app_bundle_does_not_upload_dev_only_folders(folder):
+    app = ROOT / "app" / "brickfill"
+    tracked = subprocess.run(
+        ["git", "ls-files", "--", folder], cwd=app, check=True, capture_output=True, text=True
+    ).stdout.split()
+    # local outputs that git ignores, listed too in case the sync stops honouring .gitignore
+    local = [
+        f"{folder}/node_modules/x/index.js",
+        f"{folder}/playwright-report/index.html",
+        f"{folder}/test-results/a.png",
+    ]
+    assert tracked, f"no tracked file under app/brickfill/{folder}: update APP_DEV_ONLY"
+    shipped = [path for path in [*tracked, *local] if not _app_sync_excluded(path)]
+    assert not shipped, f"would be uploaded with the app: {shipped}"

@@ -12,6 +12,12 @@ experimental:
 include:
   - resources/*.yml
 
+# The app's source_code_path is this folder, so everything synced here is uploaded with the app. The browser tests
+# (their own package, Playwright and its outputs) are development tooling and stay out (tests/test_bundles.py).
+sync:
+  exclude:
+    - e2e/**
+
 variables:
   app_name:
     description: Name of the Databricks App (lowercase letters, digits and hyphens, at most 26 characters)
