@@ -47,8 +47,9 @@ class Measured:
     background_lightness: float
     fill_ratio: float
     centered: bool
-    dhash: int
+    dhash: int  # 64-bit dHash as a signed integer (fits Postgres BIGINT)
     sha256: str
+    has_foreground: bool = True  # False: nothing distinguishable from the background (fill_ratio 0)
 
 
 @dataclass(frozen=True)
