@@ -1,0 +1,28 @@
+# Local Postgres for the app's offline fixture mode (see app/brickfill/README.md, "Offline fixture mode"):
+#
+#   docker compose -f docker-compose.dev.yml up -d
+#   cd app/brickfill && BRICKFILL_FIXTURE=1 npm run dev
+#
+# Throwaway and local only: listens on 127.0.0.1:54329, trusts every connection from this machine (so no password is
+# stored anywhere), and keeps its data in a named volume. `docker compose -f docker-compose.dev.yml down -v` forgets it.
+name: brickfill-dev
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: brickfill
+      POSTGRES_DB: brickfill
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "127.0.0.1:54329:5432"
+    volumes:
+      - brickfill-dev-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U brickfill -d brickfill"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  brickfill-dev-data:
