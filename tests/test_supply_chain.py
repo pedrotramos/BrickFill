@@ -22,13 +22,16 @@ def _steps(workflow: dict):
         yield from job.get("steps", [])
 
 
-def test_dependabot_covers_npm_pip_and_actions():
+def test_dependabot_covers_npm_uv_and_actions():
     config = _load(GITHUB / "dependabot.yml")
     assert config["version"] == 2
     by_eco = {u["package-ecosystem"]: u for u in config["updates"]}
-    assert set(by_eco) == {"npm", "pip", "github-actions"}
+    # uv (not pip): the Python side is managed by uv.lock, which only the uv ecosystem updates.
+    assert set(by_eco) == {"npm", "uv", "github-actions"}
     assert by_eco["npm"]["directory"] == "/app/brickfill"
-    assert by_eco["pip"]["directory"] == "/"
+    assert by_eco["uv"]["directory"] == "/"
+    # pyproject.toml keeps bounded ranges (>=X,<next major): in-range updates touch only uv.lock.
+    assert by_eco["uv"]["versioning-strategy"] == "increase-if-necessary"
     assert by_eco["github-actions"]["directory"] == "/"
     for update in config["updates"]:
         assert update["schedule"]["interval"] in {"daily", "weekly", "monthly"}
