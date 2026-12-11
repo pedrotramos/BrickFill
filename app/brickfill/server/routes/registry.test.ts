@@ -27,6 +27,7 @@ describe('route registry', () => {
       'agent-instructions',
       'enrichment',
       'lakebase-query',
+      'audit',
     ]);
   });
 
