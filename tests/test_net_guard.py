@@ -9,6 +9,7 @@ import asyncio
 import http.server
 import socket
 import threading
+from typing import ClassVar
 
 import httpx
 import pytest
@@ -261,7 +262,7 @@ def test_at_most_three_redirects():
     assert len(hops) == 4  # the first request plus three redirects
 
     chain = {"/img/a.png": "/1", "/1": "/2", "/2": "/3"}
-    ok_after_three = lambda request: (  # noqa: E731
+    ok_after_three = lambda request: (
         httpx.Response(302, headers={"location": chain[request.url.path]})
         if request.url.path in chain
         else httpx.Response(200, content=PNG)
@@ -270,7 +271,7 @@ def test_at_most_three_redirects():
 
 
 def test_redirect_without_location_is_refused():
-    with pytest.raises(FetchRefused, match="redirect"):
+    with pytest.raises(FetchRefused, match="(?i)redirect"):
         fetch(lambda request: httpx.Response(302))
 
 
@@ -323,7 +324,12 @@ def test_content_outside_the_allow_list_is_refused_by_magic_bytes(body):
 
 def test_sniffing_accepts_jpeg_png_webp_whatever_the_declared_type():
     for body in (PNG, JPEG, WEBP):
-        assert fetch(lambda request, body=body: httpx.Response(200, content=body, headers={"content-type": "text/html"}))[0] == body
+        assert (
+            fetch(lambda request, body=body: httpx.Response(200, content=body, headers={"content-type": "text/html"}))[
+                0
+            ]
+            == body
+        )
 
 
 def test_pdf_allowed_only_when_asked_and_with_leading_whitespace_tolerance():
@@ -342,9 +348,9 @@ def test_unknown_allow_list_entry_is_a_programming_error():
 
 
 class _Counter(http.server.BaseHTTPRequestHandler):
-    hits: list[str] = []
+    hits: ClassVar[list[str]] = []
 
-    def do_GET(self):  # noqa: N802
+    def do_GET(self):
         type(self).hits.append(self.path)
         self.send_response(200)
         self.send_header("Content-Type", "image/png")

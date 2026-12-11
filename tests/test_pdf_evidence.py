@@ -211,7 +211,7 @@ def download(handler, resolve=public_dns, **options):
 
 def test_redirect_to_a_private_address_is_refused():
     def handler(request):
-        if request.url.host == "maker.example.com":
+        if request.headers["host"] == "maker.example.com":
             return httpx.Response(302, headers={"location": "https://internal.example.net/x.pdf"})
         return httpx.Response(200, content=make_pdf(DATASHEET))
 
@@ -256,7 +256,7 @@ def collector_for(tmp_path: Path, content: bytes, monkeypatch, parser=None):
     calls: list[str] = []
 
     def handler(request):
-        calls.append(str(request.url))
+        calls.append(f"https://{request.headers['host']}{request.url.path}")
         assert request.url.host != "api.firecrawl.dev", "a direct PDF must not use Firecrawl credits"
         return httpx.Response(200, content=content)
 
@@ -429,3 +429,37 @@ def test_failed_scrape_of_a_web_page_survives_the_pdf_fallback(tmp_path, monkeyp
     monkeypatch.setattr("brickfill.pdf_evidence._resolve", no_dns)
     page = run(go()).pages["https://shop.example.com/p/1"]
     assert page.status == "FAILED" and "500" in page.error
+
+
+def test_pdf_download_connects_to_the_first_validated_answer_only():
+    """Rebinding: the resolver answers a public address, then a private one; only the first is ever connected to."""
+    answers = [[PUBLIC_IP], ["10.0.0.7"]]
+    connected = []
+
+    async def rebinding(host, port):
+        return answers.pop(0) if len(answers) > 1 else answers[0]
+
+    def handler(request):
+        connected.append(request.url.host)
+        return httpx.Response(200, content=make_pdf(DATASHEET))
+
+    content, _final = download(handler, rebinding)
+    assert content.startswith(b"%PDF-") and connected == [PUBLIC_IP]
+
+
+def test_screenshot_download_refuses_a_private_address():
+    from brickfill.visual_evidence import CaptureCollector
+
+    seen = []
+
+    async def go(url):
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(lambda request: seen.append(request) or httpx.Response(200))
+        ) as http:
+            collector = CaptureCollector("fc-key", None, "run-1", http_client=http)  # type: ignore[arg-type]
+            return await collector._download(url)
+
+    for url in ("https://169.254.169.254/latest/meta-data/", "http://cdn.example.com/a.png", "https://[::1]/a.png"):
+        with pytest.raises(ValueError):
+            run(go(url))
+    assert seen == []
