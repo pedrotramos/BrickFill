@@ -43,7 +43,12 @@ describe.skipIf(!enabled)('fixture seed on Postgres', () => {
     });
   const rows = async (key: string, values: Record<string, string>) => {
     const query = queries().get(key)!;
-    return (await pool.query(query.text, query.parameters.map((name) => values[name] ?? ''))).rows;
+    return (
+      await pool.query(
+        query.text,
+        query.parameters.map((name) => values[name] ?? '')
+      )
+    ).rows;
   };
 
   beforeAll(() => {
@@ -58,7 +63,10 @@ describe.skipIf(!enabled)('fixture seed on Postgres', () => {
     const report = await run();
     expect(report.find((layer) => layer.id === 'core')).toEqual({ id: 'core', status: 'applied' });
     for (const id of ['workflow', 'team', 'runs', 'images', 'signals']) {
-      expect(report.find((layer) => layer.id === id), id).toMatchObject({ status: 'skipped', reason: 'MISSING' });
+      expect(
+        report.find((layer) => layer.id === id),
+        id
+      ).toMatchObject({ status: 'skipped', reason: 'MISSING' });
     }
     expect(await count(`${schemas.serving.sql}.products`)).toBe(core.products.length);
     expect(await count(`${schemas.results.sql}.product_enrichment`)).toBe(core.enrichments.length);
@@ -75,11 +83,16 @@ describe.skipIf(!enabled)('fixture seed on Postgres', () => {
   it('serves the existing catalog queries: overview, list, next in queue, detail', async () => {
     const [overview] = await rows('catalog_overview', {});
     expect(overview.product_count).toBe(core.products.length);
-    expect(overview.pending_count).toBe(core.showcase.states.NOT_ENRICHED.length + core.showcase.states.ENRICHING.length);
+    expect(overview.pending_count).toBe(
+      core.showcase.states.NOT_ENRICHED.length + core.showcase.states.ENRICHING.length
+    );
     const list = await rows('product_list', { page_size: '500', page_offset: '0' });
     expect(list).toHaveLength(core.products.length);
     const approved = await rows('product_list', { review: 'APPROVED', page_size: '500', page_offset: '0' });
-    expect(approved.map((row) => row.ean).sort()).toEqual([...core.showcase.states.APPROVED].sort());
+    // PUBLISHED is APPROVED at base: the publication marker that tells them apart comes with the workflow layer
+    expect(approved.map((row) => row.ean).sort()).toEqual(
+      [...core.showcase.states.APPROVED, ...core.showcase.states.PUBLISHED].sort()
+    );
     const next = await rows('next_in_queue', { ean: core.showcase.states.AWAITING_REVIEW[0]! });
     expect(next).toHaveLength(1);
     const [detail] = await rows('product_detail', { ean: core.showcase.batch.defect });
@@ -89,7 +102,15 @@ describe.skipIf(!enabled)('fixture seed on Postgres', () => {
   });
 
   it('creates the app tables the routes need, so the 409 and edit paths have somewhere to write', async () => {
-    for (const table of ['product_review', 'attribute_override', 'audit_event', 'attribute_evidence', 'app_settings', 'settings_event', 'enrichment_request']) {
+    for (const table of [
+      'product_review',
+      'attribute_override',
+      'audit_event',
+      'attribute_evidence',
+      'app_settings',
+      'settings_event',
+      'enrichment_request',
+    ]) {
       await expect(count(`${schemas.app.sql}.${table}`)).resolves.toBeGreaterThanOrEqual(0);
     }
   });
@@ -107,9 +128,13 @@ describe.skipIf(!enabled)('fixture seed on Postgres', () => {
     expect(await count(`${schemas.app.sql}.team_member`)).toBe(3);
     expect(await count(`${schemas.results.sql}.product_image`)).toBe(5);
     expect(await count(`${schemas.results.sql}.publication`)).toBe(2);
-    const open = await pool.query(`SELECT ean, stage FROM ${schemas.app.sql}.work_item WHERE state = 'RUNNING' AND stage = 'WRITE'`);
+    const open = await pool.query(
+      `SELECT ean, stage FROM ${schemas.app.sql}.work_item WHERE state = 'RUNNING' AND stage = 'WRITE'`
+    );
     expect(open.rows.map((row) => row.ean)).toEqual(core.showcase.states.ENRICHING);
-    const failed = await pool.query(`SELECT DISTINCT error_code FROM ${schemas.app.sql}.work_item WHERE state = 'FAILED' ORDER BY 1`);
+    const failed = await pool.query(
+      `SELECT DISTINCT error_code FROM ${schemas.app.sql}.work_item WHERE state = 'FAILED' ORDER BY 1`
+    );
     expect(failed.rows.map((row) => row.error_code)).toEqual(['BLANK_SCREENSHOT', 'NO_SOURCES_FOUND']);
   });
 

@@ -40,14 +40,24 @@ describe('core fixture dataset', () => {
     for (const row of [...data.attributes, ...data.issues]) {
       expect(enrichment.get(row.ean)?.run_id, row.ean).toBe(row.run_id);
     }
-    for (const row of [...data.reviews, ...data.audit]) expect(eans.has('product_ean' in row ? row.product_ean : '')).toBe(true);
+    for (const row of [...data.reviews, ...data.overrides, ...data.audit])
+      expect(eans.has('product_ean' in row ? row.product_ean : '')).toBe(true);
     const keys = data.attributes.map((row) => `${row.ean}/${row.run_id}/${row.row_id}`);
     expect(new Set(keys).size).toBe(keys.length);
   });
 
   it('covers all 8 workflow states, each with a product that exists', () => {
     expect([...WORKFLOW_STATES].sort()).toEqual(
-      ['APPROVED', 'AWAITING_REVIEW', 'ENRICHING', 'IN_REVIEW', 'NOT_ENRICHED', 'PUBLISHED', 'REJECTED', 'REOPENED'].sort()
+      [
+        'APPROVED',
+        'AWAITING_REVIEW',
+        'ENRICHING',
+        'IN_REVIEW',
+        'NOT_ENRICHED',
+        'PUBLISHED',
+        'REJECTED',
+        'REOPENED',
+      ].sort()
     );
     for (const state of WORKFLOW_STATES) {
       expect(data.showcase.states[state].length, state).toBeGreaterThan(0);
@@ -58,10 +68,14 @@ describe('core fixture dataset', () => {
   it('makes the states derivable at base from the stored facts, or names the layer that completes them', () => {
     const base: Partial<Record<WorkflowState, (ean: string) => boolean>> = {
       NOT_ENRICHED: (ean) => !enrichment.has(ean),
-      AWAITING_REVIEW: (ean) => enrichment.has(ean) && !review.has(ean) && !data.audit.some((e) => e.product_ean === ean),
-      IN_REVIEW: (ean) => review.get(ean)?.status === 'IN_REVIEW' && review.get(ean)?.run_id === enrichment.get(ean)?.run_id,
-      APPROVED: (ean) => review.get(ean)?.status === 'APPROVED' && review.get(ean)?.run_id === enrichment.get(ean)?.run_id,
-      REJECTED: (ean) => review.get(ean)?.status === 'REJECTED' && review.get(ean)?.run_id === enrichment.get(ean)?.run_id,
+      AWAITING_REVIEW: (ean) =>
+        enrichment.has(ean) && !review.has(ean) && !data.audit.some((e) => e.product_ean === ean),
+      IN_REVIEW: (ean) =>
+        review.get(ean)?.status === 'IN_REVIEW' && review.get(ean)?.run_id === enrichment.get(ean)?.run_id,
+      APPROVED: (ean) =>
+        review.get(ean)?.status === 'APPROVED' && review.get(ean)?.run_id === enrichment.get(ean)?.run_id,
+      REJECTED: (ean) =>
+        review.get(ean)?.status === 'REJECTED' && review.get(ean)?.run_id === enrichment.get(ean)?.run_id,
     };
     for (const [state, holds] of Object.entries(base)) {
       for (const ean of data.showcase.states[state as WorkflowState]) expect(holds(ean), `${state} ${ean}`).toBe(true);
@@ -90,12 +104,14 @@ describe('core fixture dataset', () => {
       expect(review.has(ean)).toBe(false);
     }
     // the defect looks fine to every automatic check: only its evidence says the value is wrong
+    const evidenceOf = (ean: string) =>
+      data.facts.find((row) => row.ean === ean && row.fact_name === 'Storage')!.evidence_json;
     const wrong = data.attributes.find((row) => row.ean === defect && row.attribute_code === 'storage')!;
     expect(wrong.attribute_value).toBe('128 GB');
-    expect(wrong.evidence_urls_json).toContain('256 GB');
+    expect(evidenceOf(defect)).toContain('256 GB');
     for (const ean of eligible.filter((e) => e !== defect)) {
       const own = data.attributes.find((row) => row.ean === ean && row.attribute_code === 'storage')!;
-      expect(own.evidence_urls_json).toContain(own.attribute_value);
+      expect(evidenceOf(ean)).toContain(own.attribute_value);
     }
   });
 

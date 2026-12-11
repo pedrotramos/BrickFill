@@ -16,7 +16,9 @@ generate_images = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(generate_images)
 
 CANDIDATES = {
-    c["file"]: c for product in json.loads((HERE / "images.json").read_text())["products"] for c in product["candidates"]
+    c["file"]: c
+    for product in json.loads((HERE / "images.json").read_text())["products"]
+    for c in product["candidates"]
 }
 
 

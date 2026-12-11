@@ -76,6 +76,29 @@ npm run dev
 server does not create the Lakebase tables (`NODE_ENV=development` skips the DDL); deploy once, or point the app at a
 database where they already exist.
 
+### Offline fixture mode
+
+To work on the screens without a workspace, a token or a Lakebase instance, run the whole app against a local Postgres
+seeded with a synthetic catalog (59 products, nothing real):
+
+```bash
+docker compose -f ../../docker-compose.dev.yml up -d     # Postgres 16 on 127.0.0.1:54329
+BRICKFILL_FIXTURE=1 npm run dev                          # seeds on first start, then serves http://localhost:8000
+```
+
+- The flag counts only with `NODE_ENV=development` (what `npm run dev` sets, never `npm start`), and the database
+  must be on this machine: any other host is refused. Production never gets a password pool.
+- Switch the person behind a request with the `X-Dev-User` header (`reviewer`, `requester`, `admin`, or the e-mail);
+  `GET /api/me` answers for that user. Without it, requests are `LOCAL_REVIEWER_EMAIL` if it is a fixture user, else the reviewer.
+- Settings (all optional): `BRICKFILL_FIXTURE_PG_HOST`, `_PORT`, `_DATABASE`, `_USER`, `_PASSWORD` (loopback defaults of the
+  compose file), `BRICKFILL_FIXTURE_PROFILE=no-signals` (a retailer without `v_product_signals`), `BRICKFILL_FIXTURE_RESET=1`
+  (drop and re-seed).
+- The seed is layered and idempotent. The core layer works on this release's tables; the workflow, team, runs, images and
+  signals layers write to tables later changes create, and each is skipped (the start-up log says which table it waits for)
+  until its table exists. What is in each layer: [scripts/dev-fixtures/README.md](../../scripts/dev-fixtures/README.md).
+- Tests that need a real Postgres run when `BRICKFILL_TEST_PG=1`, connecting with `BRICKFILL_TEST_PG_HOST`, `_PORT`,
+  `_DATABASE`, `_USER` and `_PASSWORD` (CI starts a throwaway `postgres:16` service); without the flag they are skipped.
+
 The catalog queries live in `config/lakebase-queries`; their row types are in `client/src/lib/catalog-query.ts`, so
 change both together.
 

@@ -48,7 +48,13 @@ describe('fixtureConfig', () => {
       BRICKFILL_FIXTURE_PG_USER: 'me',
       BRICKFILL_FIXTURE_PG_PASSWORD: 'p@ss',
     });
-    expect(config?.pool).toMatchObject({ host: 'localhost', port: 6543, database: 'other', user: 'me', password: 'p@ss' });
+    expect(config?.pool).toMatchObject({
+      host: 'localhost',
+      port: 6543,
+      database: 'other',
+      user: 'me',
+      password: 'p@ss',
+    });
   });
 
   it.each([
@@ -70,7 +76,9 @@ describe('fixtureConfig', () => {
   });
 
   it('ignores empty variables and falls back to the defaults', () => {
-    expect(fixtureConfig({ ...dev, BRICKFILL_FIXTURE_PG_HOST: '', BRICKFILL_FIXTURE_PG_PORT: ' ' })?.pool).toMatchObject({
+    expect(
+      fixtureConfig({ ...dev, BRICKFILL_FIXTURE_PG_HOST: '', BRICKFILL_FIXTURE_PG_PORT: ' ' })?.pool
+    ).toMatchObject({
       host: '127.0.0.1',
       port: 54329,
     });

@@ -48,8 +48,11 @@ describe('fixture users', () => {
 describe('capabilitiesFor (design 4.2)', () => {
   it('reviewer acts and decides, never requests enrichment or edits rules', () => {
     const caps = capabilitiesFor(['REVIEWER']);
-    expect(caps).toEqual(expect.arrayContaining(['catalog.read', 'audit.read', 'runs.read', 'review.act', 'review.decide']));
-    for (const denied of ['enrich.request', 'rules.edit', 'team.manage', 'review.batch']) expect(caps).not.toContain(denied);
+    expect(caps).toEqual(
+      expect.arrayContaining(['catalog.read', 'audit.read', 'runs.read', 'review.act', 'review.decide'])
+    );
+    for (const denied of ['enrich.request', 'rules.edit', 'team.manage', 'review.batch'])
+      expect(caps).not.toContain(denied);
   });
   it('review.batch needs batch.enabled for reviewers', () => {
     expect(capabilitiesFor(['REVIEWER'], { batchEnabled: true })).toContain('review.batch');
@@ -64,10 +67,19 @@ describe('capabilitiesFor (design 4.2)', () => {
   });
   it('admin has everything, roles combine, unknown roles add nothing', () => {
     const admin = capabilitiesFor(['ADMIN']);
-    for (const cap of ['review.batch', 'team.manage', 'budget.manage', 'audit.export', 'enrich.cancel.any', 'rules.edit']) {
+    for (const cap of [
+      'review.batch',
+      'team.manage',
+      'budget.manage',
+      'audit.export',
+      'enrich.cancel.any',
+      'rules.edit',
+    ]) {
       expect(admin).toContain(cap);
     }
-    expect(capabilitiesFor(['REVIEWER', 'REQUESTER'])).toEqual(expect.arrayContaining(['review.act', 'enrich.request']));
+    expect(capabilitiesFor(['REVIEWER', 'REQUESTER'])).toEqual(
+      expect.arrayContaining(['review.act', 'enrich.request'])
+    );
     expect(capabilitiesFor(['NOPE'])).toEqual([]);
   });
 });

@@ -45,9 +45,9 @@ describe('runs layer rows', () => {
     const items = rows.items.filter((item) => item.request_key === open.key);
     expect(items.some((item) => item.stage === 'WRITE' && item.state === 'RUNNING')).toBe(true);
     expect(items.every((item) => ['QUEUED', 'RUNNING', 'SUCCEEDED'].includes(item.state))).toBe(true);
-    expect(core.showcase.states.ENRICHING.every((ean) => items.some((item) => item.ean === ean && item.state === 'RUNNING'))).toBe(
-      true
-    );
+    expect(
+      core.showcase.states.ENRICHING.every((ean) => items.some((item) => item.ean === ean && item.state === 'RUNNING'))
+    ).toBe(true);
   });
   it('has a finished run whose failures carry exactly two different codes', () => {
     const done = rows.requests.find((request) => request.state === 'SUCCEEDED')!;
@@ -56,7 +56,9 @@ describe('runs layer rows', () => {
     expect(failed.length).toBeGreaterThanOrEqual(2);
   });
   it('never has two open items for one product (the partial unique index would refuse it)', () => {
-    const open = rows.items.filter((item) => ['QUEUED', 'CLAIMED', 'RUNNING'].includes(item.state)).map((item) => item.ean);
+    const open = rows.items
+      .filter((item) => ['QUEUED', 'CLAIMED', 'RUNNING'].includes(item.state))
+      .map((item) => item.ean);
     expect(new Set(open).size).toBe(open.length);
   });
 });
@@ -94,7 +96,9 @@ describe('signals layer rows', () => {
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.length).toBeLessThan(core.products.length);
     for (const row of rows) {
-      expect(core.products.some((product) => product.gtin === row.ean && product.product_id === row.product_id)).toBe(true);
+      expect(core.products.some((product) => product.gtin === row.ean && product.product_id === row.product_id)).toBe(
+        true
+      );
       expect(row.impact_pct).toBeGreaterThanOrEqual(0);
       expect(row.impact_pct).toBeLessThanOrEqual(100);
     }

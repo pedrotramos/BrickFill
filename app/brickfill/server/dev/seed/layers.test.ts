@@ -58,15 +58,13 @@ describe('runLayers', () => {
   it('skips, without touching the database, a layer whose table does not exist yet, and says which', async () => {
     const applied: string[] = [];
     const db = fakeDb([]);
-    const report = await runLayers(
-      db,
-      [layer('runs', [{ schema: 'app', table: 'work_item' }], applied)],
-      ctx
-    );
+    const report = await runLayers(db, [layer('runs', [{ schema: 'app', table: 'work_item' }], applied)], ctx);
     expect(applied).toEqual([]);
     expect(report).toEqual([{ id: 'runs', status: 'skipped', reason: 'MISSING', missing: ['app.work_item'] }]);
     expect(db.recorded).toEqual([]);
-    expect(db.statements.filter((s) => /^(INSERT|UPDATE|DELETE|CREATE|DROP)/i.test(s) && !/fixture_seed/.test(s))).toEqual([]);
+    expect(
+      db.statements.filter((s) => /^(INSERT|UPDATE|DELETE|CREATE|DROP)/i.test(s) && !/fixture_seed/.test(s))
+    ).toEqual([]);
   });
 
   it('skips when a required column is missing even if the table exists', async () => {
@@ -79,7 +77,15 @@ describe('runLayers', () => {
     );
     expect(report[0]).toMatchObject({ status: 'skipped', missing: ['app.product_review.ever_approved_at'] });
     const withColumn = fakeDb(['"app_s"."product_review"'], ['app_s.product_review.ever_approved_at']);
-    expect((await runLayers(withColumn, [layer('workflow', [{ schema: 'app', table: 'product_review', column: 'ever_approved_at' }], applied)], ctx))[0]).toMatchObject({ status: 'applied' });
+    expect(
+      (
+        await runLayers(
+          withColumn,
+          [layer('workflow', [{ schema: 'app', table: 'product_review', column: 'ever_approved_at' }], applied)],
+          ctx
+        )
+      )[0]
+    ).toMatchObject({ status: 'applied' });
   });
 
   it('resolves each requirement in its own schema (results, serving)', async () => {
@@ -87,7 +93,16 @@ describe('runLayers', () => {
     const db = fakeDb(['"res_s"."publication"', '"srv_s"."extra"']);
     const report = await runLayers(
       db,
-      [layer('x', [{ schema: 'results', table: 'publication' }, { schema: 'serving', table: 'extra' }], applied)],
+      [
+        layer(
+          'x',
+          [
+            { schema: 'results', table: 'publication' },
+            { schema: 'serving', table: 'extra' },
+          ],
+          applied
+        ),
+      ],
       ctx
     );
     expect(report[0]).toMatchObject({ status: 'applied' });
@@ -114,7 +129,12 @@ describe('runLayers', () => {
 
   it('rolls back and reports a layer whose apply throws, without recording it, and stops there', async () => {
     const db = fakeDb([]);
-    const boom: Layer = { id: 'boom', description: '', requires: [], apply: async () => Promise.reject(new Error('bad row')) };
+    const boom: Layer = {
+      id: 'boom',
+      description: '',
+      requires: [],
+      apply: async () => Promise.reject(new Error('bad row')),
+    };
     const never: string[] = [];
     await expect(runLayers(db, [boom, layer('after', [], never)], ctx)).rejects.toThrow(/boom.*bad row/s);
     expect(db.statements).toContain('ROLLBACK');

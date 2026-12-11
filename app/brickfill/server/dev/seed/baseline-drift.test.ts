@@ -20,13 +20,20 @@ describe('fixture baseline SQL stays in step with the code that owns the tables'
       }
     }
     expect(tables.size).toBeGreaterThanOrEqual(10);
-    for (const table of tables) expect(appBaseline, table).toMatch(new RegExp(`CREATE TABLE IF NOT EXISTS \\{\\{app\\}\\}\\.${table}\\b`));
+    for (const table of tables)
+      expect(appBaseline, table).toMatch(new RegExp(`CREATE TABLE IF NOT EXISTS \\{\\{app\\}\\}\\.${table}\\b`));
   });
 
   it('creates the results tables with every column lakebase_load.py declares', () => {
     const python = readFileSync(join(__dirname, '../../../../../src/brickfill/lakebase_load.py'), 'utf8');
     const baseline = sql('results_baseline.sql');
-    for (const name of ['ENRICHMENT_COLUMNS', 'ATTRIBUTE_COLUMNS', 'FACT_COLUMNS', 'ISSUE_COLUMNS', 'REQUIREMENT_COLUMNS']) {
+    for (const name of [
+      'ENRICHMENT_COLUMNS',
+      'ATTRIBUTE_COLUMNS',
+      'FACT_COLUMNS',
+      'ISSUE_COLUMNS',
+      'REQUIREMENT_COLUMNS',
+    ]) {
       const block = python.match(new RegExp(`${name}: dict\\[str, str\\] = \\{([\\s\\S]*?)\\n\\}`))?.[1];
       expect(block, name).toBeDefined();
       for (const column of [...block!.matchAll(/^\s+"(\w+)":/gm)].map((match) => match[1]!)) {
@@ -38,7 +45,19 @@ describe('fixture baseline SQL stays in step with the code that owns the tables'
   it('creates the synced products table with the columns _products_base.sql reads', () => {
     const base = readFileSync(join(__dirname, '../../../config/lakebase-queries/_products_base.sql'), 'utf8');
     const serving = sql('serving_baseline.sql');
-    for (const column of ['gtin', 'product_id', 'title', 'brand', 'department_id', 'department', 'category_id', 'category', 'subcategory_id', 'subcategory', 'is_active']) {
+    for (const column of [
+      'gtin',
+      'product_id',
+      'title',
+      'brand',
+      'department_id',
+      'department',
+      'category_id',
+      'category',
+      'subcategory_id',
+      'subcategory',
+      'is_active',
+    ]) {
       expect(base).toContain(column);
       expect(serving).toMatch(new RegExp(`\\b${column}\\b`));
     }
