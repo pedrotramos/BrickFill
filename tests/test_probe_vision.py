@@ -470,3 +470,56 @@ def test_an_output_under_a_missing_directory_exits_2_after_printing_the_results(
     assert '"decision": "STRUCTURED"' in captured.out
     assert "Could not write --output (FileNotFoundError)" in captured.err
     assert "Traceback" not in captured.err
+
+
+# --- QA round 2: class-name allowlist, per-call findings -----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "name", ["BadRequestError", "APITimeoutError", "AuthenticationError", "RuntimeError", "OSError"]
+)
+def test_ordinary_exception_class_names_are_kept(name: str) -> None:
+    assert probe._safe_name(type(name, (Exception,), {})()) == name
+
+
+@pytest.mark.parametrize(
+    "name",
+    [SECRET, "Error_" + SECRET, "x" * 62, "Bad Name", "eyJhbGciOiJub25lIn0", "Err" + "a1b2c3d4" * 3],
+)
+def test_credential_shaped_or_odd_class_names_become_exception(name: str) -> None:
+    hostile = type(name, (Exception,), {})("msg")
+    assert probe._safe_name(hostile) == "Exception"
+    assert probe._error(hostile).startswith("Exception")
+
+
+def test_a_format_refusal_on_the_structured_call_is_tolerant_but_elsewhere_inconclusive() -> None:
+    refusal = StatusError(400, "response_format json_schema is not supported for this model")
+
+    def structured_only(kwargs: dict[str, Any], seen: list[dict[str, Any]]) -> Any:
+        if "response_format" in kwargs:
+            raise refusal
+        return default_handler(kwargs, seen)
+
+    assert probe.run_probe(StubClient(structured_only), ENDPOINT)["decision"] == "TOLERANT"
+
+
+def test_an_image_refusal_on_the_structured_call_after_the_image_call_passed_is_inconclusive() -> None:
+    def handler(kwargs: dict[str, Any], seen: list[dict[str, Any]]) -> Any:
+        if len(seen) == 3:
+            raise StatusError(400, "image_url is not supported")
+        return default_handler(kwargs, seen)
+
+    results = probe.run_probe(StubClient(handler), ENDPOINT)
+    assert results["decision"] == "INCONCLUSIVE"
+    assert results["inconclusive_calls"] == ["structured_with_images"]
+
+
+def test_a_4xx_naming_the_format_without_saying_unsupported_is_inconclusive() -> None:
+    def handler(kwargs: dict[str, Any], seen: list[dict[str, Any]]) -> Any:
+        if "response_format" in kwargs:
+            raise StatusError(400, "response_format: missing field name")
+        return default_handler(kwargs, seen)
+
+    results = probe.run_probe(StubClient(handler), ENDPOINT)
+    assert results["structured_with_images"]["error_category"] == "REJECTED"
+    assert results["decision"] == "INCONCLUSIVE"

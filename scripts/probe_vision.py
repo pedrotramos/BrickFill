@@ -16,7 +16,10 @@ writes) numbers, booleans and fixed error messages: never a token, a header or a
 says which parse path IMG-3 takes: STRUCTURED (``response_format`` with images), TOLERANT (``agent.py``'s
 ``_extract_json`` path), NO_VISION (a 4xx naming image input as unsupported; exit code 1) or INCONCLUSIVE (auth,
 rate limit, 5xx, network or any other failure that says nothing about the endpoint; exit code 2: fix and re-run).
-Errors are recorded as the exception class, the HTTP status and a fixed message, never the exception's text.
+Errors are recorded as the exception class (only a plain identifier, else ``Exception``), the HTTP status and a fixed
+message, never the exception's text. Only two failures are findings: a 4xx naming image input as unsupported on the
+image call (NO_VISION) and a 4xx naming response_format as unsupported on the structured call (TOLERANT); any other
+failed call makes the run INCONCLUSIVE.
 Results template: docs/images-probe.md.
 """
 
@@ -58,7 +61,7 @@ SECRET_PATTERNS = [
 ]
 
 # What a failed call records: a fixed message per category, never the exception's text (which can echo request
-# headers or the base64 image body). INCONCLUSIVE categories say nothing about the endpoint's capabilities.
+# headers or the base64 image body).
 ERROR_MESSAGES = {
     "IMAGE_UNSUPPORTED": "the endpoint rejected the request as not supporting image input",
     "FORMAT_UNSUPPORTED": "the endpoint rejected response_format / json_schema for this request",
@@ -70,7 +73,9 @@ ERROR_MESSAGES = {
     "UNKNOWN": "unexpected error",
 }
 EXIT_CODES = {"STRUCTURED": 0, "TOLERANT": 0, "NO_VISION": 1, "INCONCLUSIVE": 2}
-INCONCLUSIVE = frozenset({"AUTH", "RATE_LIMITED", "SERVER_ERROR", "NETWORK", "UNKNOWN"})
+# The only failures that are findings; any other failed call (auth, 429, 5xx, network, an unexplained 4xx...) says
+# nothing about the endpoint and makes the run INCONCLUSIVE.
+FINDINGS = {"image_input": {"IMAGE_UNSUPPORTED"}, "structured_with_images": {"FORMAT_UNSUPPORTED"}}
 _NETWORK = re.compile(r"(?i)timeout|timed out|connection|connect|network|dns|ssl|unreachable")
 _AUTH = re.compile(r"(?i)unauthori[sz]ed|forbidden|expired|invalid (access )?token|credential|authenticat|permission")
 _IMAGE = re.compile(r"(?i)image|vision|multimodal|image_url")
@@ -158,18 +163,51 @@ def redact(text: str) -> str:
     return text
 
 
-def _status(exc: Exception) -> int | None:
+_CLASS_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,60}$")
+# a name that looks like it carries a credential: a token prefix, or a long run of letters and digits mixed
+_CREDENTIAL_NAME = re.compile(r"(?i)dapi|dose|^eyJ|(?=[A-Za-z_]*\d)[A-Za-z0-9]{20,}")
+
+
+def _safe_name(exc: BaseException) -> str:
+    """The exception's class name only if it is a plain identifier that does not look like a credential."""
+    try:
+        name = type(exc).__name__
+    except Exception:  # noqa: BLE001 - a hostile class may raise anywhere
+        return "Exception"
+    if not isinstance(name, str) or not _CLASS_NAME.fullmatch(name) or _CREDENTIAL_NAME.search(name):
+        return "Exception"
+    return name if redact(name) == name else "Exception"
+
+
+def _safe(read: Callable[[], Any], default: Any = None) -> Any:
+    """Reads an attribute of a hostile exception: a property that raises yields ``default``."""
+    try:
+        return read()
+    except Exception:  # noqa: BLE001
+        return default
+
+
+def _text(exc: BaseException) -> str:
+    text = _safe(lambda: str(exc), "")
+    return text if isinstance(text, str) else ""
+
+
+def _status(exc: BaseException) -> int | None:
     """The HTTP status of an SDK/openai error (attribute), else a leading ``NNN`` / ``Error code: NNN`` in its text."""
-    for value in (getattr(exc, "status_code", None), getattr(getattr(exc, "response", None), "status_code", None)):
+    candidates = (
+        _safe(lambda: getattr(exc, "status_code", None)),
+        _safe(lambda: getattr(getattr(exc, "response", None), "status_code", None)),
+    )
+    for value in candidates:
         if isinstance(value, int) and not isinstance(value, bool) and 100 <= value <= 599:
             return value
-    found = re.match(r"\s*(?:error code:\s*)?([1-5]\d\d)\b", str(exc), re.IGNORECASE)
+    found = re.match(r"\s*(?:error code:\s*)?([1-5]\d\d)\b", _text(exc), re.IGNORECASE)
     return int(found.group(1)) if found else None
 
 
-def _category(exc: Exception) -> str:
+def _category(exc: BaseException) -> str:
     """Classifies a failed call from its type, status and text; the text is read here and never printed."""
-    status, text, kind = _status(exc), str(exc), type(exc).__name__
+    status, text, kind = _status(exc), _text(exc), _safe_name(exc)
     if status is None and "badrequest" in kind.casefold():
         status = 400
     if status in (401, 403) or (status is None and _AUTH.search(text)):
@@ -181,18 +219,19 @@ def _category(exc: Exception) -> str:
     if status is None and (_NETWORK.search(kind) or _NETWORK.search(text)):
         return "NETWORK"
     if status is not None and 400 <= status < 500:
+        # format first: "response_format is not supported with image inputs" is about the format, not vision
+        if _FORMAT.search(text) and _UNSUPPORTED.search(text):
+            return "FORMAT_UNSUPPORTED"
         if _IMAGE.search(text) and _UNSUPPORTED.search(text):
             return "IMAGE_UNSUPPORTED"
-        if _FORMAT.search(text):
-            return "FORMAT_UNSUPPORTED"
         return "REJECTED"
     return "UNKNOWN"
 
 
-def _error(exc: Exception) -> str:
-    """Allowlist: the exception class, the HTTP status when known and a fixed message, never the exception's text."""
+def _error(exc: BaseException) -> str:
+    """Allowlist: the safe class name, the HTTP status when known and a fixed message, never the exception's text."""
     status = _status(exc)
-    return f"{type(exc).__name__}" + (f" (HTTP {status})" if status else "") + f": {ERROR_MESSAGES[_category(exc)]}"
+    return _safe_name(exc) + (f" (HTTP {status})" if status else "") + f": {ERROR_MESSAGES[_category(exc)]}"
 
 
 def _field(value: Any, path: str) -> int | None:
@@ -249,7 +288,7 @@ def _call(client: Any, arguments: dict[str, Any]) -> tuple[dict[str, Any], Any]:
     except Exception as exc:  # noqa: BLE001 - a refusal is the finding, recorded (fixed message) and not raised
         record = {
             "accepted": False,
-            "error_type": type(exc).__name__,
+            "error_type": _safe_name(exc),
             "status_code": _status(exc),
             "error_category": _category(exc),
             "error": _error(exc),
@@ -310,12 +349,11 @@ def run_probe(client: Any, endpoint: str, nonce: str | None = None) -> dict[str,
             ("cache.first", first),
             ("cache.second", second),
         )
-        if record["error_category"] in INCONCLUSIVE
+        if not record["accepted"] and record["error_category"] not in FINDINGS.get(name, set())
     ]
     if image_input["error_category"] == "IMAGE_UNSUPPORTED":
         decision = "NO_VISION"
-    elif inconclusive or not image_input["accepted"]:
-        # only a 4xx that names image input as unsupported means "no vision"; anything else proves nothing
+    elif inconclusive:
         decision = "INCONCLUSIVE"
     elif structured["valid_json"]:
         decision = "STRUCTURED"
@@ -383,7 +421,7 @@ def main(argv: Sequence[str] | None = None, client_factory: Callable[[str], Any]
     try:
         results = run_probe(client_factory(args.profile), args.endpoint)
     except Exception as exc:  # noqa: BLE001 - e.g. an expired login: fixed message, no traceback (it may hold headers)
-        print(f"Probe failed before any result: {_error(exc)}", file=sys.stderr)
+        print(redact(f"Probe failed before any result: {_error(exc)}"), file=sys.stderr)
         return 2
     text = redact(json.dumps(results, indent=2, sort_keys=True))
     print(redact(_summary(results)))
@@ -392,7 +430,8 @@ def main(argv: Sequence[str] | None = None, client_factory: Callable[[str], Any]
         try:
             args.output.write_text(text + "\n", encoding="utf-8")
         except OSError as exc:  # a directory, a missing parent, no permission: the results are on stdout already
-            print(f"Could not write --output ({type(exc).__name__}); the results above were not saved", file=sys.stderr)
+            message = f"Could not write --output ({_safe_name(exc)}); the results above were not saved"
+            print(redact(message), file=sys.stderr)
             return 2
     return EXIT_CODES[results["decision"]]
 

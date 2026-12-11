@@ -33,14 +33,19 @@ endpoint to validate it the same way. The script prints a summary and the JSON r
 error messages only; never headers, tokens or image payloads). `--output` also writes the JSON (outside the repo); do not commit that
 file, copy the values into the table below.
 
-A failed call is recorded as the exception class, the HTTP status when known, a category (`error_category`) and a
+A failed call is recorded as the exception class name (only when it is a plain identifier that does not look like a
+credential, else `Exception`), the HTTP status when known, a category (`error_category`) and a
 fixed message for that category; the exception's own text is never printed or written (it can echo request headers or
 the base64 image body). As a second line of defense, everything printed is scrubbed of header/key/token patterns
-(quoted dict forms included), `data:...;base64,` URIs and long base64-like runs.
+(quoted dict forms included), `data:...;base64,` URIs and long base64-like runs, startup and `--output` errors included.
+
+Only two failures are findings: a 4xx naming image input as unsupported on the image call (`NO_VISION`), and a 4xx
+naming `response_format` as unsupported on the structured call (`TOLERANT`). Any other failed call, on any of the five
+calls, makes the run `INCONCLUSIVE`.
 
 Exit codes: `0` the probe ran and the endpoint takes images (`STRUCTURED` or `TOLERANT`); `1` the endpoint rejected
 image input with a 4xx that names image input as unsupported (`NO_VISION`); `2` `INCONCLUSIVE` (an auth failure such as
-an expired login, 401/403, 429, 5xx, a network error or timeout, an unexplained 4xx on the image call, or any other
+an expired login, 401/403, 429, 5xx, a network error or timeout, an unexplained 4xx on any call, or any other
 error; `inconclusive_calls` names the calls), the probe could not start, or `--output` could not be written (the
 results were printed to stdout first). On `2`, fix the cause and re-run; the result says nothing about the endpoint.
 
@@ -49,9 +54,9 @@ results were printed to stdout first). On `2`, fix the cause and re-run; the res
 | `decision` | Meaning | IMG-3 parse path |
 |------------|---------|------------------|
 | `STRUCTURED` | `response_format` with images accepted and the answer is valid JSON | strict `response_format` on the vision call; pydantic validation still runs |
-| `TOLERANT` | image input accepted, but `response_format` with images refused or the answer is not valid JSON | no `response_format`; the tolerant path in `agent.py` (`_extract_json` → `_keep_valid_items` → one repair turn) |
+| `TOLERANT` | image input accepted, but the structured call got a 4xx naming `response_format` as unsupported, or its answer is not valid JSON; every other call succeeded | no `response_format`; the tolerant path in `agent.py` (`_extract_json` → `_keep_valid_items` → one repair turn) |
 | `NO_VISION` | a 4xx on the image call that names image input as unsupported | choose another `images_model_endpoint`; `check_vision_model()` must fail the run before any paid request |
-| `INCONCLUSIVE` | auth, rate limit, 5xx, network, or an unexplained failure on any call | none: fix the cause and re-run |
+| `INCONCLUSIVE` | any failed call that is not one of the two findings above: auth, rate limit, 5xx, network, an unexplained 4xx (e.g. an unknown field or a refused `cache_control`), anything else | none: fix the cause and re-run |
 
 If `cache.hit` is `false`, IMG-3 still works but the rubric is paid in full on every product: record it and size the
 cost estimate (design §4.10 "Cost control") with the measured `tokens_per_image`.
