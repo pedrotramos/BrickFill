@@ -42,10 +42,16 @@ class FetchOutcome:
     final_url: str | None = None
     error_code: str | None = None  # IMG_FETCH_FAILED | IMG_FETCH_BUDGET
     reason: str | None = None  # net_guard's fixed message (never contains the URL)
+    received: int = 0  # body bytes read off the wire over every attempt, failed and partial ones included
 
     @property
     def ok(self) -> bool:
         return self.content is not None and self.error_code is None
+
+
+def _budget(url: str, reason: str, received: int) -> FetchOutcome:
+    log.warning("%s ref=%s reason=%s", IMG_FETCH_BUDGET, loggable_ref(url), reason)
+    return FetchOutcome(url=url, error_code=IMG_FETCH_BUDGET, reason=reason, received=received)
 
 
 async def fetch_image(
@@ -56,26 +62,54 @@ async def fetch_image(
     retries: int = 1,
     backoff: float = 0.5,
     deadline: float | None = None,
+    deadline_at: float | None = None,
     resolve: net_guard.Resolver | None = None,
     client=None,
 ) -> FetchOutcome:
-    """Download one candidate image; never raises for a failed download."""
-    extra = {"deadline": deadline} if deadline is not None else {}
+    """Download one candidate image; never raises for a failed download.
+
+    ``deadline`` (seconds from now) or ``deadline_at`` (``time.monotonic()`` instant) bound every attempt, backoff and
+    retry together: each attempt gets only the time left, a backoff never sleeps past it, and once it has passed the
+    outcome is ``IMG_FETCH_BUDGET``. ``max_bytes`` is the byte budget of all attempts together: bytes a failed or partial
+    attempt read are charged, and a retry may read only what is left (``IMG_FETCH_BUDGET`` once it is spent).
+    """
+    if deadline is not None:
+        start_bound = time.monotonic() + deadline
+        deadline_at = start_bound if deadline_at is None else min(deadline_at, start_bound)
+    received = 0
     reason = "unknown"
     for attempt in range(max(0, retries) + 1):
+        remaining = net_guard.DEFAULT_DEADLINE if deadline_at is None else deadline_at - time.monotonic()
+        if remaining <= 0:
+            return _budget(url, "time budget spent", received)
+        if received >= max_bytes:
+            return _budget(url, "byte budget spent", received)
         try:
             content, final_url = await net_guard.fetch_public(
-                url, max_bytes, timeout, ALLOWED_KINDS, resolve=resolve, client=client, accept=_ACCEPT, **extra
+                url,
+                max_bytes - received,
+                timeout,
+                ALLOWED_KINDS,
+                resolve=resolve,
+                client=client,
+                accept=_ACCEPT,
+                deadline=min(net_guard.DEFAULT_DEADLINE, remaining),
             )
-            return FetchOutcome(url=url, content=content, final_url=final_url)
+            return FetchOutcome(url=url, content=content, final_url=final_url, received=received + len(content))
         except (net_guard.FetchRefused, OSError) as exc:
+            received += getattr(exc, "received", 0)
             reason = str(exc) or type(exc).__name__
+            if deadline_at is not None and time.monotonic() >= deadline_at:
+                return _budget(url, "time budget spent", received)
             if attempt < retries and _TRANSIENT.match(reason):
-                await asyncio.sleep(backoff * (attempt + 1))
+                pause = backoff * (attempt + 1)
+                if deadline_at is not None:
+                    pause = min(pause, max(0.0, deadline_at - time.monotonic()))
+                await asyncio.sleep(pause)
                 continue
             break
     log.warning("%s ref=%s reason=%s", IMG_FETCH_FAILED, loggable_ref(url), reason)
-    return FetchOutcome(url=url, error_code=IMG_FETCH_FAILED, reason=reason)
+    return FetchOutcome(url=url, error_code=IMG_FETCH_FAILED, reason=reason, received=received)
 
 
 async def fetch_many(
@@ -93,29 +127,26 @@ async def fetch_many(
 ) -> list[FetchOutcome]:
     """Download one product's candidates: outcomes in input order, bounded in bytes, time and concurrency.
 
-    Each download reserves up to ``max_bytes`` of the shared ``max_total_bytes`` before it starts and hands back what it
-    did not use, so a few large files cannot take the whole product past the cap. Candidates that find the byte or time
-    budget spent come back as ``IMG_FETCH_BUDGET``.
+    ``budget_seconds`` is one absolute deadline for the whole product (waits for a concurrency slot, attempts, backoffs
+    and retries included). Each download reserves up to ``max_bytes`` of the shared ``max_total_bytes`` before it starts
+    and hands back only what it did not read: failed and partial reads are charged like successful ones, so a host that
+    drops every connection cannot take the product past the cap. Candidates that find the byte or time budget spent come
+    back as ``IMG_FETCH_BUDGET``.
     """
-    started = time.monotonic()
+    deadline_at = time.monotonic() + budget_seconds
     left = max_total_bytes
     gate = asyncio.Semaphore(max(1, concurrency))
-
-    def spent(url: str, reason: str) -> FetchOutcome:
-        log.warning("%s ref=%s reason=%s", IMG_FETCH_BUDGET, loggable_ref(url), reason)
-        return FetchOutcome(url=url, error_code=IMG_FETCH_BUDGET, reason=reason)
 
     async def one(url: str) -> FetchOutcome:
         nonlocal left
         async with gate:
-            remaining = budget_seconds - (time.monotonic() - started)
-            if remaining <= 0:
-                return spent(url, "time budget spent")
+            if time.monotonic() >= deadline_at:
+                return _budget(url, "time budget spent", 0)
             if left <= 0:
-                return spent(url, "byte budget spent")
+                return _budget(url, "byte budget spent", 0)
             reserve = min(max_bytes, left)
             left -= reserve
-            used = 0
+            used = reserve  # cancelled mid-flight: count the whole reservation as spent
             try:
                 out = await fetch_image(
                     url,
@@ -123,18 +154,17 @@ async def fetch_many(
                     timeout=timeout,
                     retries=retries,
                     backoff=backoff,
-                    deadline=min(net_guard.DEFAULT_DEADLINE, remaining),
+                    deadline_at=deadline_at,
                     resolve=resolve,
                     client=client,
                 )
-                used = len(out.content) if out.content else (reserve if "size limit" in (out.reason or "") else 0)
-            except BaseException:
-                used = reserve  # cancelled mid-flight: count it as spent
-                raise
+                used = min(reserve, out.received)
             finally:
                 left += reserve - used
-            if out.error_code and reserve < max_bytes and "size limit" in (out.reason or ""):
-                return spent(url, "byte budget spent")
+            if out.error_code == IMG_FETCH_FAILED and reserve < max_bytes and "size limit" in (out.reason or ""):
+                return _budget(
+                    url, "byte budget spent", out.received
+                )  # it only failed because the product cap was near
             return out
 
     return list(await asyncio.gather(*(one(u) for u in urls)))

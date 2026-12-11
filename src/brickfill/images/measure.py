@@ -34,7 +34,7 @@ MIN_SIDE = 1000
 IMG_TOO_SMALL = "IMG_TOO_SMALL"
 IMG_LOW_RESOLUTION = "IMG_LOW_RESOLUTION"
 
-_FORMATS = {"JPEG": "jpeg", "MPO": "jpeg", "PNG": "png", "WEBP": "webp"}  # MPO: the JPEG many phones write
+_FORMATS = {"JPEG": "jpeg", "MPO": "jpeg", "PNG": "png", "WEBP": "webp"}  # MPO: multi-picture JPEG, one frame only
 _LAPLACIAN = ImageFilter.Kernel(
     (3, 3), (0, 1, 0, 1, -4, 1, 0, 1, 0), scale=8, offset=128
 )  # |response| <= 1020 / 8: nothing clips
@@ -71,7 +71,7 @@ def decode_image(content: bytes) -> Decoded:
                 raise ImageRejected("IMG_DECODE_FAILED", "no pixels")
             if width * height > MAX_PIXELS:
                 raise ImageRejected("IMG_TOO_MANY_PIXELS", f"{width}x{height}")
-            if probe.format != "MPO" and (getattr(probe, "n_frames", 1) > 1 or getattr(probe, "is_animated", False)):
+            if getattr(probe, "n_frames", 1) > 1 or getattr(probe, "is_animated", False):  # MPO included
                 raise ImageRejected("IMG_ANIMATED", "more than one frame")
             probe.verify()
             image = Image.open(io.BytesIO(content))  # verify() leaves the first object unusable
