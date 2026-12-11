@@ -8,6 +8,8 @@ export interface BrandConfig {
 
 /** GET /api/config. */
 export interface AppConfig {
+  /** Absolute evidence Volume root; null when the server has none, undefined until /api/config has loaded. */
+  evidenceRoot?: string | null;
   /** Whether the app can start the enrichment job, and the most products one request may enrich. */
   enrichment: { enabled: boolean; maxProducts: number };
   uiDefaultLanguage: string;
@@ -39,7 +41,9 @@ export function parseAppConfig(payload: unknown): AppConfig {
   const logo = text(brand.customerLogoUrl);
   const enrichment = (body.enrichment ?? {}) as Record<string, unknown>;
   const maxProducts = Number(enrichment.maxProducts);
+  const root = body.evidenceRoot;
   return {
+    evidenceRoot: typeof root === 'string' && /^\/Volumes\/[^/\s]+\/[^/\s]+\/[^/\s]+$/.test(root) ? root : null,
     enrichment: {
       enabled: enrichment.enabled === true,
       maxProducts:

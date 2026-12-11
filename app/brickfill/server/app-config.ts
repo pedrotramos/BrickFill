@@ -1,3 +1,4 @@
+import { resolveEvidenceVolumePath } from './evidence-policy';
 import { readEnrichmentConfig } from './enrichment-job';
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -71,6 +72,11 @@ export function readInstructionEditors(env: NodeJS.ProcessEnv = process.env): Se
 }
 
 export interface PublicConfig {
+  /**
+   * Absolute root of the evidence Volume (`/Volumes/<catalog>/<schema>/<volume>`), or null: the evidence read policy
+   * only serves absolute paths, so the client builds them from it (it is already the prefix of every evidence path).
+   */
+  evidenceRoot: string | null;
   /** Enrichment from the screens: on when the app knows the job; the most products one request may enrich. */
   enrichment: { enabled: boolean; maxProducts: number };
   uiDefaultLanguage: string;
@@ -95,6 +101,7 @@ export function readPublicConfig(env: NodeJS.ProcessEnv = process.env): PublicCo
   const customerName = optional(env.BRAND_CUSTOMER_NAME);
   const enrichment = readEnrichmentConfig(env);
   return {
+    evidenceRoot: resolveEvidenceVolumePath(env.DATABRICKS_VOLUME_EVIDENCE) ?? null,
     enrichment: { enabled: enrichment.jobId !== null, maxProducts: enrichment.maxProducts },
     uiDefaultLanguage: language && (UI_LANGUAGES as readonly string[]).includes(language) ? language : 'en',
     contentLanguageDefault: readSettingsDefaults(env).contentLanguage,

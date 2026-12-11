@@ -1,4 +1,5 @@
 import type { RequestHandler } from 'express';
+import { sendError } from '../http-errors';
 
 export type LimitClass = 'read' | 'write' | 'enrich' | 'upload';
 
@@ -79,6 +80,6 @@ export function rateLimit(options: { now?: () => number; sweepEvery?: number } =
     const result = buckets.take(user, limitClass);
     if (result.allowed) return next();
     res.setHeader('Retry-After', String(result.retryAfterSeconds));
-    res.status(429).json({ code: 'RATE_LIMITED', error: 'Too many requests. Wait a moment and try again.' });
+    sendError(res, 429, 'RATE_LIMITED');
   };
 }

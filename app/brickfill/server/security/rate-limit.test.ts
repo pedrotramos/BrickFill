@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ERROR_MESSAGES, isErrorCode } from '../http-errors';
+import { isErrorCode } from '../http-errors';
 import { classify, LIMITS, rateLimit, TokenBuckets } from './rate-limit';
 
 describe('classify', () => {

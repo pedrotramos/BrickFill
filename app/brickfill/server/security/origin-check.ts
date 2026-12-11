@@ -1,4 +1,5 @@
-import type { Request, RequestHandler, Response } from 'express';
+import type { Request, RequestHandler } from 'express';
+import { sendError } from '../http-errors';
 
 /** Custom header the browser only sends from our own code: a cross-site form cannot set it. */
 export const UPLOAD_HEADER = 'x-brickfill-upload';
@@ -8,10 +9,6 @@ const UPLOAD_ROUTE = /^\/api\/products\/[^/]+\/attributes\/[^/]+\/evidence-files
 
 export function isUploadRoute(method: string, path: string): boolean {
   return method === 'POST' && UPLOAD_ROUTE.test(path);
-}
-
-function refuse(res: Response, code: string, error: string) {
-  res.status(403).json({ code, error });
 }
 
 function hostOf(origin: string): string | null {
@@ -63,14 +60,14 @@ export function originCheck(env: NodeJS.ProcessEnv = process.env): RequestHandle
   return (req, res, next) => {
     if (SAFE_METHODS.has(req.method)) return next();
     if (req.header('sec-fetch-site')?.toLowerCase() === 'cross-site') {
-      return refuse(res, 'CROSS_ORIGIN_FORBIDDEN', 'Cross-site requests are not allowed.');
+      return sendError(res, 403, 'CROSS_ORIGIN_FORBIDDEN');
     }
     const origin = req.header('origin');
     if (origin !== undefined && !originAllowed(req, origin)) {
-      return refuse(res, 'CROSS_ORIGIN_FORBIDDEN', 'Cross-site requests are not allowed.');
+      return sendError(res, 403, 'CROSS_ORIGIN_FORBIDDEN');
     }
     if (isUploadRoute(req.method, req.path) && !req.header(UPLOAD_HEADER)?.trim()) {
-      return refuse(res, 'UPLOAD_HEADER_REQUIRED', 'The upload must come from the BrickFill app.');
+      return sendError(res, 403, 'UPLOAD_HEADER_REQUIRED');
     }
     next();
   };
