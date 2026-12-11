@@ -1,0 +1,17 @@
+{
+  "name": "brickfill-e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "End-to-end tests for BrickFill. Kept out of the app bundle: Databricks Apps never installs this folder.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.0"
+  }
+}
