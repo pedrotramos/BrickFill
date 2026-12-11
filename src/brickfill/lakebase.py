@@ -6,20 +6,53 @@ and settings. The jobs only read it; every read tolerates tables the app has not
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import re
 from datetime import UTC, datetime
-from typing import Any, NamedTuple
+from pathlib import Path
+from typing import Any
 
 from brickfill.identifiers import pg_identifier
 
-REVIEWED_STATUSES = ("APPROVED", "REJECTED")
+# The workflow state of a product is derived by ONE SQL fragment (design 4.1), shared with the app. The jobs read it
+# here instead of keeping a copy of the rule: the review queue size (``pending_review_count``) and the publication
+# (``publish.read_decision_rows``) both ask the fragment.
+WORKFLOW_SOURCE = Path(__file__).parent / "sql" / "workflow.sql"
+# The states in which a person owes a decision (REOPENED included: an approved product that changed or was enriched
+# again needs a new one).
+PENDING_STATES = ("AWAITING_REVIEW", "IN_REVIEW", "REOPENED")
 
+# Stand-ins of the tables that later changes create (runs, publication marker): empty until the table exists. The
+# app keeps the same text in config/lakebase-queries/_pending_*.sql (a test pins both copies together).
+_PENDING_WORK_ITEM = """SELECT
+  NULL::text AS ean,
+  NULL::text AS state,
+  NULL::text AS error_code,
+  NULL::timestamptz AS created_at,
+  NULL::timestamptz AS finished_at
+WHERE FALSE"""
+_PENDING_PUBLICATION = """SELECT
+  NULL::text AS ean,
+  NULL::text AS run_id,
+  NULL::timestamptz AS decision_updated_at,
+  NULL::timestamptz AS published_at
+WHERE FALSE"""
+# The products the fragment ranges over; the app keeps the same text in config/lakebase-queries/_products_base.sql.
+_PRODUCTS_BASE = """SELECT gtin::text AS ean,
+       product_id::text AS product_id,
+       TRIM(title) AS source_title,
+       NULLIF(TRIM(brand), '') AS source_brand,
+       department_id::text AS department_id,
+       TRIM(department) AS department,
+       category_id::text AS category_id,
+       TRIM(category) AS category,
+       subcategory_id::text AS subcategory_id,
+       TRIM(subcategory) AS subcategory
+FROM {{serving}}.products
+WHERE gtin IS NOT NULL
+  AND NULLIF(TRIM(title), '') IS NOT NULL
+  AND COALESCE(is_active, TRUE)"""
 
-class Decision(NamedTuple):
-    """A reviewer's decision (or a manual evidence) and the enrichment result it was made on."""
-
-    run_id: str | None
-    at: datetime | None
+_EVENTS = re.compile(r"^--\s*@events\s+([A-Z_]+)\s+(.+?)\s*$", re.MULTILINE)
 
 
 def naive_utc(value: datetime | None) -> datetime | None:
@@ -29,26 +62,75 @@ def naive_utc(value: datetime | None) -> datetime | None:
     return value
 
 
-def decision_applies(decision: Decision, run_id: str | None, created_at: datetime | None) -> bool:
-    """Whether a decision holds for the enrichment result ``run_id``: a decision is made on one result, and a new
-    result (re-enrichment) needs a new one. Rows saved before the app recorded the run hold when they are not older
-    than the result. The app's queries and the publication apply the same rule in SQL."""
-    if run_id is None:
-        return False
-    if decision.run_id is not None:
-        return decision.run_id == run_id
-    at, created = naive_utc(decision.at), naive_utc(created_at)
-    return at is not None and created is not None and at >= created
+def _action_events(source: str) -> list[str]:
+    """The ACTION event types, as ``scripts/export_workflow_sql.py`` computes them: the declared ACTION set, or REOPEN
+    plus ACTION_EXTRA."""
+    declared = {name: [e.strip() for e in events.split(",") if e.strip()] for name, events in _EVENTS.findall(source)}
+    return declared.get("ACTION") or [*declared["REOPEN"], *declared.get("ACTION_EXTRA", [])]
 
 
-def pending_reviews(latest: Mapping[str, Decision], closed: Mapping[str, Decision]) -> int:
-    """Enriched products still waiting in the review queue: their latest result (``latest``, run and creation time)
-    has no approval or rejection that holds for it. No review counts as pending, as in the app."""
-    return sum(
-        1
-        for ean, result in latest.items()
-        if not (ean in closed and decision_applies(closed[ean], result.run_id, result.at))
+def workflow_fragment(
+    app_schema: str, results_schema: str, serving_schema: str, *, work_item: bool, publication: bool
+) -> str:
+    """The workflow-state query of every product, with its placeholders filled (design 4.1): one row per product with
+    ``ean``, ``workflow_state``, ``run_id``, ``published_run_id`` and the other columns the app reads.
+
+    ``work_item`` and ``publication`` say whether those tables exist yet; an empty stand-in replaces a missing one.
+    Schema names are validated and quoted.
+    """
+    app, results, serving = (pg_identifier(name) for name in (app_schema, results_schema, serving_schema))
+    source = WORKFLOW_SOURCE.read_text(encoding="utf-8")
+    actions = ", ".join(f"'{event}'" for event in _action_events(source))
+    text = "\n".join(line for line in source.splitlines() if not line.startswith("--")).strip()
+    return (
+        text.replace("{{action_events}}", actions)
+        .replace("{{work_item}}", f"{app}.work_item" if work_item else f"({_PENDING_WORK_ITEM})")
+        .replace("{{publication}}", f"{results}.publication" if publication else f"({_PENDING_PUBLICATION})")
+        .replace("{{products_base}}", _PRODUCTS_BASE.replace("{{serving}}", serving))
+        .replace("{{app}}", app)
+        .replace("{{results}}", results)
     )
+
+
+def workflow_ready(connection: Any, app_schema: str, results_schema: str, serving_schema: str) -> bool:
+    """Whether everything the fragment reads exists: the app's migrated review and audit tables and the serving
+    products. False on a first deploy, before the app started or the products were synced."""
+    return (
+        table_exists(connection, app_schema, "product_review")
+        and "ever_approved_at" in columns_of(connection, app_schema, "product_review")
+        and table_exists(connection, app_schema, "audit_event")
+        and table_exists(connection, results_schema, "product_enrichment")
+        and table_exists(connection, serving_schema, "products")
+    )
+
+
+def workflow_fragment_for(connection: Any, app_schema: str, results_schema: str, serving_schema: str) -> str:
+    """The fragment for what exists in this database (``workflow_ready`` is checked by the caller)."""
+    return workflow_fragment(
+        app_schema,
+        results_schema,
+        serving_schema,
+        work_item=table_exists(connection, app_schema, "work_item"),
+        publication=table_exists(connection, results_schema, "publication"),
+    )
+
+
+def pending_review_count(connection: Any, app_schema: str, results_schema: str, serving_schema: str) -> int:
+    """Products waiting for a person's decision (``PENDING_STATES``): what the review queue holds, and what the
+    enrichment job subtracts from the reviewers' capacity.
+
+    Before the app created and migrated its tables (first deploy, or an app not upgraded yet) nobody can have decided
+    anything, so every enriched product counts, as before the fragment existed.
+    """
+    if not table_exists(connection, results_schema, "product_enrichment"):
+        return 0
+    if workflow_ready(connection, app_schema, results_schema, serving_schema):
+        fragment = workflow_fragment_for(connection, app_schema, results_schema, serving_schema)
+        states = ", ".join(f"'{state}'" for state in PENDING_STATES)
+        query = f"SELECT count(*) FROM ({fragment}) w WHERE w.workflow_state IN ({states})"
+    else:
+        query = f"SELECT count(*) FROM {pg_identifier(results_schema)}.product_enrichment WHERE run_id IS NOT NULL"
+    return int(connection.execute(query).fetchone()[0])
 
 
 def connect(endpoint: str, database: str) -> Any:
@@ -87,16 +169,3 @@ def columns_of(connection: Any, schema: str, table: str) -> set[str]:
 def run_column(connection: Any, schema: str, table: str) -> str:
     """``run_id`` of an app table, or NULL while the app has not migrated it yet (it adds the column on start)."""
     return "run_id" if "run_id" in columns_of(connection, schema, table) else "CAST(NULL AS TEXT) AS run_id"
-
-
-def closed_reviews_from(connection: Any, app_schema: str) -> dict[str, Decision]:
-    """Approvals and rejections saved in the app, with the result each was made on. Empty before the app's first
-    start."""
-    if not table_exists(connection, app_schema, "product_review"):
-        return {}
-    rows = connection.execute(
-        f"SELECT product_ean, {run_column(connection, app_schema, 'product_review')}, updated_at "
-        f"FROM {pg_identifier(app_schema)}.product_review WHERE status = ANY(%s)",
-        (list(REVIEWED_STATUSES),),
-    ).fetchall()
-    return {row[0]: Decision(row[1], row[2]) for row in rows}

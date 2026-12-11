@@ -214,12 +214,12 @@ class _Cursor:
 
 
 class _Connection:
-    def __init__(self, existing=()):
-        self.log, self.existing = [], list(existing)
+    def __init__(self, existing=None):
+        self.log, self.existing = [], dict(existing or {})
 
     def execute(self, sql, params=None):
         self.log.append(("execute", sql, params))
-        rows = [(ean,) for ean in self.existing] if "SELECT ean FROM" in sql else []
+        rows = [(ean, *marker) for ean, marker in self.existing.items()] if "SELECT ean, run_id" in sql else []
         return types.SimpleNamespace(fetchall=lambda: rows, fetchone=lambda: rows[0] if rows else None)
 
     def cursor(self):
@@ -240,7 +240,13 @@ def test_the_marker_table_is_created_with_the_columns_the_fragment_reads():
 
 
 def test_the_marker_is_upserted_for_what_was_published_and_removed_for_what_the_merge_deleted():
-    connection = _Connection(existing=["kept", "gone", "again"])
+    connection = _Connection(
+        existing={
+            "kept": ("r1", pg_support.at(1)),
+            "gone": ("r1", pg_support.at(1)),
+            "again": ("r1", pg_support.at(4)),
+        },
+    )
     written, removed = publish.write_publication_marker(
         connection,
         "enrichment",
@@ -258,7 +264,7 @@ def test_the_marker_is_upserted_for_what_was_published_and_removed_for_what_the_
 
 
 def test_a_marker_for_nothing_published_and_nothing_removed_writes_nothing():
-    connection = _Connection(existing=["kept"])
+    connection = _Connection(existing={"kept": ("r1", pg_support.at(1))})
     assert publish.write_publication_marker(connection, "enrichment", {}, destination={"kept"}, job_run_id=None) == (
         0,
         0,
@@ -478,7 +484,7 @@ def test_run_writes_the_marker_after_the_merge_and_drops_the_one_of_a_deleted_pr
 
     class Connection(_Connection):
         def __init__(self):
-            super().__init__(existing=["gone", "kept"])
+            super().__init__(existing={"gone": ("r1", pg_support.at(1)), "kept": ("r1", pg_support.at(1))})
 
         def __enter__(self):
             return self
