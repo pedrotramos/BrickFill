@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ERROR_MESSAGES, isErrorCode } from '../http-errors';
 import { isUploadRoute, originCheck, UPLOAD_HEADER } from './origin-check';
 
 interface Call {
@@ -60,6 +61,8 @@ describe('originCheck', () => {
     expect(call.next).toBe(false);
     expect(call.status).toBe(403);
     expect(call.body?.code).toBe('CROSS_ORIGIN_FORBIDDEN');
+    expect(isErrorCode(call.body?.code)).toBe(true);
+    expect(call.body?.error).toBe(ERROR_MESSAGES.CROSS_ORIGIN_FORBIDDEN);
   });
 
   it('refuses every write method on Sec-Fetch-Site cross-site, even with a matching Origin', () => {
@@ -116,6 +119,7 @@ describe('upload header', () => {
     const call = run({ method: 'POST', path, headers: same });
     expect(call.status).toBe(403);
     expect(call.body?.code).toBe('UPLOAD_HEADER_REQUIRED');
+    expect(call.body?.error).toBe(ERROR_MESSAGES.UPLOAD_HEADER_REQUIRED);
     expect(run({ method: 'POST', path, headers: { ...same, [UPLOAD_HEADER]: '1' } }).next).toBe(true);
   });
 

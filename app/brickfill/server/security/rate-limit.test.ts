@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ERROR_MESSAGES, isErrorCode } from '../http-errors';
 import { classify, LIMITS, rateLimit, TokenBuckets } from './rate-limit';
 
 describe('classify', () => {
@@ -102,6 +103,7 @@ describe('rateLimit middleware', () => {
     expect(refused.next).toBe(false);
     expect(refused.status).toBe(429);
     expect(refused.body?.code).toBe('RATE_LIMITED');
+    expect(isErrorCode(refused.body?.code)).toBe(true);
     expect(Number(refused.headers['retry-after'])).toBeGreaterThanOrEqual(1);
     // another user, and the same user in lower case, are counted separately / together
     expect(call(middleware, { ...request, headers: { 'x-forwarded-email': 'b@x.com' } }).next).toBe(true);
