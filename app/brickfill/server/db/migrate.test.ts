@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
@@ -14,6 +14,7 @@ import {
   shouldRunMigrations,
   type MigrationPool,
 } from './migrate';
+import { seedFixture } from '../dev/seed';
 import { migrationSteps } from '../routes/registry';
 
 const schemas = (tag: string) => ({
@@ -32,7 +33,7 @@ function directoryWith(files: Record<string, string>): string {
 afterAll(() => {
   for (const directory of scratch) {
     for (const name of readdirSync(directory)) rmSync(join(directory, name));
-    rmSync(directory, { recursive: false });
+    rmdirSync(directory);
   }
 });
 
@@ -206,13 +207,18 @@ describe('start-up wiring', () => {
     expect(migrationSteps.map((step) => step.name)).toEqual(['migrations']);
   });
 
-  it('runs in production and in fixture mode, and not in plain development (no database there)', () => {
+  it('runs in production and when the dev entry opts in (fixture mode), and not in plain development (no database there)', () => {
     expect(shouldRunMigrations({ NODE_ENV: 'production' })).toBe(true);
     expect(shouldRunMigrations({})).toBe(true);
-    expect(shouldRunMigrations({ NODE_ENV: 'development', BRICKFILL_FIXTURE: '1' })).toBe(true);
+    expect(shouldRunMigrations({ NODE_ENV: 'development', BRICKFILL_MIGRATE_ON_START: '1' })).toBe(true);
     expect(shouldRunMigrations({ NODE_ENV: 'development' })).toBe(false);
-    // the fixture flag counts only in development (same rule as fixture-mode.ts)
-    expect(shouldRunMigrations({ NODE_ENV: 'production', BRICKFILL_FIXTURE: '1' })).toBe(true);
+    expect(shouldRunMigrations({ NODE_ENV: 'production', BRICKFILL_MIGRATE_ON_START: '1' })).toBe(true);
+  });
+
+  it('fixture mode opts in before the registry runs, so NODE_ENV=development + fixtures migrates', () => {
+    const entry = readFileSync(join(__dirname, '..', 'dev', 'entry.ts'), 'utf8');
+    expect(entry).toMatch(/process\.env\.BRICKFILL_MIGRATE_ON_START = '1'/);
+    expect(entry.indexOf('BRICKFILL_MIGRATE_ON_START')).toBeLessThan(entry.indexOf('setupFixtureMode('));
   });
 
   it('the step is skipped, without touching the pool, in plain development', async () => {
@@ -251,7 +257,7 @@ describe('000_baseline.sql', () => {
       const source = readFileSync(join(routes, file), 'utf8');
       const block = source.match(/const ddl = \(S: string\) => \[\n([\s\S]*?)\n\];/)?.[1];
       if (!block) continue;
-      for (const match of block.matchAll(/`([\s\S]*?)`,\n/g)) {
+      for (const match of `${block}\n`.matchAll(/`([\s\S]*?)`,\n/g)) {
         const statement = normalize(
           match[1]!.replace(/\$\{S\}/g, '{{app}}').replace(/\$\{MAX_INSTRUCTIONS_LENGTH\}/g, '4000')
         );
@@ -394,6 +400,24 @@ describe.skipIf(!enabled)('runMigrations on Postgres', () => {
         new Promise<never>((_, reject) => setTimeout(() => reject(new Error('lock still held')), 5000)),
       ]);
       expect(result.applied).toEqual(['000_bad']);
+    } finally {
+      for (const schema of [own.app, own.results, own.serving])
+        await pool.query(`DROP SCHEMA IF EXISTS ${schema.sql} CASCADE`);
+    }
+  });
+
+  it('runs on top of the fixture seed (what NODE_ENV=development with BRICKFILL_FIXTURE=1 does) and keeps its rows', async () => {
+    const own = schemas(`${tag}f`);
+    try {
+      await seedFixture(pool, { schemas: own, profile: 'full', reset: false });
+      const count = async () =>
+        (await pool.query(`SELECT count(*)::int AS n FROM ${own.app.sql}.product_review`)).rows[0].n as number;
+      const before = await count();
+      expect(before).toBeGreaterThan(0);
+      expect((await runMigrations(pool, { directory: baselineDirectory, schemas: own })).applied).toEqual([
+        '000_baseline',
+      ]);
+      expect(await count()).toBe(before);
     } finally {
       for (const schema of [own.app, own.results, own.serving])
         await pool.query(`DROP SCHEMA IF EXISTS ${schema.sql} CASCADE`);
