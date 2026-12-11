@@ -14,19 +14,48 @@ const withShot: ManualEvidenceDraft = { ...emptyDraft, file: png };
 const withSource: ManualEvidenceDraft = { ...emptyDraft, sourceUrl: 'https://maker.example/p', excerpt: '5 V' };
 
 describe('classifyCriticality', () => {
-  it('trusts the criticality the review bundle sends', () => {
-    expect(classifyCriticality({ code: 'color', name: 'Color', criticality: 'CRITICAL' })).toBe('CRITICAL');
+  it('uses only the criticality the host supplies', () => {
+    expect(classifyCriticality({ criticality: 'CRITICAL' })).toBe('CRITICAL');
+    expect(classifyCriticality({ criticality: 'EDITORIAL' })).toBe('EDITORIAL');
   });
-  it('treats identity, dimensions, voltage, allergens and compliance as critical', () => {
-    for (const code of ['gtin', 'net_weight', 'voltage', 'allergens', 'anvisa_registration', 'height']) {
-      expect(classifyCriticality({ code, name: code })).toBe('CRITICAL');
+  it('is unknown (null) without one, never guessed from the code', () => {
+    for (const code of ['gtin', 'voltage', 'title', 'color']) {
+      expect(classifyCriticality({ code } as never)).toBeNull();
     }
+    expect(classifyCriticality({ criticality: null })).toBeNull();
+    expect(classifyCriticality({ criticality: 'BOGUS' as never })).toBeNull();
   });
-  it('treats generated copy as editorial and the rest as standard', () => {
-    for (const code of ['title', 'short_description', 'long_description', 'faq']) {
-      expect(classifyCriticality({ code, name: code })).toBe('EDITORIAL');
-    }
-    expect(classifyCriticality({ code: 'color', name: 'Color' })).toBe('STANDARD');
+});
+
+describe('editRequirement: unknown criticality keeps the server rule (evidence required)', () => {
+  it('cannot save without evidence, even with a justification', () => {
+    const result = editRequirement({
+      criticality: null,
+      value: 'Red',
+      reason: 'label',
+      draft: emptyDraft,
+      justification: 'seen on the box, long enough',
+    });
+    expect(result).toMatchObject({
+      canSave: false,
+      missing: ['source'],
+      labelKey: 'attributes:evidencePanel.save.addSource',
+    });
+  });
+  it('ignores the capabilities when the class is unknown', () => {
+    const result = editRequirement({
+      criticality: null,
+      value: 'Red',
+      reason: 'label',
+      draft: emptyDraft,
+      justification: 'seen on the box, long enough',
+      justificationOnly: true,
+      editorialWithoutEvidence: true,
+    });
+    expect(result.canSave).toBe(false);
+  });
+  it('saves with evidence', () => {
+    expect(editRequirement({ criticality: null, value: 'Red', reason: 'label', draft: withSource }).canSave).toBe(true);
   });
 });
 
@@ -90,18 +119,38 @@ describe('editRequirement: standard needs a source or a justification', () => {
   });
 });
 
-describe('editRequirement: editorial needs no evidence', () => {
-  it('saves a text with a reason and no evidence', () => {
+describe('editRequirement: editorial', () => {
+  it('requires evidence by default, because the override endpoint does, and names it on the button', () => {
     const result = editRequirement({
       criticality: 'EDITORIAL',
       value: 'A fine title',
       reason: 'tone',
       draft: emptyDraft,
     });
+    expect(result).toMatchObject({
+      canSave: false,
+      missing: ['source'],
+      labelKey: 'attributes:evidencePanel.save.addSource',
+    });
+  });
+  it('saves without evidence only when the host says the server accepts it', () => {
+    const result = editRequirement({
+      criticality: 'EDITORIAL',
+      value: 'A fine title',
+      reason: 'tone',
+      draft: emptyDraft,
+      editorialWithoutEvidence: true,
+    });
     expect(result).toMatchObject({ canSave: true, missing: [] });
   });
   it('still needs a value and a reason', () => {
-    const result = editRequirement({ criticality: 'EDITORIAL', value: '', reason: '', draft: emptyDraft });
+    const result = editRequirement({
+      criticality: 'EDITORIAL',
+      value: '',
+      reason: '',
+      draft: emptyDraft,
+      editorialWithoutEvidence: true,
+    });
     expect(result.missing).toEqual(['value', 'reason']);
   });
 });

@@ -53,15 +53,49 @@ describe('EvidencePanel', () => {
     expect(busy.match(/disabled=""/g)?.length).toBeGreaterThanOrEqual(3);
     expect(render({})).not.toContain('Clear value');
   });
-  it('opens straight into the editor with the save button naming what is missing', () => {
+  it('does not show "Critical" for an attribute without server criticality, even one named like a critical field', () => {
+    for (const code of ['voltage', 'gtin', 'net_weight']) {
+      const viewing = render({ attribute: attribute({ code, name: code }) });
+      const editing = render({
+        attribute: attribute({ code, name: code }),
+        editRequested: true,
+        onSaveEdit: async () => null,
+      });
+      expect(viewing).not.toContain('Critical');
+      expect(editing).not.toContain('Critical');
+      expect(editing).not.toContain('Editorial');
+      expect(editing).not.toContain('Standard');
+    }
+  });
+  it('with unknown criticality keeps evidence required and the save button says what is missing', () => {
     const html = render({ editRequested: true, onSaveEdit: async () => null });
     expect(html).toContain('Add a source to save');
-    expect(html).toContain('Critical');
+    expect(html).toContain('Drop, paste or choose');
   });
-  it('shows live checks instead of an evidence form for editorial text', () => {
+  it('shows "Critical" only when the host supplies it', () => {
+    const html = render({
+      attribute: attribute({ criticality: 'CRITICAL' }),
+      editRequested: true,
+      onSaveEdit: async () => null,
+    });
+    expect(html).toContain('Critical');
+    expect(html).toContain('Add a source to save');
+  });
+  it('editorial text by default: live checks, evidence still required, save names the source', () => {
     const html = render({
       attribute: attribute({ code: 'title', name: 'Title', criticality: 'EDITORIAL', effectiveValue: 'A title' }),
       editRequested: true,
+      onSaveEdit: async () => null,
+    });
+    expect(html).toContain('characters');
+    expect(html).toContain('Drop, paste or choose');
+    expect(html).toContain('Add a source to save');
+  });
+  it('editorial text with the host capability: live checks and no evidence form', () => {
+    const html = render({
+      attribute: attribute({ code: 'title', name: 'Title', criticality: 'EDITORIAL', effectiveValue: 'A title' }),
+      editRequested: true,
+      editorialWithoutEvidence: true,
       onSaveEdit: async () => null,
     });
     expect(html).toContain('characters');
