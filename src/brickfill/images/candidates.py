@@ -6,10 +6,15 @@ Sources, in the order of the *prior* weight: JSON-LD ``Product.image``/``ImageOb
 the page URL, canonicalised (scheme/host lower-cased, default port and fragment dropped) and deduplicated.
 
 Dropped: non-http(s) schemes (``data:``, ``blob:``, ``javascript:``), SVG, URLs with credentials or longer than 2048
-characters, tracking pixels (a declared side below 100 px), and anything whose URL (hostname labels, path segments,
-query keys and values), class, id or alt names a logo/icon/sprite/banner/badge/payment/flag/avatar. Matching is by whole
-token, never substring: ``logo.example.com``, ``/site-logo.png`` and ``?kind=badge`` are dropped, while
-``flagship.example.com`` and ``?v=catalog`` survive.
+characters, tracking pixels (a declared side below 100 px), and anything whose URL, class, id or alt names a logo/icon/sprite/banner/badge/payment/flag/avatar. Matching is by whole
+token, never substring. In the URL the tokens are looked for in:
+  (a) hostname labels          ``logo.example.com`` dropped, ``flagship.example.com`` kept
+  (b) path segments            ``/site-logo.png`` dropped
+  (c) query keys               ``?badge=1`` (also percent-encoded ``?%62adge=1``) dropped
+  (d) query values, but only under an asset-role key (``ASSET_ROLE_QUERY_KEYS``, a closed set: kind, type, role,
+      asset, usage, purpose, variant, file, filename, name, image, img), compared case-insensitively:
+      ``?type=logo`` dropped. Values of any other key (``utm_*``, brand, campaign, creative, w, h, format, fit...) are
+      ignored for noise, so ``?utm_campaign=banner_ad`` and ``?brand=Sprite`` keep the image.
 
 The query string is part of a candidate's identity: CDN variants that differ only in the query (``?w=400`` vs
 ``?w=1600``) are intentionally kept as distinct candidates, because the query often selects a different rendition; the
@@ -34,7 +39,7 @@ import logging
 import re
 from dataclasses import replace
 from html.parser import HTMLParser
-from urllib.parse import unquote_plus, urljoin, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urljoin, urlsplit, urlunsplit
 
 from brickfill.images.models import Candidate, Page
 
@@ -65,6 +70,9 @@ _PASS_ORDER = {name: i for i, name in enumerate(DISCOVERY_WEIGHTS)}
 _NOISE = re.compile(
     r"(?<![a-z])(?:logo|icon|sprite|banner|badge|payment|flag|avatar|favicon|spacer|tracking|beacon)s?(?![a-z])",
     re.IGNORECASE,
+)
+ASSET_ROLE_QUERY_KEYS = frozenset(
+    {"kind", "type", "role", "asset", "usage", "purpose", "variant", "file", "filename", "name", "image", "img"}
 )
 _LAZY_ATTRS = ("data-src", "data-original", "data-zoom-image", "data-large", "data-lazy-src", "data-lazy")
 _LAZY_SRCSET_ATTRS = ("data-srcset", "data-lazy-srcset")
@@ -107,9 +115,14 @@ def _join(base: str, ref: str) -> str:
 
 
 def _is_noise_url(url: str) -> bool:
-    """Whole-token noise match on hostname labels, path segments and (decoded) query keys/values."""
+    """Whole-token noise match on hostname labels, path segments, query keys and asset-role query values."""
     parts = urlsplit(url)
-    return any(_NOISE.search(text) for text in (parts.hostname or "", parts.path, unquote_plus(parts.query)) if text)
+    if _NOISE.search(parts.hostname or "") or _NOISE.search(parts.path):
+        return True
+    for key, value in parse_qsl(parts.query, keep_blank_values=True):
+        if _NOISE.search(key) or (key.lower() in ASSET_ROLE_QUERY_KEYS and _NOISE.search(value)):
+            return True
+    return False
 
 
 def _is_svg(url: str) -> bool:
