@@ -102,16 +102,10 @@ describe('originCheck', () => {
     const httpsOnly = { SECURITY_ALLOWED_ORIGINS: 'https://alias.example.com' };
     const httpOnly = { SECURITY_ALLOWED_ORIGINS: 'http://legacy.example.com' };
     expect(
-      run(
-        { method: 'POST', headers: { Host: 'internal:8000', Origin: 'http://alias.example.com' } },
-        httpsOnly
-      ).status
+      run({ method: 'POST', headers: { Host: 'internal:8000', Origin: 'http://alias.example.com' } }, httpsOnly).status
     ).toBe(403);
     expect(
-      run(
-        { method: 'POST', headers: { Host: 'internal:8000', Origin: 'https://legacy.example.com' } },
-        httpOnly
-      ).status
+      run({ method: 'POST', headers: { Host: 'internal:8000', Origin: 'https://legacy.example.com' } }, httpOnly).status
     ).toBe(403);
   });
 
@@ -126,6 +120,38 @@ describe('originCheck', () => {
         403
       );
     }
+  });
+
+  it('ignores SECURITY_ALLOWED_ORIGINS entries that are not bare origins', () => {
+    for (const entry of [
+      'alias.example.com',
+      'https://alias.example.com/',
+      'https://alias.example.com/path',
+      'https://alias.example.com?x=1',
+      'https://user@alias.example.com',
+      'ftp://alias.example.com',
+      'null',
+    ]) {
+      const env = { SECURITY_ALLOWED_ORIGINS: entry };
+      const headers = { Host: 'internal:8000', Origin: 'https://alias.example.com' };
+      expect(run({ method: 'POST', headers }, env).status, entry).toBe(403);
+    }
+  });
+
+  it('matches an allowed origin with an explicit port exactly', () => {
+    const env = { SECURITY_ALLOWED_ORIGINS: 'https://alias.example.com:8443' };
+    const headers = { Host: 'internal:8000' };
+    expect(run({ method: 'POST', headers: { ...headers, Origin: 'https://alias.example.com:8443' } }, env).next).toBe(
+      true
+    );
+    expect(run({ method: 'POST', headers: { ...headers, Origin: 'https://alias.example.com' } }, env).status).toBe(403);
+  });
+
+  it('uses X-Forwarded-Proto for the scheme of the own origin when the proxy sends it', () => {
+    const headers = { Host: 'brickfill.example.com', 'X-Forwarded-Proto': 'https' };
+    expect(run({ method: 'POST', headers: { ...headers, Origin: 'https://brickfill.example.com' } }).next).toBe(true);
+    const plain = { Host: 'brickfill.example.com', 'X-Forwarded-Proto': 'http' };
+    expect(run({ method: 'POST', headers: { ...plain, Origin: 'https://brickfill.example.com' } }).status).toBe(403);
   });
 
   it('accepts a loopback Origin only in development', () => {
