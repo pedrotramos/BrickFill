@@ -6,6 +6,7 @@ import {
   evidenceState,
   hostname,
   rankReferences,
+  recapturePilotPath,
   referenceOf,
 } from './evidence';
 
@@ -119,5 +120,22 @@ describe('evidence state of an attribute', () => {
     expect(attributeCodeOf('attribute.A1')).toBe('A1');
     expect(attributeCodeOf('fact.Weight')).toBeNull();
     expect(attributeCodeOf(null)).toBeNull();
+  });
+});
+
+describe('recapturePilotPath', () => {
+  const root = '/Volumes/main/brickfill/evidence';
+  const run = '0b8f5d3e-7c1a-4f0e-9a52-1d2c3b4a5e6f';
+
+  it('is the absolute path of the manifest, as the evidence read policy requires', () => {
+    expect(recapturePilotPath(root, run)).toBe(`${root}/${run}/pilot.json`);
+  });
+
+  it('is null without a root or with a run id that is not a UUID', () => {
+    expect(recapturePilotPath(null, run)).toBeNull();
+    expect(recapturePilotPath(undefined, run)).toBeNull();
+    for (const bad of ['', '../x', `${run}/..`, '------------------------------------', `${run}x`]) {
+      expect(recapturePilotPath(root, bad), bad).toBeNull();
+    }
   });
 });

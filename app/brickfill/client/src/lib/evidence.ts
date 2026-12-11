@@ -2,6 +2,16 @@ export function evidenceFileUrl(path: string): string {
   return `/api/files/evidence/raw?${new URLSearchParams({ path })}`;
 }
 
+const RUN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Absolute path of an evidence recapture's manifest (`<root>/<run>/pilot.json`): the server only serves absolute
+ * paths of the known layout. Null without the evidence root or with a run id that is not a UUID.
+ */
+export function recapturePilotPath(root: string | null | undefined, runId: string): string | null {
+  return root && RUN_ID.test(runId) ? `${root}/${runId}/pilot.json` : null;
+}
+
 /** Host of a source URL for display ("example.com"), or null when the stored URL does not parse. */
 export function hostname(url: string): string | null {
   try {

@@ -59,6 +59,9 @@ export const ERROR_MESSAGES = {
   ENRICHMENT_START_FAILED:
     'Could not start the enrichment job. Check that the app may run it (bundle run grant_access) and try again.',
   ENRICHMENT_LOAD_FAILED: 'Could not load the enrichment requests.',
+  CROSS_ORIGIN_FORBIDDEN: 'Cross-site requests are not allowed.',
+  UPLOAD_HEADER_REQUIRED: 'The upload must come from the BrickFill app.',
+  RATE_LIMITED: 'Too many requests. Wait a moment and try again.',
   NOT_FOUND: 'Not found.',
   INTERNAL_ERROR: 'Unexpected error.',
 } as const;

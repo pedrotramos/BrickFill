@@ -18,6 +18,7 @@ describe('route registry', () => {
 
   it('keeps the route order the app had in server.ts (settings before the screens that share its history)', () => {
     expect(routeSteps.map((step) => step.name)).toEqual([
+      'security',
       'config',
       'catalog',
       'settings',

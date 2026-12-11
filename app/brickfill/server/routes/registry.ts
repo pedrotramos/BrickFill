@@ -8,6 +8,7 @@ import { setupAttributeRequirementRoutes } from './attribute-requirements-routes
 import { setupCategoryTemplateRoutes } from './category-templates-routes';
 import { setupEnrichmentRoutes } from './enrichment-routes';
 import { setupSettingsRoutes } from './settings-routes';
+import { setupSecurity } from '../security';
 
 /** What every step receives: the AppKit instance (after its plugins are ready) and the reviewers' screenshot root. */
 export interface RegistryContext {
@@ -45,6 +46,7 @@ export const migrationSteps: RegistryStep[] = [
 
 export const routeSteps: RegistryStep[] = [
   // <registry:routes:begin>
+  { name: 'security', run: ({ appkit }) => setupSecurity(appkit as never) },
   { name: 'config', run: ({ appkit }) => setupConfigRoutes(appkit as never) },
   {
     name: 'catalog',

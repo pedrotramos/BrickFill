@@ -80,8 +80,10 @@ import {
   hostname,
   distinctSources,
   rankReferences,
+  recapturePilotPath,
   referenceOf,
 } from '../lib/evidence';
+import { useAppConfig } from '../lib/app-config';
 import { matchesSearch } from '../lib/search';
 import {
   type ManualEvidence,
@@ -263,6 +265,7 @@ export function ProductPage() {
   const { ean = '' } = useParams();
   const [searchParams] = useSearchParams();
   const recaptureRun = searchParams.get('evidence_run') ?? '';
+  const { evidenceRoot } = useAppConfig();
   const [recapture, setRecapture] = useState<RecaptureEvidence | null>(null);
   const [recaptureError, setRecaptureError] = useState<string | null>(null);
   const [recaptureLoading, setRecaptureLoading] = useState(false);
@@ -305,7 +308,15 @@ export function ProductPage() {
       return () => controller.abort();
     }
     setRecaptureLoading(true);
-    void fetch(evidenceFileUrl(`${recaptureRun}/pilot.json`), { signal: controller.signal })
+    // the evidence root comes with /api/config: wait for it (undefined), fail without one (null)
+    if (evidenceRoot === undefined) return () => controller.abort();
+    const pilotPath = recapturePilotPath(evidenceRoot, recaptureRun);
+    if (!pilotPath) {
+      setRecaptureLoading(false);
+      setRecaptureError(t('product:recapture.loadFailed'));
+      return () => controller.abort();
+    }
+    void fetch(evidenceFileUrl(pilotPath), { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error(t('product:recapture.loadFailed'));
         const payload = (await response.json()) as RecaptureEvidence;
@@ -323,7 +334,7 @@ export function ProductPage() {
         if (!controller.signal.aborted) setRecaptureLoading(false);
       });
     return () => controller.abort();
-  }, [ean, recaptureRun, refreshToken, t]);
+  }, [ean, evidenceRoot, recaptureRun, refreshToken, t]);
   const [reviewStatus, setReviewStatus] = useState<Review['status']>('PENDING');
   const [notes, setNotes] = useState('');
   const [savingReview, setSavingReview] = useState(false);

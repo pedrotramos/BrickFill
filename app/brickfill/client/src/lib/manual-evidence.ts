@@ -51,7 +51,8 @@ export async function evidencePayload(ean: string, attributeCode: string, draft:
   if (draft.file) {
     const response = await fetch(
       `/api/products/${ean}/attributes/${encodeURIComponent(attributeCode)}/evidence-files`,
-      { method: 'POST', headers: { 'Content-Type': draft.file.type }, body: draft.file }
+      // X-BrickFill-Upload: required by the server's CSRF check (server/security/origin-check.ts)
+      { method: 'POST', headers: { 'Content-Type': draft.file.type, 'X-BrickFill-Upload': '1' }, body: draft.file }
     );
     await ensureOk(response, 'errors:SCREENSHOT_SAVE_FAILED');
     screenshotPath = ((await response.json()) as { path: string }).path;
