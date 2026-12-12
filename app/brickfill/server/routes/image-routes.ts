@@ -46,7 +46,7 @@ import {
 /** The Jobs side of the uploads: the id of the `images` job (null turns uploads off) and a way to start and read runs. */
 export interface ImagesJob {
   readonly jobId: number | null;
-  runner: JobRunner;
+  runner: Pick<JobRunner, 'start' | 'run'>;
 }
 
 export interface ImageRoutesDeps {

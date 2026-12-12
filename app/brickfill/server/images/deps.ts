@@ -62,7 +62,7 @@ export function volumeImageFiles(
 }
 
 /** A runner that creates the SDK client on first use, so registering the routes needs no Databricks configuration. */
-function lazyRunner(): JobRunner {
+function lazyRunner(): Pick<JobRunner, 'start' | 'run'> {
   let runner: JobRunner | undefined;
   const ready = () => (runner ??= sdkJobRunner());
   return {

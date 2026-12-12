@@ -73,6 +73,13 @@ const EXPECTED: Record<string, string> = {
   'PUT /api/products/:ean/images/:id/rights': 'review.act',
   'POST /api/products/:ean/images/uploads': 'review.act',
   'GET /api/products/:ean/images/:id/file/:variant': 'catalog.read',
+  // BE-7: the enrichment plan, the queue and the runs
+  'POST /api/enrichment/plan': 'enrich.request',
+  'GET /api/enrichment/requests': 'runs.read',
+  'GET /api/runs': 'runs.read',
+  'GET /api/runs/:id': 'runs.read',
+  'POST /api/runs/:id/cancel': 'enrich.request',
+  'POST /api/runs/retry': 'enrich.request',
 };
 
 describe('route table', () => {
@@ -182,6 +189,20 @@ describe('role x route matrix (403 / pass)', () => {
       }
     });
   }
+
+  it('nobody signed in (no identity headers): 401 UNIDENTIFIED_USER on every protected route, the handler never runs', async () => {
+    const protectedRoutes = (await recordAll()).filter((r) => capabilityOf(r));
+    // the routes of BE-7 are in the matrix, so a new one cannot skip this
+    for (const name of Object.keys(EXPECTED).filter((n) => /\/api\/(enrichment|runs)/.test(n))) {
+      expect(protectedRoutes.map(key), name).toContain(name);
+    }
+    for (const route of protectedRoutes) {
+      const reply = await runChain(route.handlers, { headers: {} }, { upTo: 1 });
+      expect(reply.status, key(route)).toBe(401);
+      expect(reply.body, key(route)).toMatchObject({ code: 'UNIDENTIFIED_USER' });
+      expect(reply.passed, key(route)).toBe(false);
+    }
+  });
 
   it('a deactivated ADMIN passes nothing', async () => {
     for (const route of (await recordAll()).filter((r) => capabilityOf(r))) {

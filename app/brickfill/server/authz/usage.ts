@@ -1,4 +1,5 @@
 import { withLock, type LockingPool, type Queryable } from '../lakebase-lock';
+import { productsRequestedToday } from '../enrichment/usage';
 import type { Limits } from './service';
 
 /**
@@ -17,31 +18,12 @@ async function tableExists(db: Queryable, name: string): Promise<boolean> {
   return found.rows[0]?.exists === true;
 }
 
-/** Products the person asked for since local midnight in the workspace time zone, each counted once, not cancelled. */
-export async function productsToday(
-  db: Queryable,
-  S: string,
-  email: string,
-  timezone: string,
-  now: Date
-): Promise<number> {
-  const start = `(date_trunc('day', $2::timestamptz AT TIME ZONE $3) AT TIME ZONE $3)`;
-  const queued = await tableExists(db, `${S}.work_item`);
-  const result = queued
-    ? await db.query(
-        `SELECT count(DISTINCT w.ean)::int AS n
-         FROM ${S}.work_item w JOIN ${S}.enrichment_request r ON r.id = w.request_id
-         WHERE lower(r.requested_by) = $1 AND w.state <> 'CANCELLED' AND w.created_at >= ${start}`,
-        [email, now.toISOString(), timezone]
-      )
-    : await db.query(
-        `SELECT count(DISTINCT ean)::int AS n
-         FROM ${S}.enrichment_request r, unnest(r.product_eans) AS ean
-         WHERE lower(r.requested_by) = $1 AND r.state <> 'CANCELLED' AND r.requested_at >= ${start}`,
-        [email, now.toISOString(), timezone]
-      );
-  return Number(result.rows[0]?.n ?? 0);
-}
+/**
+ * Products the person asked for since local midnight in the workspace time zone, each counted once, not cancelled.
+ * One definition for /api/me, the budget card and the enrichment plan: the queue table and the legacy request rows of
+ * the previous release (enrichment/usage.ts).
+ */
+export const productsToday = productsRequestedToday;
 
 export interface BudgetView {
   /** Calendar month in the workspace time zone, `YYYY-MM`. */

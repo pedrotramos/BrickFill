@@ -41,8 +41,10 @@ test.describe('reads', () => {
     await page.getByTestId('queue-next').click();
     await expect(page.getByTestId('queue-position')).not.toHaveText(position);
     await page.waitForTimeout(2_500);
-    // everything this open cost, the shell's Review count included
-    expect(reads.length, reads.join('\n')).toBeLessThanOrEqual(8);
+    // everything this open cost, the shell's Review count included; the shell's runs poll (every 5 s while a run is
+    // open, as the fixture's seeded one is) is not the product's own cost and lands in the window by chance
+    const opened = reads.filter((read) => read.split('?')[0] !== '/api/enrichment/requests');
+    expect(opened.length, opened.join('\n')).toBeLessThanOrEqual(8);
   });
 });
 

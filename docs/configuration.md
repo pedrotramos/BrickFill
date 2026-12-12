@@ -207,6 +207,20 @@ optional values use `none` for "not set":
 | `brand_customer_logo_url` | `BRAND_CUSTOMER_LOGO_URL` | `none` | Customer logo next to the BrickFill mark (https or same-origin only) |
 | `brand_accent_color` | `BRAND_ACCENT_COLOR` | `none` | `#RRGGBB` accent that replaces the BrickFill primary color, with readable text chosen automatically |
 
+## Enrichment queue
+
+Requests to enrich products from the app are queued first and started later: a dispatcher in the app starts the one
+`source=queue` run of **BrickFill · Enrichment** every 30 seconds when items are waiting and no run is open, and a
+reconciler closes the runs that ended badly. Three optional app bundle variables tune it (`none` counts as the default):
+
+| Variable | Env | Default | Effect |
+| --- | --- | --- | --- |
+| `enrichment_dispatch` | `ENRICHMENT_DISPATCH` | `on` | `off` keeps accepting requests but starts no run (an operator pause); the items wait as `QUEUED` |
+| `enrichment_concurrency` | `ENRICHMENT_CONCURRENCY` | `2` | Products the job works at once; only used to estimate the minutes shown in the plan |
+| `enrichment_stale_after_minutes` | `ENRICHMENT_STALE_AFTER_MINUTES` | `45` | An item of an open run whose stage has not changed for this long is flagged Stalled in Runs (never failed automatically) |
+
+`DATABRICKS_HOST` (set by Databricks Apps, not a bundle variable) is read to link each product of a run to its Jobs run.
+
 ## Web security
 
 The app sets a Content-Security-Policy, `X-Content-Type-Options: nosniff`, a referrer policy and a permissions policy on
