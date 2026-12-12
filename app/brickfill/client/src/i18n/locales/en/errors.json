@@ -67,7 +67,7 @@
   "TEAM_SAVE_FAILED": "The team could not be saved.",
   "BUDGET_LOAD_FAILED": "The budget could not be loaded.",
   "ME_LOAD_FAILED": "Your profile could not be loaded.",
-  "REASON_REQUIRED": "Choose why the product is rejected (and write a note when the reason is Other).",
+  "REASON_REQUIRED": "A reason is required: choose one (a note when it is Other), or write why in 3 to 500 characters.",
   "BLOCKED": "This product cannot be approved yet. Resolve what is listed.",
   "REASON_OR_SOURCE_REQUIRED": "Add a source, or a reason of at least 10 characters, for this edit.",
   "EDITORIAL_RULE_FAILED": "The text breaks an editorial rule (length, emojis or links).",

@@ -1,42 +1,97 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
-export const COLOR = { name: 'Color', original: 'White' } as const;
+export const COLOR = { code: 'color', name: 'Color', original: 'White' } as const;
+
+/**
+ * Waits for a screen to be on the page. If the server answered "too many requests" instead (reads are limited to 300 a
+ * minute per person and, in fixture mode, per address), waits a moment and presses "Try again" only if that button is
+ * still there; every wait is bounded. That is the limiter working, not a defect.
+ */
+export async function waitForScreen(page: Page, testId: string): Promise<void> {
+  const screen = page.getByTestId(testId);
+  const retry = page.getByRole('button', { name: 'Try again' });
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const state = await Promise.race([
+      screen.waitFor({ timeout: 15_000 }).then(() => 'ready' as const),
+      retry.waitFor({ timeout: 15_000 }).then(() => 'retry' as const),
+    ]).catch(() => 'timeout' as const);
+    if (state !== 'retry') break;
+    await page.waitForTimeout(6_000);
+    if (await screen.isVisible()) break;
+    if (await retry.isVisible()) await retry.click();
+  }
+  await expect(screen).toBeVisible();
+}
 
 export async function openProduct(page: Page, ean: string): Promise<void> {
   await page.goto(`/review/${ean}`);
-  await expect(page.getByRole('tab', { name: 'Review' })).toBeVisible();
+  await waitForScreen(page, 'workstation');
+  await expect(page.getByTestId('decision-bar')).toBeVisible();
 }
 
-/** Edits an attribute through its sheet. Every edit must carry its own evidence (URL + excerpt here). */
+/** Opens the group a row is in (values verified by a rule start collapsed) and selects the row. */
+export async function selectAttribute(page: Page, code: string): Promise<void> {
+  const row = page.getByTestId(`attribute-row-${code}`);
+  for (const group of ['checked', 'verified']) {
+    if (await row.isVisible()) break;
+    const toggle = page.getByTestId(`group-toggle-${group}`);
+    if ((await toggle.count()) && (await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+  }
+  await row.click();
+  await expect(row).toHaveAttribute('aria-current', 'true');
+}
+
+/** Edits an attribute in the evidence pane. Every edit must carry its own evidence (URL + excerpt here). */
 export async function editAttributeWithEvidence(
   page: Page,
-  attribute: string,
+  code: string,
   edit: { value: string; reason: string; sourceUrl: string; excerpt: string }
 ): Promise<void> {
-  await page.getByRole('tab', { name: 'Attributes' }).click();
-  await page.getByRole('button', { name: attribute, exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: attribute });
-  await sheet.getByRole('button', { name: 'Edit value' }).click();
-  await sheet.getByRole('textbox', { name: 'New value' }).fill(edit.value);
-  await sheet.getByRole('textbox', { name: 'Reason' }).fill(edit.reason);
-  await sheet.getByRole('textbox', { name: 'Source URL' }).fill(edit.sourceUrl);
-  await sheet.getByRole('textbox', { name: 'Excerpt that proves the value' }).fill(edit.excerpt);
+  await selectAttribute(page, code);
+  const panel = page.getByTestId('evidence-panel');
+  await panel.getByRole('button', { name: 'Edit value' }).click();
+  await panel.getByRole('textbox', { name: 'New value' }).fill(edit.value);
+  await panel.getByRole('textbox', { name: 'Reason' }).fill(edit.reason);
+  await panel.getByRole('textbox', { name: 'Source URL' }).fill(edit.sourceUrl);
+  await panel.getByRole('textbox', { name: 'Excerpt that proves the value' }).fill(edit.excerpt);
   const saved = page.waitForResponse(
     (response) => response.url().includes('/attribute-overrides') && response.request().method() === 'POST'
   );
-  await sheet.getByRole('button', { name: 'Save edit' }).click();
+  await panel.getByRole('button', { name: 'Save edit' }).click();
   expect((await saved).status()).toBe(201);
-  await sheet.getByRole('button', { name: 'Close' }).first().click();
-  await expect(sheet).toBeHidden();
+  // the value moves to "Checked" once the page has read the edit back
+  await expect(page.getByTestId('group-toggle-checked')).toBeVisible();
 }
 
-/** Picks a decision in the Review tab and saves it; resolves with the response of the save. */
-export async function saveDecision(page: Page, decision: 'In review' | 'Approved' | 'Rejected') {
-  await page.getByRole('tab', { name: 'Review' }).click();
-  await page.getByRole('radio', { name: new RegExp(`^${decision}`) }).check();
-  const response = page.waitForResponse(
-    (r) => /\/api\/products\/\d+\/review$/.test(r.url()) && r.request().method() === 'PUT'
-  );
-  await page.getByRole('button', { name: 'Save decision' }).click();
+const isDecision = (r: import('@playwright/test').Response) =>
+  /\/api\/products\/\d+\/review$/.test(r.url()) && r.request().method() === 'PUT';
+
+/** Presses Approve; resolves with the response of the save. */
+export async function approve(page: Page) {
+  const response = page.waitForResponse(isDecision);
+  await page.getByTestId('decision-approve').click();
   return response;
+}
+
+/**
+ * Clears the first `count` values of a product through the API (as another session), so they come back as "To
+ * check" with a reason. The fixture has none to check of its own: every value passes a rule.
+ */
+export async function clearValues(request: APIRequestContext, ean: string, count: number) {
+  const headers = {};
+  const bundle = (await (await request.get(`/api/products/${ean}/review`, { headers })).json()) as {
+    runId: string;
+    lastEventId: string | null;
+    attributes: { code: string }[];
+  };
+  let eventId = bundle.lastEventId;
+  for (const attribute of bundle.attributes.slice(0, count)) {
+    const response = await request.put(`/api/products/${ean}/attributes/${attribute.code}/check`, {
+      headers,
+      data: { state: 'CLEARED', reason: 'Not on the source page', runId: bundle.runId, expectedEventId: eventId },
+    });
+    expect(response.status()).toBe(200);
+    eventId = ((await response.json()) as { eventId: string }).eventId;
+  }
+  return bundle.attributes.slice(0, count).map((attribute) => attribute.code);
 }

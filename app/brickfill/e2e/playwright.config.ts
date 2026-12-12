@@ -11,7 +11,8 @@ import { defineConfig, devices } from '@playwright/test';
  * This file lives in e2e/ (not in app/brickfill) because @playwright/test is installed only here: the app's own
  * package.json and lock, which Databricks Apps installs, stay untouched.
  */
-const PORT = 8000; // fixed by AppKit's dev server
+// AppKit's dev server listens on 8000 unless DATABRICKS_APP_PORT says otherwise (E2E_PORT: a busy 8000 on a shared machine)
+const PORT = Number(process.env.E2E_PORT ?? 8000);
 const baseURL = `http://127.0.0.1:${PORT}`;
 const reuse = process.env.E2E_REUSE_SERVER === '1';
 // Outputs go to app/brickfill/build, which git, Prettier, ESLint and the bundle sync already ignore.
@@ -45,6 +46,6 @@ export default defineConfig({
     reuseExistingServer: reuse,
     timeout: 120_000,
     // the rest of the environment (BRICKFILL_FIXTURE_PG_*) is inherited
-    env: { BRICKFILL_FIXTURE: '1', BRICKFILL_FIXTURE_RESET: reuse ? '0' : '1' },
+    env: { BRICKFILL_FIXTURE: '1', BRICKFILL_FIXTURE_RESET: reuse ? '0' : '1', DATABRICKS_APP_PORT: String(PORT) },
   },
 });

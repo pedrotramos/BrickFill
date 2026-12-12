@@ -507,10 +507,70 @@ describe.skipIf(!enabled)('review domain on Postgres', () => {
     it('changes and clears the state, one row per product, run and attribute', async () => {
       const ean = await product({ attributes: [{ code: 'material' }] });
       await check(ean, 'material', { state: 'ACCEPTED', expectedEventId: null });
-      const cleared = await check(ean, 'material', { state: 'CLEARED', expectedEventId: await lastEvent(ean) });
+      const cleared = await check(ean, 'material', {
+        state: 'CLEARED',
+        reason: 'Not on the manufacturer page',
+        expectedEventId: await lastEvent(ean),
+      });
       expect(cleared.body?.state).toBe('CLEARED');
       expect((await rows(`SELECT state FROM ${A}.attribute_check WHERE product_ean = $1`, [ean])).length).toBe(1);
       expect(attrOf(await bundle(ean), 'material').checkState).toBe('CLEARED');
+    });
+
+    it('needs a reason of 3 to 500 characters to clear a value: 400 REASON_REQUIRED and nothing written', async () => {
+      const ean = await product({ attributes: [{ code: 'material' }] });
+      const before = await lastEvent(ean);
+      for (const extra of [{}, { reason: '' }, { reason: '  ab  ' }, { reason: 'x'.repeat(501) }, { reason: 7 }]) {
+        const reply = await check(ean, 'material', { state: 'CLEARED', expectedEventId: before, ...extra });
+        expect([reply.status, reply.body?.code], JSON.stringify(extra)).toEqual([400, 'REASON_REQUIRED']);
+      }
+      expect(await lastEvent(ean)).toBe(before);
+      expect((await rows(`SELECT 1 FROM ${A}.attribute_check WHERE product_ean = $1`, [ean])).length).toBe(0);
+    });
+
+    it('writes the trimmed reason of a clearing into the ATTRIBUTE_CHECKED audit event', async () => {
+      const ean = await product({ attributes: [{ code: 'material' }] });
+      const reply = await check(ean, 'material', {
+        state: 'CLEARED',
+        reason: '  Value is not on the source page  ',
+        expectedEventId: await lastEvent(ean),
+      });
+      expect(reply.status).toBe(200);
+      const [event] = await rows(
+        `SELECT event_type, after_value, reason FROM ${A}.audit_event WHERE product_ean = $1 ORDER BY id DESC LIMIT 1`,
+        [ean]
+      );
+      expect(event).toEqual({
+        event_type: 'ATTRIBUTE_CHECKED',
+        after_value: 'CLEARED',
+        reason: 'Value is not on the source page',
+      });
+    });
+
+    it('takes an optional reason when accepting, and refuses one that is out of range', async () => {
+      const ean = await product({ attributes: [{ code: 'material' }] });
+      const refused = await check(ean, 'material', {
+        state: 'ACCEPTED',
+        reason: 'x'.repeat(501),
+        expectedEventId: null,
+      });
+      expect([refused.status, refused.body?.code]).toEqual([400, 'INVALID_CHECK']);
+      const short = await check(ean, 'material', { state: 'ACCEPTED', reason: 'no', expectedEventId: null });
+      expect([short.status, short.body?.code]).toEqual([400, 'INVALID_CHECK']);
+      const accepted = await check(ean, 'material', {
+        state: 'ACCEPTED',
+        reason: 'Matches the datasheet',
+        expectedEventId: null,
+      });
+      expect(accepted.status).toBe(200);
+      const [event] = await rows(
+        `SELECT reason FROM ${A}.audit_event WHERE product_ean = $1 AND event_type = 'ATTRIBUTE_CHECKED'`,
+        [ean]
+      );
+      expect(event?.reason).toBe('Matches the datasheet');
+      // no reason at all stays fine for ACCEPTED
+      const bare = await product({ attributes: [{ code: 'material' }] });
+      expect((await check(bare, 'material', { state: 'ACCEPTED', expectedEventId: null })).status).toBe(200);
     });
 
     it('answers 409 REVIEW_STALE with conflict.latestEventId when the product changed since the page loaded', async () => {
@@ -531,6 +591,27 @@ describe.skipIf(!enabled)('review domain on Postgres', () => {
       );
       expect((await check(ean, 'material', { ...base, state: 'EDITED' })).body?.code).toBe('INVALID_CHECK');
       expect((await check(ean, 'material', { ...base, state: 'ACCEPTED' }, REQUESTER)).status).toBe(403);
+    });
+  });
+
+  describe('GET /api/products/:ean/review-state, evidence of an unrecorded run', () => {
+    it('splits on the microsecond: evidence 400 µs before the result, in the same millisecond, is not of this result', async () => {
+      const ean = await product({ attributes: [{ code: 'color' }, { code: 'weight' }] });
+      // the result was written at .123900; evidence without a run at .123500 (before it) and at .123950 (after it)
+      await pool.query(
+        `UPDATE ${R}.product_enrichment SET created_at = TIMESTAMP '2026-12-01 10:00:00.123900' WHERE ean = $1`,
+        [ean]
+      );
+      await pool.query(
+        `INSERT INTO ${A}.attribute_evidence (product_ean, attribute_code, attribute_name, source_url, excerpt, created_by, created_at)
+         VALUES ($1, 'color', 'color', 'https://example.com/a', 'before', 'rita@x.com', TIMESTAMPTZ '2026-12-01 10:00:00.123500+00'),
+                ($1, 'weight', 'weight', 'https://example.com/b', 'after', 'rita@x.com', TIMESTAMPTZ '2026-12-01 10:00:00.123950+00')`,
+        [ean]
+      );
+      const reply = await call('get', '/api/products/:ean/review-state', { ean });
+      expect((reply.body?.evidence as { attribute_code: string }[]).map((item) => item.attribute_code)).toEqual([
+        'weight',
+      ]);
     });
   });
 
@@ -712,7 +793,11 @@ describe.skipIf(!enabled)('review domain on Postgres', () => {
     it('blocks the approval of a CRITICAL attribute whose check was cleared, in the bundle and the approval alike', async () => {
       const ean = await product(critical(0.2));
       await check(ean, 'weight', { state: 'ACCEPTED', expectedEventId: null });
-      await check(ean, 'weight', { state: 'CLEARED', expectedEventId: await lastEvent(ean) });
+      await check(ean, 'weight', {
+        state: 'CLEARED',
+        reason: 'Not on the source',
+        expectedEventId: await lastEvent(ean),
+      });
       const shown = await bundle(ean);
       expect(attrOf(shown, 'weight').checkState).toBe('CLEARED');
       expect(shown.body?.blockers?.map((b) => `${b.code}:${b.target.key}`)).toEqual(['ATTRIBUTE_TO_CHECK:weight']);
@@ -726,7 +811,7 @@ describe.skipIf(!enabled)('review domain on Postgres', () => {
 
     it('a CLEARED check blocks even when the confidence alone would verify the value', async () => {
       const ean = await product(critical(0.95));
-      await check(ean, 'weight', { state: 'CLEARED', expectedEventId: null });
+      await check(ean, 'weight', { state: 'CLEARED', reason: 'Not on the source', expectedEventId: null });
       expect((await decide(ean, 'APPROVED')).body?.code).toBe('BLOCKED');
     });
 
@@ -851,6 +936,24 @@ describe.skipIf(!enabled)('review domain on Postgres', () => {
           eventId: expect.stringMatching(/^\d+$/),
         },
       ]);
+    });
+
+    it('splits on the microsecond: an edit 400 µs before the publication, in the same millisecond, is not "since"', async () => {
+      const ean = await product({ attributes: [{ code: 'material', value: 'plastic' }, { code: 'color' }] });
+      // published at .123900; one edit at .123500 (before it) and one at .123950 (after it): all in millisecond .123
+      await pool.query(
+        `INSERT INTO ${R}.publication (ean, run_id, decision_updated_at, published_at)
+         VALUES ($1, 'run-1', NOW(), TIMESTAMPTZ '2026-12-01 10:00:00.123900+00')`,
+        [ean]
+      );
+      await pool.query(
+        `INSERT INTO ${A}.audit_event (product_ean, event_type, field_key, before_value, after_value, actor, created_at)
+         VALUES ($1, 'ATTRIBUTE_OVERRIDDEN', 'attribute.material', NULL, 'steel', 'rita@x.com', TIMESTAMPTZ '2026-12-01 10:00:00.123500+00'),
+                ($1, 'ATTRIBUTE_OVERRIDDEN', 'attribute.color', NULL, 'red', 'rita@x.com', TIMESTAMPTZ '2026-12-01 10:00:00.123950+00')`,
+        [ean]
+      );
+      const reply = await diff(ean);
+      expect((reply.body?.changes as { attribute: string }[]).map((change) => change.attribute)).toEqual(['color']);
     });
 
     it('uses the AI value as "before" when the first edit after the publication replaced it', async () => {
