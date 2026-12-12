@@ -1,63 +1,125 @@
 {
-  "title": "Productos y calidad del enriquecimiento",
-  "subtitle": "Busca por GTIN, título, marca o categoría y abre un producto para revisar sus evidencias.",
+  "title": "Catálogo",
+  "subtitle": "Todos los productos y en qué etapa están. Elige un estado, busca por nombre o GTIN y selecciona productos para enriquecer.",
+  "refresh": "Actualizar catálogo",
+  "tabs": {
+    "label": "Estados de los productos",
+    "all": "Todos",
+    "not_enriched": "Sin enriquecer",
+    "enriching": "Enriqueciendo",
+    "review": "Por revisar",
+    "approved": "Aprobados",
+    "published": "Publicados",
+    "rejected": "Rechazados"
+  },
+  "subs": {
+    "label": "Por revisar, según el estado",
+    "all": "Todos",
+    "awaiting": "Pendiente de revisión",
+    "in_review": "En revisión",
+    "reopened": "Reabiertos"
+  },
+  "search": {
+    "label": "Buscar productos",
+    "placeholder": "Nombre o GTIN, con o sin espacios",
+    "gtin": "Leyendo como GTIN {{gtin}}",
+    "clear": "Borrar búsqueda"
+  },
   "filters": {
     "title": "Filtros",
-    "searchLabel": "Buscar productos",
-    "searchPlaceholder": "GTIN, producto, marca o categoría",
-    "statusLabel": "Filtrar por estado",
-    "allStatuses": "Todos los estados",
-    "reviewLabel": "Filtrar por revisión",
-    "allReviews": "Todas las revisiones",
-    "review": {
-      "ENRICHED": "Ya enriquecidos",
-      "APPROVED": "Aprobados",
-      "REJECTED": "Rechazados",
-      "IN_REVIEW": "En revisión",
-      "AWAITING": "Pendientes de revisión"
-    },
     "categoryLabel": "Filtrar por categoría",
     "allCategories": "Todas las categorías",
-    "issueLabel": "Filtrar por validación",
-    "allIssues": "Todas las validaciones",
     "sortLabel": "Orden",
-    "show": "Más filtros",
-    "hide": "Menos filtros",
+    "show": "Filtros",
+    "hide": "Ocultar filtros",
     "active_one": "{{count}} activo",
-    "active_other": "{{count}} activos"
+    "active_other": "{{count}} activos",
+    "activeList": "Filtros activos",
+    "remove": "Quitar filtro: {{filter}}",
+    "searchChip": "Búsqueda: {{value}}",
+    "categoryChip": "Categoría: {{value}}"
   },
   "sort": {
-    "queue": "Cola de revisión primero",
-    "qualityAsc": "Menor calidad primero",
-    "qualityDesc": "Mayor calidad primero"
-  },
-  "refresh": "Actualizar catálogo",
-  "loadError": "No se pudo consultar el catálogo",
-  "empty": {
-    "title": "No se encontraron productos",
-    "description": "Ajusta la búsqueda o limpia los filtros para ver otros SKU.",
-    "firstPage": "Volver a la primera página"
+    "title": "Nombre, de la A a la Z",
+    "updated": "Cambiados recientemente",
+    "coverage": "Cobertura obligatoria, menor primero",
+    "quality_asc": "Calidad, menor primero",
+    "quality_desc": "Calidad, mayor primero",
+    "impact": "Impacto, mayor primero",
+    "impactUnavailable": "El orden por impacto necesita señales de impacto, que este catálogo no tiene. Se muestra la lista por nombre."
   },
   "table": {
+    "label": "Productos",
     "product": "Producto",
-    "category": "Categoría",
-    "status": "Estado",
-    "quality": "Calidad",
-    "coverage": "Cobertura",
-    "updated": "Actualización",
+    "state": "Estado",
+    "required": "Obligatorios",
+    "images": "Imágenes",
+    "impact": "Impacto",
+    "updated": "Actualizado",
     "gtin": "GTIN {{gtin}}",
-    "openProduct": "Abrir {{title}}",
-    "issueCounts": "Errores: {{errors}} · Alertas: {{warnings}}"
+    "open": "Abrir {{title}}",
+    "selectPage": "Seleccionar los productos de esta página",
+    "selectRow": "Seleccionar {{title}}",
+    "requiredValue": "{{covered}} de {{total}} atributos obligatorios",
+    "requiredNone": "Aún sin medir",
+    "imagesNone": "Sin imágenes",
+    "images_one": "{{count}} imagen",
+    "images_other": "{{count}} imágenes",
+    "imagesIssues_one": "{{count}} imagen necesita revisión",
+    "imagesIssues_other": "{{count}} imágenes necesitan revisión",
+    "impactValue": "Impacto {{score}}",
+    "impactMetric": "Impacto {{score}} ({{metric}})",
+    "busy": "Se está enriqueciendo ahora: no se puede seleccionar",
+    "noThumbnail": "Aún sin foto"
   },
-  "pagination": {
-    "label": "Páginas de la lista de productos",
-    "showing_one": "Mostrando {{from}}–{{to}} de {{total}} producto",
-    "showing_many": "Mostrando {{from}}–{{to}} de {{total}} productos",
-    "showing_other": "Mostrando {{from}}–{{to}} de {{total}} productos",
-    "pageSizeLabel": "Productos por página",
-    "perPage": "{{size}} por página",
-    "previous": "Página anterior",
-    "next": "Página siguiente",
-    "page": "Página {{page}} de {{pages}}"
+  "list": {
+    "showing_one": "Mostrando {{shown}} de {{total}} producto",
+    "showing_other": "Mostrando {{shown}} de {{total}} productos",
+    "loadMore": "Mostrar más",
+    "loadingMore": "Cargando…",
+    "updating": "Actualizando la lista…"
+  },
+  "selection": {
+    "selected_one": "{{count}} seleccionado",
+    "selected_other": "{{count}} seleccionados",
+    "region": "Selección",
+    "pageSelected_one": "{{count}} producto de esta página está seleccionado.",
+    "pageSelected_other": "Los {{count}} productos de esta página están seleccionados.",
+    "selectAll": "Seleccionar los {{total}} que cumplen este filtro",
+    "selectingAll": "Seleccionando…",
+    "allSelected_one": "{{count}} producto encontrado está seleccionado.",
+    "allSelected_other": "Los {{count}} productos encontrados están seleccionados.",
+    "capped": "Se seleccionaron los primeros {{count}} de {{matching}} productos encontrados: una solicitud enriquece como máximo {{count}}.",
+    "leftOut_one": "{{count}} producto que ya se está enriqueciendo quedó fuera.",
+    "leftOut_other": "{{count}} productos que ya se están enriqueciendo quedaron fuera.",
+    "limit": "Como máximo {{max}} productos por solicitud.",
+    "review": "Revisar en secuencia",
+    "reviewTitle": "Abrir el primer producto por revisar de tu selección",
+    "clear": "Borrar selección",
+    "pick": "Selecciona productos para enriquecerlos.",
+    "needsRole": "Necesitas el rol Solicitante para enriquecer.",
+    "needsRoleLink": "Ver quién puede otorgarlo",
+    "enrichOff": "El enriquecimiento no está habilitado en esta app.",
+    "failed": "No se pudieron seleccionar todos los productos encontrados."
+  },
+  "empty": {
+    "title": "Ningún producto coincide",
+    "description_one": "Hay {{count}} filtro activo. Quítalo para ver más productos.",
+    "description_other": "Hay {{count}} filtros activos. Quítalos para ver más productos.",
+    "clear": "Borrar filtros",
+    "noFilters": "Aún no hay productos en esta vista."
+  },
+  "notSynced": {
+    "title": "El catálogo aún no está sincronizado",
+    "description": "Ningún producto llegó a Lakebase. Ejecuta la sincronización de productos y actualiza. La guía de configuración en «Cómo funciona» enumera los pasos."
+  },
+  "error": {
+    "title": "No se pudo cargar el catálogo",
+    "retry": "Reintentar"
+  },
+  "status": {
+    "loading": "Cargando productos",
+    "loaded_one": "{{count}} producto",
+    "loaded_other": "{{count}} productos"
   }
 }
