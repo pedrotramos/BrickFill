@@ -3,6 +3,7 @@ import { Button, Spinner } from '@databricks/appkit-ui/react';
 import { CheckCircle2, ExternalLink, Sparkles } from 'lucide-react';
 import { useTranslation } from '../i18n/react';
 import { useAppConfig } from '../lib/app-config';
+import { canEnrich, useMe } from '../lib/capabilities';
 import { isOpen, useEnrichmentRequests } from '../lib/enrichment';
 import { safeUrl } from '../lib/safe-url';
 import { EnrichConfirmDialog } from './EnrichConfirmDialog';
@@ -22,9 +23,12 @@ export function EnrichProductButton({
 }) {
   const { t } = useTranslation();
   const { enrichment } = useAppConfig();
+  const me = useMe();
+  const allowed = canEnrich(me);
   const [confirming, setConfirming] = useState(false);
   const { requests, started } = useEnrichmentRequests(enrichment.enabled, { ean, onFinished: () => onFinished() });
-  if (!enrichment.enabled) return null;
+  // not offered to who can never use it, and not while it is unknown: no disabled ghost
+  if (!enrichment.enabled || !allowed) return null;
   const latest = requests[0];
   const running = latest !== undefined && isOpen(latest);
   const runHref = safeUrl(latest?.runUrl);

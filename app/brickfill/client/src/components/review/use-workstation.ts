@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { useTranslation } from '../../i18n/react';
 import { ApiError, errorText, queryErrorText } from '../../lib/api-errors';
 import { api, ConflictError, type ConflictInfo } from '../../lib/api/client';
+import { loadMe } from '../../lib/capabilities';
 import { useCatalogQuery } from '../../lib/catalog-query';
 import {
   blockerViews,
@@ -74,7 +75,6 @@ function loadReviewState(ean: string) {
   return dedupedRead(url, () => api.request(url, ReviewStateSchema, { fallbackKey: 'errors:REVIEW_LOAD_FAILED' }));
 }
 
-const CapabilitiesSchema = z.object({ capabilities: z.array(z.string()).catch([]) });
 
 /** What this person may do, to say so on a disabled button; the server decides (it refuses with 403 anyway). */
 function useCapabilities(): { decide: boolean; act: boolean } {
@@ -93,16 +93,9 @@ function useCapabilities(): { decide: boolean; act: boolean } {
 }
 
 /** Roles change rarely: one read serves every product of the session (each product load is already a dozen reads). */
-let capabilitiesRead: Promise<string[]> | null = null;
 function capabilitiesOnce(): Promise<string[]> {
-  capabilitiesRead ??= api
-    .request('/api/me', CapabilitiesSchema, { fallbackKey: 'errors:INTERNAL_ERROR' })
-    .then((me) => me.capabilities)
-    .catch((error: unknown) => {
-      capabilitiesRead = null;
-      throw error;
-    });
-  return capabilitiesRead;
+  // the one read of /api/me of the session (lib/capabilities), shared with the Enrich action of this page
+  return loadMe().then((me) => me.capabilities);
 }
 
 /* ---- read ahead: the next product's bundle is asked for after a second on this one ---- */

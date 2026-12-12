@@ -10,6 +10,7 @@ import { PhaseTag, RunTable } from '../components/runs/RunTable';
 import { RunTracker } from '../components/runs/RunTracker';
 import { useRunDetail, useRuns } from '../components/runs/useRuns';
 import { useTranslation } from '../i18n/react';
+import { canCancelRun, canRetry as mayRetry, useMe } from '../lib/capabilities';
 import type { PlanRequest } from '../lib/enrichment';
 import { formatDate } from '../lib/formatters';
 import {
@@ -112,6 +113,7 @@ function Heading({ id, children }: { id: string; children: string }) {
 function RunsOverview() {
   const { t } = useTranslation();
   const data = useRuns();
+  const me = useMe();
   const { dialog, retryGroup, retryRun } = useRetry(data.refresh);
   const [older, setOlder] = useState(PAGE);
   const [showOlder, setShowOlder] = useState(false);
@@ -170,6 +172,7 @@ function RunsOverview() {
           <Heading id="runs-in-progress">{t('runs:inProgress')}</Heading>
           {split.open.map((run) => (
             <RunTracker
+              canCancel={canCancelRun(me, run.requestedBy)}
               items={data.details.get(run.id)?.items ?? null}
               key={run.id}
               run={run}
@@ -183,6 +186,7 @@ function RunsOverview() {
         <section aria-labelledby="runs-exceptions" className="space-y-3" data-testid="runs-exceptions">
           <Heading id="runs-exceptions">{t('runs:exceptions.title')}</Heading>
           <ExceptionList
+            canRetry={mayRetry(me)}
             groups={exceptions}
             onRetry={retryGroup}
             onRetryAll={firstRetryable ? () => retryRun(firstRetryable) : undefined}
@@ -229,6 +233,7 @@ function RunsOverview() {
 function RunDetailView({ id }: { id: string }) {
   const { t } = useTranslation();
   const { detail, loading, failure, refresh } = useRunDetail(id);
+  const me = useMe();
   const { dialog, retryGroup, retryRun } = useRetry(refresh);
   const groups = useMemo(() => (detail ? groupExceptions(detail.items) : []), [detail]);
   const back = (
@@ -277,13 +282,23 @@ function RunDetailView({ id }: { id: string }) {
         <PhaseTag run={detail} />
       </div>
       {isRunOpen(detail) ? (
-        <RunTracker items={detail.items} run={detail} onChanged={refresh} />
+        <RunTracker
+          canCancel={canCancelRun(me, detail.requestedBy)}
+          items={detail.items}
+          run={detail}
+          onChanged={refresh}
+        />
       ) : (
         <RunReceipt items={detail.items} run={detail} />
       )}
       <section aria-labelledby="run-exceptions" className="space-y-3">
         <Heading id="run-exceptions">{t('runs:exceptions.title')}</Heading>
-        <ExceptionList groups={groups} onRetry={retryGroup} onRetryAll={() => retryRun(detail.id)} />
+        <ExceptionList
+          canRetry={mayRetry(me)}
+          groups={groups}
+          onRetry={retryGroup}
+          onRetryAll={() => retryRun(detail.id)}
+        />
       </section>
       {isRunOpen(detail) ? (
         <section aria-labelledby="run-products" className="space-y-3">

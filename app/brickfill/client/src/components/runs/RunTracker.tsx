@@ -162,7 +162,17 @@ export function CancelRun({ run, onDone }: { run: Run; onDone: () => void }) {
 }
 
 /** A run in progress (Uber's tracker): four stages in words, where it is, the credits so far, and Cancel. */
-export function RunTracker({ run, items, onChanged }: { run: Run; items: RunItem[] | null; onChanged: () => void }) {
+export function RunTracker({
+  run,
+  items,
+  canCancel,
+  onChanged,
+}: {
+  run: Run;
+  items: RunItem[] | null;
+  canCancel: boolean;
+  onChanged: () => void;
+}) {
   const { t } = useTranslation();
   const tracker = items ? trackerOf(items) : null;
   const finishedCount = run.counts.succeeded + run.counts.failed + run.counts.cancelled;
@@ -182,7 +192,7 @@ export function RunTracker({ run, items, onChanged }: { run: Run; items: RunItem
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <RunTitle run={run} />
-        <CancelRun run={run} onDone={onChanged} />
+        {canCancel ? <CancelRun run={run} onDone={onChanged} /> : null}
       </div>
       <StageSteps
         current={tracker?.current ?? null}

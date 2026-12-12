@@ -14,6 +14,9 @@ import { defineConfig, devices } from '@playwright/test';
 // AppKit's dev server listens on 8000 unless DATABRICKS_APP_PORT says otherwise (E2E_PORT: a busy 8000 on a shared machine)
 const PORT = Number(process.env.E2E_PORT ?? 8000);
 const baseURL = `http://127.0.0.1:${PORT}`;
+// The enrichment specs run against a second server of their own (see below): the port next to the first
+const ENRICH_PORT = PORT + 1;
+const enrichURL = `http://127.0.0.1:${ENRICH_PORT}`;
 const reuse = process.env.E2E_REUSE_SERVER === '1';
 // Outputs go to app/brickfill/build, which git, Prettier, ESLint and the bundle sync already ignore.
 const OUT = '../build/e2e';
@@ -38,22 +41,48 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: {
-    command: 'npm run dev',
-    cwd: '..',
-    url: `${baseURL}/health`,
-    reuseExistingServer: reuse,
-    timeout: 120_000,
-    // the rest of the environment (BRICKFILL_FIXTURE_PG_*) is inherited
-    env: {
-      BRICKFILL_FIXTURE: '1',
-      BRICKFILL_FIXTURE_RESET: reuse ? '0' : '1',
-      DATABRICKS_APP_PORT: String(PORT),
-      // enrichment is on (the buttons show) but the dispatcher is off: a confirmed request is only queued, no job is ever
-      // started and nothing here reaches a workspace
-      ENRICHMENT_JOB_ID: '1',
-      ENRICHMENT_DISPATCH: 'off',
+  projects: [
+    { name: 'chromium', testIgnore: /enrichment\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
+    {
+      name: 'enrichment',
+      testMatch: /enrichment\.spec\.ts/,
+      // runs after the others (one worker): its own server and schemas, so it shares neither state nor read budget
+      use: { ...devices['Desktop Chrome'], baseURL: enrichURL },
     },
-  },
+  ],
+  webServer: [
+    {
+      command: 'npm run dev',
+      cwd: '..',
+      url: `${baseURL}/health`,
+      reuseExistingServer: reuse,
+      timeout: 120_000,
+      // the rest of the environment (BRICKFILL_FIXTURE_PG_*) is inherited
+      env: {
+        BRICKFILL_FIXTURE: '1',
+        BRICKFILL_FIXTURE_RESET: reuse ? '0' : '1',
+        DATABRICKS_APP_PORT: String(PORT),
+      },
+    },
+    {
+      // enrichment is on here (the buttons show) but the dispatcher is off: a confirmed request is only queued, no job is
+      // ever started and nothing reaches a workspace. Same database, other schemas and other port: the read budget
+      // (300 a minute per person) and the data of the other specs are not touched by what these specs do.
+      command: 'npm run dev',
+      cwd: '..',
+      url: `${enrichURL}/health`,
+      reuseExistingServer: reuse,
+      timeout: 120_000,
+      env: {
+        BRICKFILL_FIXTURE: '1',
+        BRICKFILL_FIXTURE_RESET: reuse ? '0' : '1',
+        DATABRICKS_APP_PORT: String(ENRICH_PORT),
+        LAKEBASE_APP_SCHEMA: 'enrich_e2e_app',
+        LAKEBASE_SYNC_SCHEMA: 'enrich_e2e_serving',
+        LAKEBASE_RESULTS_SCHEMA: 'enrich_e2e_results',
+        ENRICHMENT_JOB_ID: '1',
+        ENRICHMENT_DISPATCH: 'off',
+      },
+    },
+  ],
 });

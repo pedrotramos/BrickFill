@@ -6,9 +6,18 @@ import { useTranslation } from '../../i18n/react';
 import type { ExceptionGroup } from '../../lib/runs';
 
 /** What a person can do about a group: retry (through the dialog), attach evidence, ask an admin, or nothing. */
-function Action({ group, onRetry }: { group: ExceptionGroup; onRetry: (group: ExceptionGroup) => void }) {
+function Action({
+  group,
+  canRetry,
+  onRetry,
+}: {
+  group: ExceptionGroup;
+  canRetry: boolean;
+  onRetry: (group: ExceptionGroup) => void;
+}) {
   const { t } = useTranslation();
   if (group.retryable && group.action === 'RETRY') {
+    if (!canRetry) return null;
     return (
       <Button
         className="touch-min"
@@ -49,10 +58,13 @@ function Action({ group, onRetry }: { group: ExceptionGroup; onRetry: (group: Ex
 /** Exceptions grouped by failure code, each with the plain sentence and the action that fits it. */
 export function ExceptionList({
   groups,
+  canRetry,
   onRetry,
   onRetryAll,
 }: {
   groups: ExceptionGroup[];
+  /** Without enrich.request the retry actions are not shown at all. */
+  canRetry: boolean;
   onRetry: (group: ExceptionGroup) => void;
   /** Offered when more than one group can be retried: the run's own retry plan. */
   onRetryAll?: () => void;
@@ -81,7 +93,7 @@ export function ExceptionList({
                   <code>{group.code}</code>
                 </p>
               </div>
-              <Action group={group} onRetry={onRetry} />
+              <Action canRetry={canRetry} group={group} onRetry={onRetry} />
             </div>
             <button
               aria-expanded={open === group.code}
@@ -113,8 +125,8 @@ export function ExceptionList({
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted-foreground">{t('runs:exceptions.retryHint')}</p>
-      {onRetryAll && groups.filter((group) => group.retryable).length > 1 ? (
+      {canRetry ? <p className="text-xs text-muted-foreground">{t('runs:exceptions.retryHint')}</p> : null}
+      {canRetry && onRetryAll && groups.filter((group) => group.retryable).length > 1 ? (
         <Button data-testid="exception-retry-all" size="sm" variant="outline" onClick={onRetryAll}>
           {t('runs:exceptions.retryNoCost', {
             count: groups.filter((g) => g.retryable).reduce((n, g) => n + g.count, 0),

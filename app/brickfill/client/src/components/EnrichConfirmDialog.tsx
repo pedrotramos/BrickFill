@@ -79,6 +79,9 @@ export function EnrichConfirmDialog({
   const [starting, setStarting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  /** What had focus when the dialog opened, and whether the request was made: where focus goes back to. */
+  const opener = useRef<HTMLElement | null>(null);
+  const confirmed = useRef(false);
   const abort = useRef<AbortController | null>(null);
   /** The products of the first plan: what "include the reviewed products" goes back to. */
   const allEans = useRef<string[]>([]);
@@ -160,6 +163,7 @@ export function EnrichConfirmDialog({
     setSubmitError(null);
     try {
       const created = await confirmPlan(confirmBody(plan, keyFor(plan.planId), collectImages));
+      confirmed.current = true;
       onStarted(toEnrichmentRequest(created));
       onClose();
     } catch (caught) {
@@ -204,9 +208,18 @@ export function EnrichConfirmDialog({
         aria-busy={phase.kind === 'loading' || refreshing}
         className="flex max-h-[min(92dvh,48rem)] flex-col gap-0 p-0 sm:max-w-xl"
         data-testid="enrich-dialog"
+        onCloseAutoFocus={(event) => {
+          // closed by any route (Escape, Cancel, the X, outside click, a confirmed request): focus does not fall on <body>
+          event.preventDefault();
+          returnFocus(opener.current, confirmed.current);
+          opener.current = null;
+          confirmed.current = false;
+        }}
         onOpenAutoFocus={(event) => {
           // the title, not the primary button: a stray Enter must not spend credits
           event.preventDefault();
+          confirmed.current = false;
+          opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
           titleRef.current?.focus();
         }}
       >
@@ -313,6 +326,41 @@ export function EnrichConfirmDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+/**
+ * Gives focus back after the dialog closes. Cancel, Escape, the X and a click outside return to the control that
+ * opened it. After a confirmed request that control is usually gone (the selection is cleared, the button becomes a
+ * status), so focus goes to the "Follow in Runs" link of the banner, which is where the request now shows; failing that
+ * to the page's main landmark, never to <body>.
+ */
+function returnFocus(opener: HTMLElement | null, confirmed: boolean) {
+  const usable = (element: HTMLElement | null) =>
+    element !== null && element.isConnected && !element.hasAttribute('disabled') && element.offsetParent !== null;
+  const fallback = () => {
+    const banner = document.querySelector<HTMLElement>('[data-testid="enrich-banner-runs"]');
+    if (usable(banner)) return banner;
+    const main = document.getElementById('main');
+    if (main) {
+      if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
+      return main;
+    }
+    return null;
+  };
+  if (!confirmed && usable(opener)) {
+    opener!.focus();
+    return;
+  }
+  // the banner appears a moment after the request is registered: look again for a few frames before settling
+  let frames = 0;
+  const attempt = () => {
+    const banner = document.querySelector<HTMLElement>('[data-testid="enrich-banner-runs"]');
+    if (confirmed && usable(opener)) return opener!.focus();
+    if (confirmed && usable(banner)) return banner!.focus();
+    if ((frames += 1) < 10) return void requestAnimationFrame(attempt);
+    fallback()?.focus();
+  };
+  attempt();
 }
 
 const eansCount = (request: PlanRequest | null): number => (request?.kind === 'eans' ? request.eans.length : 0);
