@@ -156,3 +156,27 @@ test.describe('phone', () => {
     expect(others).toEqual([]);
   });
 });
+
+test.describe('contrast while a button changes state', () => {
+  test('Start reviewing never shows a half-faded frame when it becomes enabled (axe paints what is on screen)', async ({
+    page,
+  }) => {
+    // every frame from the first paint: the button's opacity may be 0.5 (disabled) or 1, never in between
+    await page.addInitScript(() => {
+      const frames: number[] = [];
+      (window as unknown as { __opacities: number[] }).__opacities = frames;
+      const tick = () => {
+        const button = document.querySelector('[data-testid=review-start]');
+        if (button) frames.push(Number(getComputedStyle(button).opacity));
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+    await page.goto('/review');
+    await expect(page.getByTestId('review-start')).toBeEnabled();
+    await page.waitForTimeout(600);
+    const frames = await page.evaluate(() => (window as unknown as { __opacities: number[] }).__opacities);
+    expect(frames.length).toBeGreaterThan(5);
+    expect(frames.filter((opacity) => opacity !== 0.5 && opacity !== 1)).toEqual([]);
+  });
+});

@@ -594,6 +594,27 @@ describe.skipIf(!enabled)('review domain on Postgres', () => {
     });
   });
 
+  describe('GET /api/products/:ean/review-state, evidence of an unrecorded run', () => {
+    it('splits on the microsecond: evidence 400 µs before the result, in the same millisecond, is not of this result', async () => {
+      const ean = await product({ attributes: [{ code: 'color' }, { code: 'weight' }] });
+      // the result was written at .123900; evidence without a run at .123500 (before it) and at .123950 (after it)
+      await pool.query(
+        `UPDATE ${R}.product_enrichment SET created_at = TIMESTAMP '2026-12-01 10:00:00.123900' WHERE ean = $1`,
+        [ean]
+      );
+      await pool.query(
+        `INSERT INTO ${A}.attribute_evidence (product_ean, attribute_code, attribute_name, source_url, excerpt, created_by, created_at)
+         VALUES ($1, 'color', 'color', 'https://example.com/a', 'before', 'rita@x.com', TIMESTAMPTZ '2026-12-01 10:00:00.123500+00'),
+                ($1, 'weight', 'weight', 'https://example.com/b', 'after', 'rita@x.com', TIMESTAMPTZ '2026-12-01 10:00:00.123950+00')`,
+        [ean]
+      );
+      const reply = await call('get', '/api/products/:ean/review-state', { ean });
+      expect((reply.body?.evidence as { attribute_code: string }[]).map((item) => item.attribute_code)).toEqual([
+        'weight',
+      ]);
+    });
+  });
+
   describe('PUT /api/products/:ean/review', () => {
     it('answers 400 REASON_REQUIRED for a rejection without a known reasonCode, or OTHER without a note', async () => {
       const ean = await product();
@@ -915,6 +936,24 @@ describe.skipIf(!enabled)('review domain on Postgres', () => {
           eventId: expect.stringMatching(/^\d+$/),
         },
       ]);
+    });
+
+    it('splits on the microsecond: an edit 400 µs before the publication, in the same millisecond, is not "since"', async () => {
+      const ean = await product({ attributes: [{ code: 'material', value: 'plastic' }, { code: 'color' }] });
+      // published at .123900; one edit at .123500 (before it) and one at .123950 (after it): all in millisecond .123
+      await pool.query(
+        `INSERT INTO ${R}.publication (ean, run_id, decision_updated_at, published_at)
+         VALUES ($1, 'run-1', NOW(), TIMESTAMPTZ '2026-12-01 10:00:00.123900+00')`,
+        [ean]
+      );
+      await pool.query(
+        `INSERT INTO ${A}.audit_event (product_ean, event_type, field_key, before_value, after_value, actor, created_at)
+         VALUES ($1, 'ATTRIBUTE_OVERRIDDEN', 'attribute.material', NULL, 'steel', 'rita@x.com', TIMESTAMPTZ '2026-12-01 10:00:00.123500+00'),
+                ($1, 'ATTRIBUTE_OVERRIDDEN', 'attribute.color', NULL, 'red', 'rita@x.com', TIMESTAMPTZ '2026-12-01 10:00:00.123950+00')`,
+        [ean]
+      );
+      const reply = await diff(ean);
+      expect((reply.body?.changes as { attribute: string }[]).map((change) => change.attribute)).toEqual(['color']);
     });
 
     it('uses the AI value as "before" when the first edit after the publication replaced it', async () => {
