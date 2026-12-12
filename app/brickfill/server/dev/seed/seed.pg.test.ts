@@ -63,7 +63,9 @@ describe.skipIf(!enabled)('fixture seed on Postgres', () => {
   it('seeds the core layer on an empty database and skips the layers whose tables do not exist yet', async () => {
     const report = await run();
     expect(report.find((layer) => layer.id === 'core')).toEqual({ id: 'core', status: 'applied' });
-    for (const id of ['workflow', 'team', 'review', 'runs', 'images', 'signals']) {
+    // the images tables come with the results baseline (the load step creates them), so that layer applies at once
+    expect(report.find((layer) => layer.id === 'images')).toEqual({ id: 'images', status: 'applied' });
+    for (const id of ['workflow', 'team', 'review', 'runs', 'signals']) {
       expect(
         report.find((layer) => layer.id === id),
         id
@@ -126,7 +128,7 @@ describe.skipIf(!enabled)('fixture seed on Postgres', () => {
       ['team', 'applied'],
       ['review', 'applied'],
       ['runs', 'applied'],
-      ['images', 'applied'],
+      ['images', 'already'],
       ['signals', 'applied'],
     ]);
     expect(await count(`${schemas.app.sql}.team_member`)).toBe(3);

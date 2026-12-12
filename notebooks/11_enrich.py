@@ -11,6 +11,9 @@
 # MAGIC claims the items the app queued (highest priority first). Every run records its items in the app's work queue, so
 # MAGIC the Runs screen shows each product's stage and failure code, and ends before any paid call when the monthly
 # MAGIC credit budget of the app is spent.
+# MAGIC
+# MAGIC `collect_images` (default `true`): also extracts the image candidates from the pages already captured (free: no
+# MAGIC request, no credit) and writes them to Delta for the `images` task; the model's own image list becomes a hint.
 # COMMAND ----------
 
 # The job code lives in ../src (synced with the bundle); no wheel is built or installed.
@@ -52,6 +55,7 @@ dbutils.widgets.text("content_language", "en")
 dbutils.widgets.text("catalog_language", "")
 dbutils.widgets.text("content_profile", "default")
 dbutils.widgets.text("market", "")
+dbutils.widgets.text("collect_images", "true")
 
 catalog = dbutils.widgets.get("catalog")
 schema = dbutils.widgets.get("schema")
@@ -84,6 +88,7 @@ content_language = dbutils.widgets.get("content_language").strip() or "en"
 catalog_language = dbutils.widgets.get("catalog_language").strip()
 content_profile = dbutils.widgets.get("content_profile").strip() or "default"
 market = dbutils.widgets.get("market").strip().upper()
+collect_images = dbutils.widgets.get("collect_images").strip().lower() != "false"
 
 namespace = f"`{catalog}`.`{schema}`"
 
@@ -181,6 +186,7 @@ from brickfill.pdf_ocr import SparkDocumentParser
 from brickfill.secrets import firecrawl_api_key
 
 started_at = datetime.now(UTC).replace(tzinfo=None)
+image_rows: dict = {}
 with guarded(tracker):
     firecrawl_key = firecrawl_api_key(dbutils, catalog=secret_catalog, schema=secret_schema, key=firecrawl_secret_key)
     outcomes = research(
@@ -202,6 +208,8 @@ with guarded(tracker):
         dismiss_overlays=dismiss_overlays,
         focus_max_credits=focus_max_credits,
         tracker=tracker,
+        collect_images=collect_images,
+        image_rows=image_rows,
     )
 success_count = sum(1 for _seed, result, _issues, _error in outcomes if result)
 print(f"Run {run_id}: {success_count}/{len(seeds)} products researched")
@@ -216,7 +224,7 @@ print(f"Run {run_id}: {success_count}/{len(seeds)} products researched")
 
 from brickfill.enrich import build_rows
 
-rows = build_rows(outcomes, run_id, resolver.by_ean)
+rows = build_rows(outcomes, run_id, resolver.by_ean, image_rows)
 print({table: len(table_rows) for table, table_rows in rows.items()})
 
 # COMMAND ----------
