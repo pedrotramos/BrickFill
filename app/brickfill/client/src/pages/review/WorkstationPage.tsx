@@ -277,7 +277,7 @@ export function WorkstationPage() {
 
       <IdentityStrip
         aside={
-          <div className="flex flex-wrap items-center justify-end gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
             <QueueBar
               next={work.queue.next}
               previous={work.queue.previous}
@@ -435,31 +435,36 @@ export function WorkstationPage() {
         </TabsContent>
       </Tabs>
 
-      <DecisionBar
-        approveRef={approveRef}
-        blockerText={blockerText}
-        blockers={work.blockers}
-        busy={work.pending === 'approve' || work.pending === 'reject' || work.pending === 'undo' ? work.pending : null}
-        error={work.actionError}
-        gate={gate}
-        nextRef={nextRef}
-        reject={{
-          open: work.rejecting.open,
-          onOpenChange: work.rejecting.setOpen,
-          draft: work.rejecting.draft,
-          onDraftChange: work.rejecting.setDraft,
-          onSubmit: () => void work.reject(),
-          error: work.rejecting.error,
-          disabled: !work.capabilities.decide || !work.bundle,
-        }}
-        result={work.result}
-        skipDisabled={!work.queue.context || work.queue.progress === null}
-        onApprove={approveOrExplain}
-        onJump={jump}
-        onNext={() => work.goTo(work.result?.next?.ean ?? null)}
-        onSkip={work.skip}
-        onUndo={() => void work.undo()}
-      />
+      {/* on small screens the decision stays at the bottom of the viewport (Fitts: the thumb), above the tab bar */}
+      <div className="sticky bottom-[var(--sticky-bottom)] z-20 -mx-4 bg-background/95 px-4 py-2 backdrop-blur md:-mx-8 md:px-8 lg:static lg:m-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+        <DecisionBar
+          approveRef={approveRef}
+          blockerText={blockerText}
+          blockers={work.blockers}
+          busy={
+            work.pending === 'approve' || work.pending === 'reject' || work.pending === 'undo' ? work.pending : null
+          }
+          error={work.actionError}
+          gate={gate}
+          nextRef={nextRef}
+          reject={{
+            open: work.rejecting.open,
+            onOpenChange: work.rejecting.setOpen,
+            draft: work.rejecting.draft,
+            onDraftChange: work.rejecting.setDraft,
+            onSubmit: () => void work.reject(),
+            error: work.rejecting.error,
+            disabled: !work.capabilities.decide || !work.bundle,
+          }}
+          result={work.result}
+          skipDisabled={!work.queue.context || work.queue.progress === null}
+          onApprove={approveOrExplain}
+          onJump={jump}
+          onNext={() => work.goTo(work.result?.next?.ean ?? null)}
+          onSkip={work.skip}
+          onUndo={() => void work.undo()}
+        />
+      </div>
 
       <ConflictDialog
         conflict={work.conflict?.info ?? null}

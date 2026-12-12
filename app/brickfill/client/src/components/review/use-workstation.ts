@@ -494,7 +494,8 @@ export function useWorkstation(ean: string) {
         next: following,
         reviewed: decided ? decided.done.length : 1,
       });
-      await refreshReview().catch(() => undefined);
+      // read the new event and state in the background: the lock is free at once, and an Undo waits for it (settling)
+      void refreshReview().catch(() => undefined);
     });
 
   const approve = () => decide({ kind: 'approve' });

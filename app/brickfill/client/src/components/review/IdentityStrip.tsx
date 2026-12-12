@@ -116,7 +116,7 @@ export function IdentityStrip({
           </div>
         </div>
       </div>
-      {aside ? <div className="flex shrink-0 flex-col items-end gap-2">{aside}</div> : null}
+      {aside ? <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:items-end">{aside}</div> : null}
     </header>
   );
 }
