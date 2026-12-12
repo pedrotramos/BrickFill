@@ -33,6 +33,8 @@ const CLIENT_CALLS: Record<string, number> = {
   product_issues: 1,
   product_list: 1,
 };
+/** The number of calls, pinned on its own: the per-key counts above must add up to it, and the scan must find it. */
+const CLIENT_CALL_TOTAL = 14;
 const withoutComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 /**
@@ -58,6 +60,16 @@ function clientUses(): { keys: string[]; dynamic: string[] } {
   return { keys: keys.sort(), dynamic };
 }
 const keysUsedByTheClient = () => [...new Set(clientUses().keys)];
+
+/** Call sites of the hook (`useCatalogQuery(` or `useCatalogQuery<...>(`), whatever their arguments, definition aside. */
+function countCallSites(): number {
+  let count = 0;
+  for (const file of sourceFiles(clientRoot)) {
+    const source = withoutComments(readFileSync(file, 'utf8'));
+    count += [...source.matchAll(/(?<!function\s+)\buseCatalogQuery\s*(?:<[^()]*>)?\s*\(/g)].length;
+  }
+  return count;
+}
 
 function mount(rows: Record<string, unknown>[] = []) {
   const calls: { text: string; params: unknown[] }[] = [];
@@ -100,7 +112,27 @@ describe('the old query endpoint', () => {
     const counts: Record<string, number> = {};
     for (const key of keys) counts[key] = (counts[key] ?? 0) + 1;
     expect(counts).toEqual(CLIENT_CALLS);
-    expect(keys).toHaveLength(Object.values(CLIENT_CALLS).reduce((sum, n) => sum + n, 0));
+    // three numbers that must agree: the pinned total, the sum of the pinned per-key counts, and a second scan that
+    // counts call sites without reading their arguments
+    expect(Object.values(CLIENT_CALLS).reduce((sum, n) => sum + n, 0)).toBe(CLIENT_CALL_TOTAL);
+    expect(keys).toHaveLength(CLIENT_CALL_TOTAL);
+    expect(countCallSites()).toBe(CLIENT_CALL_TOTAL);
+  });
+
+  it('ignores comments, trailing ones included, and keeps // inside string literals', () => {
+    const code = [
+      "const a = useCatalogQuery('product_list', p); // useCatalogQuery('product_list', NO_PARAMETERS)",
+      "const url = 'https://example.com/x'; const b = useCatalogQuery('category_tree', p);",
+      "const t = `a//b`; /* useCatalogQuery('issue_codes', p) */ const r = /\\/\\//;",
+      "// useCatalogQuery('catalog_overview', p)",
+    ].join('\n');
+    const stripped = withoutComments(code);
+    expect(stripped.match(/useCatalogQuery/g)).toHaveLength(2);
+    expect(stripped).toContain("'https://example.com/x'");
+    expect(stripped).toContain('`a//b`');
+    expect(stripped).not.toContain('NO_PARAMETERS');
+    expect(stripped).not.toContain('issue_codes');
+    expect(stripped).not.toContain('catalog_overview');
   });
 
   it('only the query hook reads the endpoint: no other client code builds a /api/lakebase-query URL', () => {
