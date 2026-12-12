@@ -2,24 +2,34 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
 export const COLOR = { code: 'color', name: 'Color', original: 'White' } as const;
 
-export async function openProduct(page: Page, ean: string): Promise<void> {
-  await page.goto(`/review/${ean}`);
-  // The server limits reads (300 a minute, refilled continuously) and in fixture mode the limit is counted per address
-  // (the dev identity comes after it), so a long run can be told to wait: that is the limiter working, not a defect.
+/**
+ * Waits for a screen to be on the page, and rides out the server's rate limit: reads are limited to 300 a minute,
+ * refilled continuously, and in fixture mode the limit is counted per address (the dev identity comes after it), so a
+ * long run can be told to wait. That is the limiter working, not a defect.
+ */
+export async function waitForScreen(page: Page, testId: string): Promise<void> {
   const throttled = page.getByText('Too many requests in a short time');
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const state = await Promise.race([
       page
-        .getByTestId('workstation')
+        .getByTestId(testId)
         .waitFor({ timeout: 15_000 })
         .then(() => 'ready' as const),
-      throttled.waitFor({ timeout: 15_000 }).then(() => 'throttled' as const),
+      throttled
+        .first()
+        .waitFor({ timeout: 15_000 })
+        .then(() => 'throttled' as const),
     ]).catch(() => 'timeout' as const);
     if (state !== 'throttled') break;
     await page.waitForTimeout(10_000);
     await page.getByRole('button', { name: 'Try again' }).click();
   }
-  await expect(page.getByTestId('workstation')).toBeVisible();
+  await expect(page.getByTestId(testId)).toBeVisible();
+}
+
+export async function openProduct(page: Page, ean: string): Promise<void> {
+  await page.goto(`/review/${ean}`);
+  await waitForScreen(page, 'workstation');
   await expect(page.getByTestId('decision-bar')).toBeVisible();
 }
 

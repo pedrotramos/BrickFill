@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { PRODUCTS, USERS } from '../support/fixture';
-import { approve, clearValues, openProduct, selectAttribute } from '../support/review';
+import { approve, clearValues, openProduct, selectAttribute, waitForScreen } from '../support/review';
 
 /**
  * The review workstation (FE-4): "To check" first, the keyboard path, Approve with visible blockers, reject with a
@@ -173,6 +173,7 @@ test.describe('looking', () => {
     await openProduct(page, PRODUCTS.keyboard.ean);
     const before = await page.getByTestId('queue-position').innerText();
     await page.reload();
+    await waitForScreen(page, 'workstation');
     await expect(page.getByTestId('queue-position')).toHaveText(before);
   });
 
@@ -202,5 +203,18 @@ test.describe('looking', () => {
     await page.getByTestId('review-start').click();
     await expect(page).toHaveURL(/\/review\/\d+/);
     await expect(page.getByTestId('queue-position')).toContainText('Queue 1 of');
+  });
+
+  test('a product that was never enriched says so instead of "not found"', async ({ page, request }) => {
+    const list = await request.get('/api/catalog/products?tab=not_enriched&limit=100');
+    const { rows } = (await list.json()) as {
+      rows: { ean: string; workflow: { flags: { previouslyEnriched: boolean } } }[];
+    };
+    // one that never had a result (a failed earlier run still has something to look at)
+    const never = rows.find((row) => !row.workflow.flags.previouslyEnriched);
+    expect(never).toBeDefined();
+    await page.goto(`/review/${never!.ean}`);
+    await waitForScreen(page, 'workstation-not-enriched');
+    await expect(page.getByTestId('workstation-not-enriched')).toContainText('has not been enriched');
   });
 });

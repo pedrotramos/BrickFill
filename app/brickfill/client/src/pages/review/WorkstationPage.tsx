@@ -173,8 +173,8 @@ export function WorkstationPage() {
       </div>
     );
   }
-  if (!work.product && !work.bundle?.runId && work.row && !work.loadError && !work.queryError) {
-    // the product is in the catalog but has no result to review yet
+  if (work.bundle && !work.bundle.runId && work.row && !work.loadError && !work.queryError) {
+    // the product is in the catalog but has no result to review yet (never enriched)
     return (
       <Empty className="border" data-testid="workstation-not-enriched">
         <EmptyHeader>
