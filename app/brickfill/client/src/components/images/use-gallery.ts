@@ -190,8 +190,9 @@ export function useGallery(ean: string) {
   }, [schedule]);
 
   /**
-   * "Keep mine": the person's order is saved over what changed. It is saved against the gallery's own newest event (read
-   * again here), not the id the 409 body names: the save compares the gallery's id, and the two are not always the same.
+   * "Keep mine": the person's order is saved over what changed, against the gallery's newest event. The 409 body names
+   * the same event now (it once named an older one: the server sorted ids as text), but reading the gallery again is
+   * the safety net: it is exactly the value the save compares.
    */
   const keepMine = useCallback(async () => {
     blockedRef.current = false;

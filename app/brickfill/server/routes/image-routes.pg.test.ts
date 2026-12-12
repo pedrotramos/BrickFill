@@ -526,12 +526,14 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
       expect(Number(newest)).toBeGreaterThanOrEqual(100000);
       expect((await list(ean)).body?.set).toMatchObject({ lastEventId: newest });
 
-      const refused = await putSet(ean, [{ id: a!, selected: true, position: 1 }], { expectedEventId: stale });
+      const mine = [
+        { id: a!, selected: true, position: 1 },
+        { id: b!, selected: true, position: 2 },
+      ];
+      const refused = await putSet(ean, mine, { expectedEventId: stale });
       expect(refused.status).toBe(409);
       expect(refused.body?.conflict?.latestEventId).toBe(newest);
-      const retried = await putSet(ean, [{ id: a!, selected: true, position: 1 }], {
-        expectedEventId: refused.body?.conflict?.latestEventId,
-      });
+      const retried = await putSet(ean, mine, { expectedEventId: refused.body?.conflict?.latestEventId });
       expect(retried.status).toBe(200);
     });
 
