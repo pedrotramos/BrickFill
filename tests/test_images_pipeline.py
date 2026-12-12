@@ -477,6 +477,163 @@ def test_a_product_without_any_usable_image_gets_the_required_image_issue(tmp_pa
     assert [(r["issue_code"], r["severity"]) for r in store.issues] == [("NO_IMAGE_CANDIDATE", "ERROR")]
 
 
+# --- QA round 1: the marker is the last write, the cost model is pinned, the stored result is rescored ------------
+
+
+class Crash(RuntimeError):
+    pass
+
+
+class CrashyStore(MemoryImageStore):
+    """Fails the ``fail_at``-th write (1-based) of the product, like a task killed between two Delta appends."""
+
+    def __init__(self, fail_at: int | None = None) -> None:
+        super().__init__()
+        self.fail_at = fail_at
+        self.writes = 0
+
+    def _tick(self) -> None:
+        self.writes += 1
+        if self.writes == self.fail_at:
+            raise Crash
+
+    def append_images(self, images):
+        self._tick()
+        super().append_images(images)
+
+    def append_issues(self, issues):
+        self._tick()
+        super().append_issues(issues)
+
+    def append_enrichment(self, row):
+        self._tick()
+        super().append_enrichment(row)
+
+    def append_set(self, image_set):
+        self._tick()
+        super().append_set(image_set)
+
+
+def _seed_enrichment(store: MemoryImageStore, rules, *, deferred_issues=True):
+    """The row and the issues the enrich task wrote for the product, with collect_images on (image issues deferred)."""
+    from conftest import make_result
+
+    from brickfill.quality import enrichment_status, quality_score, validate_enrichment
+
+    result = make_result()
+    seed = SimpleNamespace(
+        ean=EAN, brand="Acme", source_title="x", department="", category="Tools", subcategory="Drills"
+    )
+    issues = validate_enrichment(seed, result, [], rules, images_deferred=True)
+    store.enrichments.append(
+        {
+            "run_id": RUN,
+            "ean": EAN,
+            "generated_title": result.generated_title,
+            "quality_score": quality_score(result, issues),
+            "status": enrichment_status(issues),
+            "result_json": result.json_for_storage(),
+            "created_at": datetime(2026, 12, 12, 8, 0, tzinfo=UTC),
+            "prompt_version": "brickfill-v1",
+        }
+    )
+    store.issues.extend(
+        {
+            "run_id": RUN,
+            "ean": EAN,
+            "issue_code": i.code,
+            "severity": i.severity.value,
+            "field": i.field,
+            "message": i.message,
+            "created_at": datetime(2026, 12, 12, 8, 0, tzinfo=UTC),
+            "params_json": json.dumps(i.params),
+        }
+        for i in issues
+    )
+    return result, seed
+
+
+@pytest.mark.parametrize("fail_at", [1, 2, 3, 4])
+def test_a_crash_between_any_two_writes_is_repaired_with_one_set_of_rows(tmp_path, fail_at):
+    from brickfill.content.loader import default_rules
+
+    rules = default_rules()
+    low = "https://cdn.example.com/img/low.jpg"
+    store = CrashyStore(fail_at)
+    store.add(candidate_rows(EAN, RUN, _candidates([low]), now=NOW))
+    _seed_enrichment(store, rules)
+    pipeline, _ = _pipeline(tmp_path, store, Fetcher({low: gen.medium(800)}), VisionStub())
+    with pytest.raises(Crash):
+        pipeline.run(RUN, [ProductInput(EAN, FACTS, rules)])
+    if fail_at < 4:
+        assert store.sets == []  # the marker is the very last write: nothing says "done" yet
+    store.fail_at = None
+    pipeline.run(RUN, [ProductInput(EAN, FACTS, rules)])
+    pipeline.run(RUN, [ProductInput(EAN, FACTS, rules)])  # and idempotent afterwards
+    outcome_rows = [r for r in store.images if r["status"] != "CANDIDATE"]
+    assert len(outcome_rows) == 1 and len(store.sets) == 1
+    image_issues = [r["issue_code"] for r in store.issues if r["issue_code"].startswith("IMAGE_")]
+    assert image_issues == ["IMAGE_RESOLUTION"]
+    assert len(store.enrichments) == 2  # the original and exactly one corrected version
+
+
+@pytest.mark.parametrize(("count", "calls"), [(1, 1), (8, 1), (9, 3), (12, 3)])
+def test_the_number_of_scoring_calls_per_product_is_pinned(tmp_path, count, calls):
+    """The cost model: one call up to 8 images, batches of 4 above that (design 4.10, IMG-3)."""
+    import random
+
+    from PIL import Image
+
+    def distinct(i: int) -> bytes:
+        small = Image.frombytes("RGB", (60, 60), random.Random(100 + i).randbytes(60 * 60 * 3))
+        return gen.jpeg(small.resize((1200, 1200), Image.Resampling.NEAREST))
+
+    urls = [URL.format(f"n{i}") for i in range(count)]
+    store = _store(urls)
+    stub = VisionStub()
+    pipeline, _ = _pipeline(tmp_path, store, Fetcher({u: distinct(i) for i, u in enumerate(urls)}), stub)
+    pipeline.run(RUN, [ProductInput(EAN, FACTS)])
+    assert len(stub.scoring) == calls
+    assert sum(len(_image_parts(c)) for c in stub.scoring) == count
+
+
+def test_a_measured_error_lowers_the_stored_score_and_status_like_the_old_path(tmp_path):
+    from brickfill.content.loader import default_rules
+    from brickfill.quality import enrichment_status, quality_score, validate_enrichment
+
+    rules = default_rules()
+    store = MemoryImageStore()  # no candidate at all: NO_IMAGE_CANDIDATE (ERROR, the profile requires images)
+    result, seed = _seed_enrichment(store, rules)
+    assert store.enrichments[0]["status"] == "ENRICHED"
+    pipeline, _ = _pipeline(tmp_path, store, Fetcher({}), VisionStub())
+    pipeline.run(RUN, [ProductInput(EAN, FACTS, rules)])
+    old_path = validate_enrichment(seed, result, [], rules, measured_images=[])
+    latest = max(store.enrichments, key=lambda r: r["created_at"])
+    assert latest["status"] == enrichment_status(old_path) == "REVIEW_REQUIRED"
+    assert latest["quality_score"] == quality_score(result, old_path) < store.enrichments[0]["quality_score"]
+    assert latest["created_at"] > store.enrichments[0]["created_at"]  # the catalog view takes the newest row
+    assert latest["result_json"] == store.enrichments[0]["result_json"]
+    before = len(store.enrichments)
+    pipeline.run(RUN, [ProductInput(EAN, FACTS, rules)])
+    assert len(store.enrichments) == before
+
+
+def test_a_product_whose_image_issues_change_nothing_gets_no_corrected_row(tmp_path):
+    from brickfill.content.loader import default_rules
+
+    rules = default_rules()
+    store = _store([URL.format("front")])
+    _seed_enrichment(store, rules)
+    pipeline, _ = _pipeline(tmp_path, store, Fetcher(BODIES), VisionStub())
+    pipeline.run(RUN, [ProductInput(EAN, FACTS, rules)])
+    assert len(store.enrichments) == 1  # a clean 1200 px white-background image adds no issue
+
+
+def test_the_catalog_view_reads_the_newest_enrichment_row_of_a_product():
+    # prepare.py needs pyspark at import, so the SQL text is checked in the source
+    assert "PARTITION BY ean ORDER BY created_at DESC" in (ROOT / "src/brickfill/prepare.py").read_text()
+
+
 # --- uploads mode: no network, no model --------------------------------------------------------------------------
 
 
