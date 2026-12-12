@@ -901,7 +901,121 @@ def test_published_sizes_tolerate_malformed_destination_rows():
         {"images_json": '{"path": "x"}'},
         {"images_json": '[{"path": 1}, {"path": "/v/a.jpg", "width": 10, "height": 20}, {"path": "/v/b.jpg"}]'},
     ]
-    assert publish.published_sizes(rows) == {"/v/a.jpg": (10, 20)}
+    # a row without its sha256 (written before the hash was recorded, or edited by hand) is kept with an unknown hash
+    assert publish.published_sizes(rows) == {"/v/a.jpg": (10, 20, None)}
+    with_hash = [{"images_json": publish.json.dumps([{"path": "/v/a.jpg", "width": 1, "height": 2, "sha256": SHA_A}])}]
+    assert publish.published_sizes(with_hash) == {"/v/a.jpg": (1, 2, SHA_A)}
+    bad_hash = [{"images_json": '[{"path": "/v/a.jpg", "width": 1, "height": 2, "sha256": 7}]'}]
+    assert publish.published_sizes(bad_hash) == {"/v/a.jpg": (1, 2, None)}
+
+
+# --- QA FAIL on PR #62: an 8-character name must never let another image's file stand in --------------------------
+
+SHA_X = "deadbeef" + "11" * 28
+SHA_Y = "deadbeef" + "22" * 28
+
+
+def test_a_sha8_collision_fails_closed_instead_of_reusing_another_images_file():
+    ean = "7891234567895"
+    first_image = _published(ean, 1, SHA_X[:32], SHA_X)
+    second_image = _published(ean, 1, SHA_Y[:32], SHA_Y)
+    workspace = _Workspace(
+        {
+            f"{EVIDENCE}/{first_image.source_path}": _jpeg(30, 30),
+            f"{EVIDENCE}/{second_image.source_path}": _jpeg(50, 50),
+        }
+    )
+    first = publish.copy_images(workspace, EVIDENCE, PUBLISHED, {ean: _set(ean, "r1", first_image)})
+    path = f"{PUBLISHED}/{ean}/01-deadbeef.jpg"
+    assert workspace.uploads == [path]
+    known = publish.published_sizes([{"images_json": publish.json.dumps(first.rows)}])
+    with pytest.raises(RuntimeError, match="collision"):
+        publish.copy_images(workspace, EVIDENCE, PUBLISHED, {ean: _set(ean, "r2", second_image)}, known_sizes=known)
+    assert workspace.uploads == [path]
+    assert workspace.store[path] == workspace.store[f"{EVIDENCE}/{first_image.source_path}"]
+
+
+def test_a_collision_stops_the_copy_before_any_file_of_the_run_is_written():
+    ean, other = "7891234567895", "7890000000017"
+    taken = _published(ean, 1, SHA_X[:32], SHA_X)
+    colliding = _published(ean, 1, SHA_Y[:32], SHA_Y)
+    fresh = _published(other, 1, SHA_A[:32], SHA_A)
+    path = f"{PUBLISHED}/{ean}/01-deadbeef.jpg"
+    workspace = _Workspace(
+        {
+            path: _jpeg(30, 30),
+            f"{EVIDENCE}/{colliding.source_path}": _jpeg(50, 50),
+            f"{EVIDENCE}/{fresh.source_path}": _jpeg(),
+        }
+    )
+    known = {path: (30, 30, taken.sha256)}
+    # `other` sorts first and needs a copy: still nothing is written, the whole run stops
+    sets = {other: _set(other, "r1", fresh), ean: _set(ean, "r1", colliding)}
+    with pytest.raises(RuntimeError, match="collision"):
+        publish.copy_images(workspace, EVIDENCE, PUBLISHED, sets, known_sizes=known)
+    assert workspace.uploads == []
+
+
+def test_a_published_file_of_unknown_hash_is_reused_only_when_it_is_the_same_file():
+    ean = "7891234567895"
+    image = _published(ean, 1, SHA_X[:32], SHA_X)
+    source = f"{EVIDENCE}/{image.source_path}"
+    path = f"{PUBLISHED}/{ean}/01-deadbeef.jpg"
+    # legacy row (no sha256) with the same size and the same bytes on the Volume: a skip
+    same = _Workspace({source: _jpeg(30, 30), path: _jpeg(30, 30)})
+    report = publish.copy_images(same, EVIDENCE, PUBLISHED, {ean: _set(ean, "r1", image)}, {path: (30, 30, None)})
+    assert (report.copied, report.skipped, same.uploads) == (0, 1, [])
+    assert report.rows[0]["sha256"] == SHA_X and report.rows[0]["width"] == 30
+    # legacy row whose size is not the one of this image: another image's file
+    sized = _Workspace({source: _jpeg(30, 30), path: _jpeg(30, 30)})
+    with pytest.raises(RuntimeError, match="collision"):
+        publish.copy_images(sized, EVIDENCE, PUBLISHED, {ean: _set(ean, "r1", image)}, {path: (99, 99, None)})
+    # no row at all (a crash between the copy and the MERGE) and different bytes on the Volume
+    other = _Workspace({source: _jpeg(30, 30), path: _jpeg(50, 50)})
+    with pytest.raises(RuntimeError, match="collision"):
+        publish.copy_images(other, EVIDENCE, PUBLISHED, {ean: _set(ean, "r1", image)})
+    assert sized.uploads == [] and other.uploads == []
+
+
+def test_duplicate_positions_are_broken_by_image_id_and_renumbered_with_the_cover_first():
+    rows = [
+        _decided("cc" * 16, True, 2),
+        _decided("bb" * 16, True, 2),
+        _decided("dd" * 16, True, 1),
+        _image("aa" * 16, proposed_position=2),
+    ]
+    got = publish.effective_images(rows, require_rights_cleared=False)
+    assert _ids(got) == [(1, "dd" * 16), (2, "aa" * 16), (3, "bb" * 16), (4, "cc" * 16)]
+    assert _ids(publish.effective_images(list(reversed(rows)), require_rights_cleared=False)) == _ids(got)
+
+
+def test_a_twelve_image_set_goes_through_ordering_renumbering_names_copy_and_images_json():
+    ean = "7891234567895"
+    ids = [f"{n:02x}" * 16 for n in range(1, 13)]  # 0101..., 0202..., ... 0c0c...
+    # stored positions 120, 110, ..., 10: the last id is the cover
+    rows = [
+        _decided(image_id, True, (12 - index) * 10, sha256=image_id * 2, role="SIDE" if index % 2 else "FRONT")
+        for index, image_id in enumerate(ids)
+    ]
+    images = publish.effective_images(rows, require_rights_cleared=False)
+    expected_order = list(reversed(ids))
+    assert _ids(images) == [(n, image_id) for n, image_id in enumerate(expected_order, start=1)]
+    workspace = _Workspace({f"{EVIDENCE}/{image.source_path}": _jpeg(20 + n, 20 + n) for n, image in enumerate(images)})
+    report = publish.copy_images(workspace, EVIDENCE, PUBLISHED, {ean: _set(ean, "r1", *images)})
+    names = [f"{PUBLISHED}/{ean}/{n:02d}-{image_id[:8]}.jpg" for n, image_id in enumerate(expected_order, start=1)]
+    assert names[0].endswith("/01-0c0c0c0c.jpg") and names[11].endswith("/12-01010101.jpg")
+    assert workspace.uploads == names
+    assert (report.copied, report.skipped) == (12, 0)
+    assert [(row["position"], row["path"], row["sha256"]) for row in report.rows] == [
+        (n, names[n - 1], image_id * 2) for n, image_id in enumerate(expected_order, start=1)
+    ]
+    assert [row["width"] for row in report.rows] == [20 + n for n in range(12)]
+    assert len({row["images_version"] for row in report.rows}) == 1
+    # what the destination will list round-trips into the next run's index, which then copies nothing
+    known = publish.published_sizes([{"images_json": publish.json.dumps(report.rows)}])
+    assert list(known) == names and all(known[path][2] == row["sha256"] for path, row in zip(names, report.rows))
+    again = publish.copy_images(workspace, EVIDENCE, PUBLISHED, {ean: _set(ean, "r1", *images)}, known_sizes=known)
+    assert (again.copied, again.skipped) == (0, 12) and again.rows == report.rows
 
 
 def test_run_copies_the_images_of_the_published_products_before_the_merge_and_only_theirs(monkeypatch):
