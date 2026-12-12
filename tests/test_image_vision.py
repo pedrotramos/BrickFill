@@ -652,6 +652,88 @@ def test_the_same_key_in_different_objects_is_not_a_duplicate():
     assert set(result.scores) == {"img0", "img1"}
 
 
+# --- non-standard JSON constants and other decode errors (QA FAIL round 3 on PR #47) -----------------------------
+
+CONSTANTS = ["NaN", "Infinity", "-Infinity"]
+
+
+@pytest.mark.parametrize("mode", ["tolerant", "strict"])
+@pytest.mark.parametrize("constant", CONSTANTS)
+def test_a_non_standard_constant_in_the_images_list_fails_the_batch(mode, constant):
+    raw = '{"images":[' + constant + "," + _dumps(_item(0)) + "," + _dumps(_item(1)) + "]}"
+    result = _score(Stub(lambda c, n: raw), _settings(parse_mode=mode, repair_attempts=0), FACTS, _images(2))
+    assert result.scores == {} and set(result.failed) == {"img0", "img1"}
+
+
+@pytest.mark.parametrize("mode", ["tolerant", "strict"])
+@pytest.mark.parametrize("constant", CONSTANTS)
+def test_a_non_standard_constant_as_the_whole_document_fails_the_batch(mode, constant):
+    result = _score(Stub(lambda c, n: constant), _settings(parse_mode=mode, repair_attempts=0), FACTS, _images(1))
+    assert result.scores == {} and result.failed == {"img0": "IMG_VISION_FAILED"}
+
+
+@pytest.mark.parametrize("mode", ["tolerant", "strict"])
+@pytest.mark.parametrize("constant", CONSTANTS)
+@pytest.mark.parametrize("where", ["confidence", "index"])
+def test_a_non_standard_constant_inside_an_item_fails_the_whole_batch(mode, constant, where):
+    item0 = _dumps(_item(0))
+    if where == "confidence":
+        item0 = item0.replace('"confidence":0.0', '"confidence":' + constant, 1)
+    else:
+        item0 = item0.replace('"index":0', '"index":' + constant, 1)
+    raw = '{"images":[' + item0 + "," + _dumps(_item(1)) + "]}"
+    result = _score(Stub(lambda c, n: raw), _settings(parse_mode=mode, repair_attempts=0), FACTS, _images(2))
+    assert result.scores == {} and set(result.failed) == {"img0", "img1"}
+
+
+@pytest.mark.parametrize("constant", CONSTANTS)
+def test_a_non_standard_constant_in_the_repair_answer_fails_the_batch(constant):
+    item0 = _dumps(_item(0)).replace('"confidence":0.0', '"confidence":' + constant, 1)
+
+    def answer(call, n):
+        return "not json" if n == 1 else '{"images":[' + item0 + "," + _dumps(_item(1)) + "]}"
+
+    stub = Stub(answer)
+    result = _score(stub, _settings(repair_attempts=1), FACTS, _images(2))
+    assert len(stub.calls) == 2
+    assert result.scores == {} and set(result.failed) == {"img0", "img1"}
+
+
+@pytest.mark.parametrize("mode", ["tolerant", "strict"])
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "[" * 100_000 + "]" * 100_000,  # deep nesting: RecursionError inside the decoder
+        '{"images":' + "[" * 100_000 + "]" * 100_000 + "}",
+        '{"images":[' + "{" * 50_000,  # truncated
+        '{"images":[1,]}',  # trailing comma
+        "{'images': []}",  # single quotes
+        '{"images":[0x1F]}',  # hex literal
+        '{"images":["\\x41"]}',  # invalid escape
+        '{"images":[1e999999]}',  # overflows to inf without parse_constant: rejected as not a finite number
+    ],
+    ids=["deep", "deep_images", "truncated", "trailing_comma", "single_quotes", "hex", "bad_escape", "overflow"],
+)
+def test_no_decode_error_escapes_score_images_and_every_image_fails(mode, raw):
+    result = _score(Stub(lambda c, n: raw), _settings(parse_mode=mode, repair_attempts=0), FACTS, _images(2))
+    assert result.scores == {} and set(result.failed) == {"img0", "img1"}
+
+
+@pytest.mark.parametrize("mode", ["tolerant", "strict"])
+@pytest.mark.parametrize("number", ["1e999", "-1e999"])
+def test_a_number_that_overflows_to_infinity_inside_an_item_fails_the_whole_batch(mode, number):
+    item0 = _dumps(_item(0)).replace('"confidence":0.0', '"confidence":' + number, 1)
+    raw = '{"images":[' + item0 + "," + _dumps(_item(1)) + "]}"
+    result = _score(Stub(lambda c, n: raw), _settings(parse_mode=mode, repair_attempts=0), FACTS, _images(2))
+    assert result.scores == {} and set(result.failed) == {"img0", "img1"}
+
+
+def test_a_lone_surrogate_escape_is_accepted_like_python_does():
+    item = _dumps(_item(0)).replace('"notes":"clean studio shot"', '"notes":"\\ud800 note"')
+    result = _score(Stub(lambda c, n: '{"images":[' + item + "]}"), _settings(), FACTS, _images(1))
+    assert set(result.scores) == {"img0"}
+
+
 def test_injected_keys_inside_an_item_fail_that_item():
     poisoned = _item(0, verdict="GOOD", selected=True, proposed_position=1, notes=INJECTION)
     result = _score(Stub(lambda c, n: json.dumps({"images": [poisoned, _item(1)]})), _settings(), FACTS, _images(2))
