@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import {
   Alert,
   AlertDescription,
@@ -38,8 +38,7 @@ import { useWorkstation } from '../../components/review/use-workstation';
 import { approveGate, blockerJump, type BlockerView } from '../../lib/decision';
 import { useShortcuts } from '../../lib/shortcuts';
 import { ImagesStep } from './ImagesStep';
-
-type Step = 'content' | 'images';
+import { ownsValueKeys, stepFromParams, withStep, type Step } from '../../components/review/workstation-step';
 
 /**
  * The review workstation (ui-spec §4.5.2), one product at a time: identity strip, the Content and Images steps, the
@@ -64,7 +63,10 @@ export function WorkstationPage() {
     };
   }, [wide, barHeight]);
 
-  const [step, setStep] = useState<Step>('content');
+  // the step is in the address (?step=images), so a link opens it and a reload keeps it
+  const [searchParams, setSearchParams] = useSearchParams();
+  const step = stepFromParams(searchParams);
+  const setStep = (next: Step) => setSearchParams((current) => withStep(current, next), { replace: true });
   const [picked, setSelected] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -152,7 +154,8 @@ export function WorkstationPage() {
   useShortcuts('workstation', {
     'workstation.next': () => walk(1),
     'workstation.previous': () => walk(-1),
-    'workstation.accept': acceptSelected,
+    // A, E and R act on the value in focus: only the Content step owns them (on Images, A confirms the images)
+    ...(ownsValueKeys(step) ? { 'workstation.accept': acceptSelected } : {}),
     'workstation.edit': () => {
       if (!decided && step === 'content' && selectedView && work.capabilities.act) {
         if (!wide) setSheetOpen(true);
@@ -160,7 +163,7 @@ export function WorkstationPage() {
       }
     },
     'workstation.clear': () => {
-      if (!decided && !work.decidedElsewhere && selected && work.capabilities.act) work.clearing.start(selected);
+      if (ownsValueKeys(step) && !decided && !work.decidedElsewhere && selected && work.capabilities.act) work.clearing.start(selected);
     },
     'workstation.compare': () => work.compare.setOpen(!work.compare.open),
     'workstation.images': () => setStep('images'),
