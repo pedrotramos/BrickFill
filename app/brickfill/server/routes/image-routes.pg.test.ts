@@ -383,7 +383,7 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
         selectedCount: 0,
         confirmed: false,
         processing: false,
-        required: true,
+        required: false,
         recommendedMin: 3,
         recommendedMax: 5,
       });
@@ -898,6 +898,10 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
 
     it('a FLAGGED image does not count towards the publishable set', async () => {
       const ean = await product();
+      await pool.query(
+        `INSERT INTO ${A}.category_settings (scope, scope_id, overrides, updated_by, updated_by_id)
+         VALUES ('category', 'cat-1', '{"images_required": true, "images_min_images": 1}', 't', 't')`
+      );
       const [a, b] = await gallery(ean);
       await putSet(
         ean,
@@ -1161,7 +1165,12 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
         [JSON.stringify({ images_min_images: minimum, images_required: minimum > 0 })]
       );
 
-    it('a product that never had images and whose rules ask for none has no image blocker', async () => {
+    it('with no rule set (images are not required by default), a product with zero images has no image blocker', async () => {
+      const ean = await product();
+      expect(await blockersOf(ean)).toEqual([]);
+    });
+
+    it('a category that turns the requirement off again has none either', async () => {
       const ean = await product();
       await setMinimum(0);
       expect(await blockersOf(ean)).toEqual([]);
@@ -1217,7 +1226,7 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
       );
       await pool.query(
         `INSERT INTO ${A}.category_settings (scope, scope_id, overrides, updated_by, updated_by_id)
-         VALUES ('category', 'cat-1', '{"images_min_images": 3}', 't', 't')`
+         VALUES ('category', 'cat-1', '{"images_required": true, "images_min_images": 3}', 't', 't')`
       );
       const run = await currentRun(pool, R, ean);
       const { blockers } = await computeBlockers(pool, { S: A, results: R }, ean, run, { approver: 'x@x.com' });

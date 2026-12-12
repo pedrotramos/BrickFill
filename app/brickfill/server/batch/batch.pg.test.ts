@@ -96,14 +96,12 @@ describe.skipIf(!enabled)('guarded batch approval on Postgres', () => {
   const rows = async (text: string, params: unknown[] = []) => (await pool.query(text, params)).rows;
   const newEan = () => `7${String(Date.now() % 1e6).padStart(6, '0')}${String(++counter).padStart(6, '0')}`;
   const newCategory = () => `cat-${tag}-${++counter}`;
-  // the products here have no pictures and the default rules ask for one: these tests are about the batch
-  const NO_IMAGES = { images_required: false };
   const setBatchSetting = async (on: boolean | null) =>
     pool.query(
       `INSERT INTO ${A}.app_settings (id, content_language, overrides, updated_by, updated_by_id)
        VALUES (1, 'en', $1::jsonb, 't', 't')
        ON CONFLICT (id) DO UPDATE SET overrides = EXCLUDED.overrides`,
-      [JSON.stringify(on === null ? NO_IMAGES : { ...NO_IMAGES, batch_enabled: on })]
+      [JSON.stringify(on === null ? {} : { batch_enabled: on })]
     );
 
   interface Options {

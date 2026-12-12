@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { CoreDataset } from '../dataset';
-import { REVIEWER_EMAIL, RUN_CURRENT } from '../dataset';
+import { RUN_CURRENT } from '../dataset';
 import type { Layer } from '../layers';
 import { insertRows } from '../sql';
 
@@ -98,20 +98,11 @@ export const imagesLayer = (core: CoreDataset): Layer => ({
   requires: [
     { schema: 'results', table: 'product_image' },
     { schema: 'results', table: 'product_image_set' },
-    { schema: 'app', table: 'app_settings' },
   ],
   async apply(db, { schemas }) {
     const rows = imageRows(core);
     const columns = Object.keys(rows.images[0]!).filter((column) => !NOT_COLUMNS.has(column));
     await insertRows(db, `${schemas.results.sql}.product_image`, rows.images, columns);
     await insertRows(db, `${schemas.results.sql}.product_image_set`, rows.sets);
-    // The default rules ask for an image before approval, and this catalog has pictures for one product only: the catalog
-    // does not require them. (The spec that shows the rule at work sets it for a subcategory, and takes it away again.)
-    await db.query(
-      `INSERT INTO ${schemas.app.sql}.app_settings (id, content_language, overrides, updated_by, updated_by_id)
-       VALUES (1, 'en', $1::jsonb, $2, 'fixture-user-1')
-       ON CONFLICT (id) DO UPDATE SET overrides = ${schemas.app.sql}.app_settings.overrides || EXCLUDED.overrides`,
-      [JSON.stringify({ images_required: false }), REVIEWER_EMAIL]
-    );
   },
 });
