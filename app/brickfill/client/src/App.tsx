@@ -12,7 +12,7 @@ import { WorkstationPage } from './pages/review/WorkstationPage';
 import { RulesPage } from './pages/rules/RulesPage';
 import { RunsPage } from './pages/RunsPage';
 import { TeamPage } from './pages/TeamPage';
-import { TemplateEditorPage } from './pages/TemplateEditorPage';
+import { TemplateEditorPage } from './pages/rules/TemplateEditorPage';
 
 /** One workstation instance per product: open edits, drafts and filters never carry over to the next product. */
 function WorkstationRoute() {

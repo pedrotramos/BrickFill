@@ -19,24 +19,26 @@ import {
   TableRow,
 } from '@databricks/appkit-ui/react';
 import { AlertCircle, CircleCheck, CirclePause, LayoutTemplate, Lock, Plus } from 'lucide-react';
-import { useTranslation } from '../i18n/react';
-import { ChangeLog, ChangeValue } from '../components/ChangeLog';
-import { PageHeader, RefreshButton } from '../components/PageHeader';
-import { ToneBadge } from '../components/StatusBadge';
-import { errorText } from '../lib/api-errors';
-import { useCatalogQuery } from '../lib/catalog-query';
-import { categoryOptions, type CategoryTreeRow } from '../lib/category-tree';
-import { loadTemplates, type CategoryTemplate, type TemplatesState } from '../lib/editors';
-import { formatDate } from '../lib/formatters';
-import { groupEvents } from '../lib/history';
-import { LEVELS, useTokenLabel } from '../lib/template-tokens';
+import { useTranslation } from '../../i18n/react';
+import { ChangeLog, ChangeValue } from '../../components/ChangeLog';
+import { PageHeader, RefreshButton } from '../../components/PageHeader';
+import { ToneBadge } from '../../components/StatusBadge';
+import { errorText } from '../../lib/api-errors';
+import { useCatalogQuery } from '../../lib/catalog-query';
+import { categoryOptions, type CategoryTreeRow } from '../../lib/category-tree';
+import { loadTemplates, type CategoryTemplate, type TemplatesState } from '../../lib/editors';
+import { formatDate } from '../../lib/formatters';
+import { groupEvents } from '../../lib/history';
+import { LEVELS, useTokenLabel } from '../../lib/template-tokens';
 
 const NO_PARAMETERS = {};
 /** Associations shown in a row before "+N". */
 const SHOWN_ASSOCIATIONS = 2;
 
 /** Content models per product type: title formula, fact-sheet structure and required facts, edited without a PR. */
-export function TemplatesPage() {
+export function TemplatesPage({
+  embedded = false,
+}: { /** Inside the Rules screen, which owns the page title. */ embedded?: boolean } = {}) {
   const { t, i18n } = useTranslation();
   const tokenLabel = useTokenLabel();
   const tree = useCatalogQuery('category_tree', NO_PARAMETERS);
@@ -88,7 +90,7 @@ export function TemplatesPage() {
 
   const newButton = state?.canEdit ? (
     <Button asChild>
-      <Link to="/templates/new">
+      <Link to="/rules/templates/new">
         <Plus aria-hidden className="mr-1 h-4 w-4" />
         {t('templates:new')}
       </Link>
@@ -97,16 +99,18 @@ export function TemplatesPage() {
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6">
-      <PageHeader
-        actions={
-          <>
-            {newButton}
-            <RefreshButton busy={loading} label={t('templates:reload')} onClick={() => void reload()} />
-          </>
-        }
-        description={t('templates:subtitle')}
-        title={t('templates:title')}
-      />
+      {embedded ? null : (
+        <PageHeader
+          actions={
+            <>
+              {newButton}
+              <RefreshButton busy={loading} label={t('templates:reload')} onClick={() => void reload()} />
+            </>
+          }
+          description={t('templates:subtitle')}
+          title={t('templates:title')}
+        />
+      )}
 
       {error ? (
         <Alert variant="destructive">
@@ -168,7 +172,7 @@ export function TemplatesPage() {
                           {/* the name is the row's link; its hit area covers the whole row */}
                           <Link
                             className="font-medium after:absolute after:inset-0 hover:text-primary hover:underline focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
-                            to={`/templates/${encodeURIComponent(template.id)}`}
+                            to={`/rules/templates/${encodeURIComponent(template.id)}`}
                           >
                             {template.name}
                           </Link>
