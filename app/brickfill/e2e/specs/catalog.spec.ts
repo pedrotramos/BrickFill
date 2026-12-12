@@ -76,25 +76,64 @@ test.describe('on a phone (coarse pointer)', () => {
 });
 
 test('a select-all that answers after the filter changed does not leak into the new view', async ({ page }) => {
+  // the answer for "All" (59 matching) is held until the person has moved on, then released
   let release!: () => void;
   const gate = new Promise<void>((resolve) => (release = resolve));
+  let handled!: (at: number) => void;
+  const handlerDone = new Promise<number>((resolve) => (handled = resolve));
+  const holdMs = Number(process.env.E2E_SELECT_ALL_HOLD_MS ?? 0); // a longer hold proves the test waits for it
   await page.route('**/api/catalog/select-all', async (route) => {
-    await gate; // the answer for "All" (59 matching) arrives late
+    await gate;
+    if (holdMs) await new Promise((resolve) => setTimeout(resolve, holdMs));
+    // the page aborts this request when the filter changes; fulfilling an aborted request is a no-op
     await route.continue().catch(() => undefined);
+    handled(Date.now());
   });
 
   await page.goto('/catalog');
   await expect(page.getByTestId('catalog-results')).toBeVisible();
   await page.getByTestId('catalog-select-page').click();
+  const settled = page
+    .waitForEvent('requestfinished', (request) => request.url().endsWith('/api/catalog/select-all'))
+    .then(() => 'finished' as const)
+    .catch(() => 'failed' as const);
+  const failed = page
+    .waitForEvent('requestfailed', (request) => request.url().endsWith('/api/catalog/select-all'))
+    .then(() => 'failed' as const);
   await page.getByTestId('catalog-select-all').click();
 
   // the person moves on to a three-product tab before the answer comes
   await page.getByTestId('catalog-tab-not_enriched').click();
   await expect(page).toHaveURL(/tab=not_enriched/);
   await expect(page.getByTestId('catalog-showing')).toContainText(/of 3 /);
+  const releasedAt = Date.now();
   release();
-  await page.waitForTimeout(500);
+
+  // deterministic: wait until the browser is done with that request (answered, or aborted by the page), then let
+  // React commit whatever it would do with it (two animation frames) before asserting nothing leaked
+  const [outcome, handledAt] = await Promise.all([Promise.race([settled, failed]), handlerDone]);
+  expect(['finished', 'failed']).toContain(outcome);
+  expect(handledAt - releasedAt).toBeGreaterThanOrEqual(holdMs);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
   await expect(page.getByTestId('catalog-scope-banner')).toHaveCount(0);
   await expect(page.getByText(/matching/i)).toHaveCount(0);
+});
+
+test.describe('state tabs on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('fade at the right edge while tabs are hidden, and not at the end', async ({ page }) => {
+    await page.goto('/catalog');
+    const list = page.getByTestId('catalog-tabs').locator('[data-slot="tabs-list"]');
+    await expect(list).toHaveAttribute('data-overflow', 'more');
+    expect(await list.evaluate((node) => getComputedStyle(node).maskImage)).toContain('gradient');
+
+    await list.evaluate((node) => node.scrollTo({ left: node.scrollWidth }));
+    await expect(list).toHaveAttribute('data-overflow', 'end');
+    expect(await list.evaluate((node) => getComputedStyle(node).maskImage)).toBe('none');
+
+    await list.evaluate((node) => node.scrollTo({ left: 0 }));
+    await expect(list).toHaveAttribute('data-overflow', 'more');
+  });
 });

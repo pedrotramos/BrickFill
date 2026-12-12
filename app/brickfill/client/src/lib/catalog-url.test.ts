@@ -10,6 +10,7 @@ import {
   serializeCatalogView,
   toProductsQuery,
   toSelectAllBody,
+  hasMoreToTheRight,
   viewForState,
   withoutFilter,
   type CatalogView,
@@ -213,5 +214,17 @@ describe('viewForState (every Overview number links to a filtered catalog)', () 
 
   it('an unknown state has no link', () => {
     expect(viewForState('FUTURE_STATE')).toBeNull();
+  });
+});
+
+describe('hasMoreToTheRight (the fade of the scrolling state tabs)', () => {
+  it('is true while tabs are hidden past the right edge', () => {
+    expect(hasMoreToTheRight({ scrollLeft: 0, clientWidth: 358, scrollWidth: 734 })).toBe(true);
+    expect(hasMoreToTheRight({ scrollLeft: 300, clientWidth: 358, scrollWidth: 734 })).toBe(true);
+  });
+  it('is false at the end (sub-pixel scroll positions included) and when everything fits', () => {
+    expect(hasMoreToTheRight({ scrollLeft: 376, clientWidth: 358, scrollWidth: 734 })).toBe(false);
+    expect(hasMoreToTheRight({ scrollLeft: 375.4, clientWidth: 358, scrollWidth: 734 })).toBe(false);
+    expect(hasMoreToTheRight({ scrollLeft: 0, clientWidth: 1100, scrollWidth: 1100 })).toBe(false);
   });
 });
