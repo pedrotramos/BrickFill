@@ -332,6 +332,16 @@ describe.skipIf(!enabled)('unified event log on Postgres', () => {
       expect(reply.body!.events![0]!.at).toBe('2026-12-05T12:00:00.123456Z');
     });
 
+    it('finds an event by its id', async () => {
+      const get = call();
+      const first = await get('/api/audit');
+      const wanted = String(first.body!.events![2]!.id);
+      const found = await get('/api/audit', { q: wanted });
+      expect(found.status).toBe(200);
+      expect(found.body!.events!.map((e) => String(e.id))).toContain(wanted);
+      expect(found.body!.events!.length).toBeLessThan(first.body!.events!.length);
+    });
+
     it('filters by actor type, action, object and time', async () => {
       const get = call();
       const system = await get('/api/audit', { actorType: 'SYSTEM' });

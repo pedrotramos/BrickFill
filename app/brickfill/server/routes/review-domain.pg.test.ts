@@ -348,14 +348,27 @@ describe.skipIf(!enabled)('review domain on Postgres', () => {
       ]);
     });
 
+    it('reports the latest audit event as the conflict even when ids cross a digit boundary', async () => {
+      // ids 99999 then 100000: ordered as text the older one would win
+      await pool.query(`SELECT setval(pg_get_serial_sequence('${A}.audit_event', 'id'), 99998)`);
+      await setCriticality('color', 'CRITICAL', 0);
+      await setCriticality('color', 'EDITORIAL', 1);
+      const stale = await setCriticality('color', 'CRITICAL', 1);
+      expect([stale.status, stale.body?.code]).toEqual([409, 'RULE_CONFLICT']);
+      expect(stale.body?.conflict).toMatchObject({
+        latestEventId: '100000',
+        changes: [{ field: 'criticality', before: 'CRITICAL', after: 'EDITORIAL' }],
+      });
+    });
+
     it('answers 409 RULE_CONFLICT with the current revision when someone else saved first', async () => {
       await setCriticality('color', 'CRITICAL', 0);
       const stale = await setCriticality('color', 'EDITORIAL', 0);
       expect([stale.status, stale.body?.code]).toEqual([409, 'RULE_CONFLICT']);
       expect(stale.body?.currentRevision).toBe(1);
       const [latest] = await rows(
-        `SELECT id::text AS id, created_at FROM ${A}.audit_event
-         WHERE event_type = 'CRITICALITY_OVERRIDE_SET' AND object_id = 'sub-1/color' ORDER BY id DESC LIMIT 1`
+        `SELECT e.id::text AS id, e.created_at FROM ${A}.audit_event e
+         WHERE e.event_type = 'CRITICALITY_OVERRIDE_SET' AND e.object_id = 'sub-1/color' ORDER BY e.id DESC LIMIT 1`
       );
       expect(stale.body?.conflict).toEqual({
         latestEventId: latest!.id,

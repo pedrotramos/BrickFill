@@ -1,1 +1,121 @@
-{}
+{
+  "title": "Audit",
+  "subtitle": "Every change in BrickFill: who did it, when, what moved and why. Nothing here can be edited.",
+  "refresh": "Refresh audit",
+  "actor": {
+    "label": "Who",
+    "ALL": "Everyone",
+    "PERSON": "People",
+    "AI": "AI",
+    "SYSTEM": "System",
+    "system": "System",
+    "ai": "AI"
+  },
+  "search": {
+    "label": "Search events",
+    "placeholder": "Product, person or event id",
+    "clear": "Clear search"
+  },
+  "from": "From",
+  "to": "To",
+  "action": "Event type",
+  "allActions": "All events",
+  "clearFilters": "Clear filters",
+  "filters": "Filters",
+  "count_one": "{{count}} event loaded",
+  "count_other": "{{count}} events loaded",
+  "actions": {
+    "REVIEW_UPDATED": "Review updated",
+    "ATTRIBUTE_CHECKED": "Attribute checked",
+    "ATTRIBUTE_OVERRIDDEN": "Attribute edited",
+    "ATTRIBUTE_OVERRIDE_REMOVED": "Edit removed",
+    "TEAM_MEMBER_CHANGED": "Person changed",
+    "TEAM_LIMITS_CHANGED": "Limits changed",
+    "BUDGET_ALERT": "Budget alert",
+    "SETTING_CHANGED": "Rule changed",
+    "ENRICHMENT_REQUESTED": "Enrichment requested",
+    "IMAGE_ORDER_CHANGED": "Photos reordered",
+    "BATCH_APPROVED": "Batch approved"
+  },
+  "event": {
+    "REVIEW_UPDATED": "{{actor}} updated the review of {{product}}",
+    "ATTRIBUTE_CHECKED": "{{actor}} marked {{attribute}} on {{product}} as {{state}}",
+    "ATTRIBUTE_OVERRIDDEN": "{{actor}} edited {{attribute}} on {{product}}",
+    "ATTRIBUTE_OVERRIDE_REMOVED": "{{actor}} removed the edit of {{attribute}} on {{product}}",
+    "TEAM_MEMBER_CHANGED": "{{actor}} changed the access of {{object}}",
+    "TEAM_LIMITS_CHANGED": "{{actor}} changed the workspace limits",
+    "BUDGET_ALERT": "The monthly credit budget reached its alert level",
+    "SETTING_CHANGED": "{{actor}} changed {{field}} in the rules",
+    "ENRICHMENT_REQUESTED": "{{actor}} asked for an enrichment",
+    "ENRICHMENT_END": "An enrichment ended: {{state}}",
+    "IMAGE_ORDER_CHANGED": "{{actor}} reordered the photos of {{product}}",
+    "BATCH_APPROVED": "{{actor}} approved a batch of products",
+    "UNKNOWN": "{{actor}}: {{action}}"
+  },
+  "enrichmentState": {
+    "SUCCEEDED": "it finished",
+    "FAILED": "it failed",
+    "CANCELLED": "it was cancelled",
+    "SKIPPED": "it was skipped",
+    "PARTIAL": "it finished in part"
+  },
+  "checkState": {
+    "ACCEPTED": "accepted",
+    "EDITED": "edited",
+    "CLEARED": "cleared",
+    "TO_CHECK": "to check",
+    "VERIFIED_BY_RULE": "verified by rule"
+  },
+  "row": {
+    "copyId": "Copy event id {{id}}",
+    "copied": "Copied",
+    "exact": "Exact time"
+  },
+  "details": {
+    "changes": "What changed",
+    "before": "Before",
+    "after": "After",
+    "reason": "Reason",
+    "run": "Run",
+    "rule": "Rule",
+    "sample": "Sample checked",
+    "none": "This event records no value change.",
+    "empty": "empty",
+    "photosBefore": "Photo order before",
+    "photosAfter": "Photo order after",
+    "photoNoPreview": "Photo {{id}}",
+    "position": "{{position}}",
+    "batch": "Batch decision",
+    "request": "Request"
+  },
+  "fields": {
+    "alertPercent": "Alert at",
+    "monthlyCreditBudget": "Monthly credit budget",
+    "defaultDailyProductLimit": "Default daily limit",
+    "defaultRoles": "Default roles",
+    "roles": "Roles",
+    "dailyProductLimit": "Daily limit",
+    "active": "Active"
+  },
+  "export": {
+    "csv": "Export CSV",
+    "busy": "Exporting…",
+    "adminOnly": "Only administrators can export the audit log.",
+    "truncated": "The export holds the first {{limit}} events of this filter. Narrow the dates to get the rest.",
+    "done": "Exported with the current filters."
+  },
+  "loadMore": "Show older events",
+  "loadingMore": "Loading…",
+  "end": "That is every event for these filters.",
+  "loadError": "The audit log could not be loaded",
+  "retry": "Try again",
+  "moreError": "The next events could not be loaded.",
+  "empty": {
+    "title": "No events match",
+    "description": "Try other dates, a different event type or a shorter search.",
+    "clear": "Clear filters",
+    "none": "Nothing has been recorded yet",
+    "noneDescription": "Changes to products, rules, people and runs appear here as they happen."
+  },
+  "footer": "Events are append-only and kept for as long as the app is used; nobody can edit or delete them. Times are shown in your time zone."
+}

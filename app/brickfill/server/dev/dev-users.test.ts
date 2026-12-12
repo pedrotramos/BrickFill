@@ -1,6 +1,15 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { reviewer } from '../identity';
-import { DEV_USERS, capabilitiesFor, devIdentityMiddleware, resolveDevUser, setupDevRoutes } from './dev-users';
+import { overrideLimiterKey, rateLimit } from '../security/rate-limit';
+import {
+  DEV_USERS,
+  capabilitiesFor,
+  devIdentityMiddleware,
+  devLimiterKey,
+  installDevLimiterKey,
+  resolveDevUser,
+  setupDevRoutes,
+} from './dev-users';
 
 const req = (headers: Record<string, string | string[]>) => ({
   headers: { ...headers } as Record<string, string | string[] | undefined>,
@@ -139,4 +148,58 @@ describe('setupDevRoutes', () => {
     setupDevRoutes({ server: { extend: (fn: (app: unknown) => void) => fn(app) } } as never, {});
     expect(order).toEqual(['use']);
   });
+});
+
+describe('the rate-limit key in development', () => {
+  afterEach(() => overrideLimiterKey(undefined));
+
+  const asking = (devUser: string | undefined, ip = '10.0.0.1') => {
+    const headers: Record<string, string> = devUser === undefined ? {} : { 'x-dev-user': devUser };
+    return {
+      method: 'POST',
+      path: '/api/enrichment/requests',
+      ip,
+      header: (name: string) => headers[name.toLowerCase()],
+    };
+  };
+  const status = (middleware: ReturnType<typeof rateLimit>, request: ReturnType<typeof asking>) => {
+    let code = 200;
+    const res = { setHeader: () => undefined, status: (c: number) => ((code = c), res), json: () => undefined };
+    middleware(request as never, res as never, () => undefined);
+    return code;
+  };
+  const spend = (middleware: ReturnType<typeof rateLimit>, request: ReturnType<typeof asking>) => {
+    for (let i = 0; i < 10; i += 1) status(middleware, request);
+  };
+
+  it('keys by the fixture user, so each user has a bucket of their own', () => {
+    expect(installDevLimiterKey({ NODE_ENV: 'development' })).toBe(true);
+    const middleware = rateLimit({ now: () => 0 });
+    spend(middleware, asking('admin'));
+    expect(status(middleware, asking('admin'))).toBe(429);
+    expect(status(middleware, asking('reviewer'))).toBe(200);
+    // an alias and the e-mail of the same user share the bucket
+    expect(status(middleware, asking('ana.admin@fixture.example'))).toBe(429);
+  });
+
+  it('falls back to the address when the header is absent, unknown or too long', () => {
+    expect(devLimiterKey({ header: (() => undefined) as never })).toBeUndefined();
+    expect(devLimiterKey({ header: (() => 'ghost') as never })).toBeUndefined();
+    expect(devLimiterKey({ header: (() => 'a'.repeat(5000)) as never })).toBeUndefined();
+    installDevLimiterKey({ NODE_ENV: 'development' });
+    const middleware = rateLimit({ now: () => 0 });
+    spend(middleware, asking('ghost'));
+    expect(status(middleware, asking(undefined))).toBe(429); // the same address
+    expect(status(middleware, asking('ghost', '10.0.0.2'))).toBe(200);
+  });
+
+  it.each(['production', 'test', undefined, 'Development', 'development '])(
+    'is not installed when NODE_ENV is %j',
+    (nodeEnv) => {
+      expect(installDevLimiterKey({ NODE_ENV: nodeEnv })).toBe(false);
+      const middleware = rateLimit({ now: () => 0 });
+      spend(middleware, asking('admin'));
+      expect(status(middleware, asking('reviewer'))).toBe(429);
+    }
+  );
 });
