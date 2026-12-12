@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, TypeVar
 
 from databricks.sdk.runtime import dbutils, spark
@@ -26,10 +27,15 @@ from brickfill.agent import CatalogResearchAgent
 from brickfill.content.loader import EffectiveRules, effective_rules
 from brickfill.errors import safe_exception_message
 from brickfill.failures import Failure, FailureCode, RunCancelled
+from brickfill.images.candidates import MAX_CANDIDATES, extract_candidates, filter_model_hints
+from brickfill.images.models import Candidate, Page
+from brickfill.images.store import candidate_rows, image_schema
 from brickfill.issues import make
 from brickfill.lakebase import connect, pending_review_count
 from brickfill.models import (
+    TIER_RANK,
     AttributeDefinition,
+    ImageCandidate,
     ProductEnrichment,
     ProductSeed,
     Severity,
@@ -38,6 +44,7 @@ from brickfill.models import (
 )
 from brickfill.pdf_evidence import DocumentParser
 from brickfill.quality import quality_score, validate_enrichment
+from brickfill.research import canonicalize_url
 from brickfill.runs import DEFAULT_JOB_MAX_PRODUCTS, RunStore, RunTracker, cap_eans, start_run
 from brickfill.secrets import firecrawl_api_key
 from brickfill.settings import (
@@ -158,6 +165,7 @@ async def _run_one(
     rules: EffectiveRules,
     required_overrides: dict[tuple[str, str], bool] | None = None,
     tracker: RunTracker | None = None,
+    images_deferred: bool = False,
 ) -> tuple[ProductSeed, ProductEnrichment | None, list[ValidationIssue], str | None]:
     """Research one product. With a ``tracker`` it reports SEARCH (sources, pages and the model), CAPTURE (the paid
     screenshots), WRITE (the content is checked against the rules) and VERIFY (the visual checks), and stops between
@@ -174,7 +182,8 @@ async def _run_one(
                 # values on the page that the full screenshot did not show: open their section and capture the window
                 await agent.capture_collector.focus(result)
             await _stage(tracker, seed.ean, "WRITE")
-            issues = validate_enrichment(seed, result, definitions, rules)
+            # with collect_images the images task measures the pictures and appends the IMAGE_* issues of this run
+            issues = validate_enrichment(seed, result, definitions, rules, images_deferred=images_deferred)
             await _stage(tracker, seed.ean, "VERIFY")
             if agent.capture_collector is not None:
                 issues.extend(visual_issues(result))
@@ -531,6 +540,90 @@ class RulesResolver:
         return {"snapshot": self.snapshot.as_dict(), "job_defaults": self.defaults.as_dict(), "resolved": resolved}
 
 
+MAX_PAGE_ARCHIVE_BYTES = 16 * 1024 * 1024
+
+
+def _archived_page(path: str | None) -> dict[str, Any]:
+    """``rawHtml`` and ``markdown`` of a captured page, from the ``source.json`` the capture archived (free: the page
+    was paid for). Anything unreadable gives an empty page: image candidates never fail a product."""
+    if not path:
+        return {}
+    try:
+        with Path(path).open("rb") as source:
+            data = json.loads(source.read(MAX_PAGE_ARCHIVE_BYTES))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def image_candidates(
+    result: ProductEnrichment, collector: Any, *, max_candidates: int = MAX_CANDIDATES
+) -> tuple[list[Candidate], dict[str, dict[str, Any]]]:
+    """Image candidates of one product, extracted from the pages its research already captured (no request, no credit).
+
+    Returns the ranked candidates and what each page's capture knows (title, capture id, time) for their provenance.
+    """
+    cited: dict[str, str] = {}  # canonical url -> best (lowest) tier value of the facts that cite it
+    for fact in result.facts:
+        for evidence in fact.evidence:
+            url = canonicalize_url(str(evidence.url))
+            tier = str(getattr(evidence.source_tier, "value", evidence.source_tier)).lower()
+            if url and (url not in cited or TIER_RANK.get(tier, 99) < TIER_RANK.get(cited[url], 99)):
+                cited[url] = tier
+    pages: list[Page] = []
+    meta: dict[str, dict[str, Any]] = {}
+    for url in dict.fromkeys(str(u) for u in result.research_trace.scraped_urls):
+        page = (getattr(collector, "pages", None) or {}).get(url)
+        if page is None or getattr(page, "error", None) or getattr(page, "pdf", None):
+            continue
+        data = _archived_page(getattr(page, "text_path", None))
+        if not data:
+            continue
+        canonical = canonicalize_url(url)
+        tier = cited.get(canonical or "")
+        pages.append(
+            Page(
+                url=str(getattr(page, "final_url", None) or url),
+                raw_html=data.get("rawHtml") if isinstance(data.get("rawHtml"), str) else None,
+                markdown=data.get("markdown") if isinstance(data.get("markdown"), str) else None,
+                source_tier=TIER_RANK[tier] + 1 if tier in TIER_RANK else None,
+                page_trusted=tier is not None,
+            )
+        )
+        captured_at = getattr(page, "captured_at", None)
+        title = (data.get("metadata") or {}).get("title") if isinstance(data.get("metadata"), dict) else None
+        meta[pages[-1].url] = {
+            "title": title if isinstance(title, str) else None,
+            "capture_id": getattr(page, "capture_id", None),
+            "captured_at": captured_at.replace(tzinfo=None) if isinstance(captured_at, datetime) else None,
+        }
+    tokens = [result.verified_brand or "", result.model or "", result.ean]
+    return extract_candidates(pages, tokens=tokens, max_candidates=max_candidates), meta
+
+
+def image_candidate_rows(
+    ean: str,
+    result: ProductEnrichment,
+    collector: Any,
+    run_id: str,
+    *,
+    collect_images: bool,
+    now: datetime,
+    max_candidates: int = MAX_CANDIDATES,
+) -> list[dict[str, Any]]:
+    """The ``CANDIDATE`` rows of ``product_image`` for one product; none unless ``collect_images``."""
+    if not collect_images:
+        return []
+    candidates, meta = image_candidates(result, collector, max_candidates=max_candidates)
+    return candidate_rows(ean, run_id, candidates, now=now, page_meta=meta)
+
+
+def keep_extracted_hints(hints: list[ImageCandidate], candidates: list[Candidate]) -> list[ImageCandidate]:
+    """The model's own image list is a hint: a URL that no captured page contains is discarded."""
+    keep = set(filter_model_hints([str(hint.url) for hint in hints], candidates))
+    return [hint for hint in hints if canonicalize_url(str(hint.url)) in keep or str(hint.url) in keep]
+
+
 def research(
     seeds: list[ProductSeed],
     *,
@@ -551,6 +644,9 @@ def research(
     dismiss_overlays: bool = False,
     focus_max_credits: int | None = 6,
     tracker: RunTracker | None = None,
+    collect_images: bool = False,
+    image_rows: dict[str, list[dict[str, Any]]] | None = None,
+    max_image_candidates: int = MAX_CANDIDATES,
 ) -> list[tuple[ProductSeed, ProductEnrichment | None, list[ValidationIssue], str | None]]:
     """Research, validate and capture visual evidence for every seed (concurrently).
 
@@ -563,6 +659,9 @@ def research(
     ``pdf_parser`` reads scanned PDFs (``ai_parse_document``); without it they are kept for human review.
     ``focus_max_credits`` caps the focused captures (one credit each) that give each product's attributes a reference
     capture from their most reputable source.
+    ``collect_images`` extracts image candidates from the captured pages (free, nothing is fetched) into ``image_rows``
+    (``{ean: CANDIDATE rows}``) for the images task, and the model's image list becomes a hint filtered by them; the
+    ``IMAGE_*`` issues are then left to the images task, which measures the pictures.
     """
     rules_for = rules_for or RulesResolver(SettingsSnapshot(), JobDefaults())
     # Resolved before any paid request, so an unknown language or profile fails the run immediately.
@@ -609,16 +708,35 @@ def research(
                         rules[seed.ean],
                         rules_for.snapshot.attribute_overrides,
                         tracker,
+                        collect_images,
                     )
                     for seed in seeds
                 )
             )
 
-    return _run_async(run_all())
+    outcomes = _run_async(run_all())
+    if collect_images:
+        now = _now()
+        for seed, result, _issues, _error in outcomes:
+            if result is None:
+                continue
+            try:
+                candidates, meta = image_candidates(result, collector, max_candidates=max_image_candidates)
+                result.images = keep_extracted_hints(result.images, candidates)
+                rows = candidate_rows(seed.ean, run_id, candidates, now=now, page_meta=meta)
+            except Exception as exc:  # noqa: BLE001 - images never fail the product's text enrichment
+                print(f"WARNING: image candidates of {seed.ean} not extracted: {type(exc).__name__}")
+                continue
+            if image_rows is not None:
+                image_rows[seed.ean] = rows
+    return outcomes
 
 
 def build_rows(
-    outcomes, run_id: str, settings_by_ean: dict[str, EffectiveSettings] | None = None
+    outcomes,
+    run_id: str,
+    settings_by_ean: dict[str, EffectiveSettings] | None = None,
+    image_rows: dict[str, list[dict[str, Any]]] | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
     """Flatten the research outcomes into one list of rows per output table."""
     created_at = _now()
@@ -741,6 +859,7 @@ def build_rows(
         "attribute": attribute_rows,
         "issue": issue_rows,
         "evidence": visual_rows,
+        "image": [row for ean_rows in (image_rows or {}).values() for row in ean_rows],
         "enrichment": enrichment_rows,
     }
 
@@ -765,6 +884,9 @@ def write_results(
     _append(rows["attribute"], schemas["attribute"], f"{namespace}.product_attribute")
     _append(rows["issue"], schemas["issue"], f"{namespace}.validation_issue")
     _append(rows["evidence"], schemas["evidence"], f"{namespace}.product_attribute_evidence")
+    _append(
+        rows.get("image", []), image_schema(), f"{namespace}.product_image"
+    )  # candidates; the images task reads them
     _append(rows["enrichment"], schemas["enrichment"], f"{namespace}.product_enrichment")
     _append(
         [

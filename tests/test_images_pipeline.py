@@ -10,6 +10,7 @@ plus the discrete ``BRICKFILL_TEST_PG_*`` variables (design Errata E1).
 from __future__ import annotations
 
 import ast
+import dataclasses
 import hashlib
 import json
 import re
@@ -24,6 +25,12 @@ from unittest.mock import MagicMock
 import pg_support
 import pytest
 import yaml
+from fixtures.images import generated as gen
+from network_denial import deny_network  # noqa: F401 - the autouse guard applies to this module
+
+from brickfill.images import candidates as cand_mod
+from brickfill.images.fetch import FetchOutcome
+from brickfill.images.models import Candidate
 from brickfill.images.pipeline import ImagePipeline, ImageSettings, ProductInput, Upload
 from brickfill.images.store import (
     PIPELINE_VERSION,
@@ -33,12 +40,6 @@ from brickfill.images.store import (
     image_id_for,
     url_image_id,
 )
-from fixtures.images import generated as gen
-from network_denial import deny_network  # noqa: F401 - the autouse guard applies to this module
-
-from brickfill.images import candidates as cand_mod
-from brickfill.images.fetch import FetchOutcome
-from brickfill.images.models import Candidate
 from brickfill.images.vision import ProductFacts, VisionSettings, check_vision_model
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -198,7 +199,7 @@ BODIES = {
 def _full_run(tmp_path, **kw):
     urls = [URL.format(n) for n in NAMES]
     store = _store(urls)
-    stub = VisionStub(overrides={2: {"watermark": {"present": True, "confidence": 0.9}}})
+    stub = VisionStub(overrides={1: {"role": "BACK"}, 2: {"watermark": {"present": True, "confidence": 0.9}}})
     pipeline, archive = _pipeline(tmp_path, store, Fetcher(BODIES), stub, **kw)
     report = pipeline.run(RUN, [ProductInput(EAN, FACTS)])
     return store, archive, stub, report
@@ -429,6 +430,53 @@ def test_two_urls_with_the_same_bytes_do_not_collide_on_the_key(tmp_path):
     assert kept["image_id"] == image_id_for(GOOD)
 
 
+# --- progress and issues ---------------------------------------------------------------------------------------
+
+
+def test_the_stage_is_reported_per_product_and_a_failing_report_never_loses_the_product(tmp_path):
+    store = _store([URL.format("front")])
+    seen: list[tuple[str, str]] = []
+
+    def progress(ean: str, stage: str) -> None:
+        seen.append((ean, stage))
+        raise RuntimeError("lakebase is down")
+
+    archive = ImageArchive(str(tmp_path / "evidence"))
+    pipeline = ImagePipeline(
+        store,
+        archive,
+        _settings(),
+        model=_model(VisionStub()),
+        fetch=Fetcher(BODIES),
+        now=lambda: NOW,
+        progress=progress,
+    )
+    pipeline.run(RUN, [ProductInput(EAN, FACTS)])
+    assert seen == [(EAN, "IMAGES")] and len(store.sets) == 1
+
+
+def test_the_images_task_appends_the_measured_issues_of_the_proposed_set(tmp_path):
+    from brickfill.content.loader import default_rules
+
+    rules = default_rules()
+    low = "https://cdn.example.com/img/low.jpg"
+    store = _store([low])
+    pipeline, _ = _pipeline(tmp_path, store, Fetcher({low: gen.medium(800)}), VisionStub())
+    pipeline.run(RUN, [ProductInput(EAN, FACTS, rules)])
+    codes = sorted(r["issue_code"] for r in store.issues)
+    assert codes == ["IMAGE_RESOLUTION"] and store.issues[0]["run_id"] == RUN
+    assert json.loads(store.issues[0]["params_json"])["width"] == 800
+
+
+def test_a_product_without_any_usable_image_gets_the_required_image_issue(tmp_path):
+    from brickfill.content.loader import default_rules
+
+    store = MemoryImageStore()
+    pipeline, _ = _pipeline(tmp_path, store, Fetcher({}), VisionStub())
+    pipeline.run(RUN, [ProductInput(EAN, FACTS, default_rules())])
+    assert [(r["issue_code"], r["severity"]) for r in store.issues] == [("NO_IMAGE_CANDIDATE", "ERROR")]
+
+
 # --- uploads mode: no network, no model --------------------------------------------------------------------------
 
 
@@ -575,6 +623,49 @@ def test_model_image_hints_are_discarded_unless_extracted(enrich, tmp_path):
     assert [str(i.url) for i in kept] == ["https://cdn.example.com/img/hero.jpg"]
 
 
+def test_the_enrich_task_defers_the_image_issues_only_when_images_are_collected(enrich):
+    import asyncio
+
+    seen: list[dict] = []
+
+    def validate(*args, **kwargs):
+        seen.append(kwargs)
+        return []
+
+    enrich.validate_enrichment = validate
+    enrich._definitions = lambda *a, **k: []
+    enrich.visual_issues = lambda *a, **k: []
+    trace = types.SimpleNamespace(scraped_urls=[], firecrawl_credits=0, input_tokens=0, output_tokens=0)
+    result = types.SimpleNamespace(research_trace=trace)
+
+    async def enrich_one(seed, definitions, rules):
+        return result
+
+    agent = types.SimpleNamespace(api_key="k", capture_collector=None, enrich=enrich_one)
+    seed = types.SimpleNamespace(ean=EAN)
+
+    async def go(deferred):
+        return await enrich._run_one(asyncio.Semaphore(1), agent, "ns", seed, object(), None, None, deferred)
+
+    asyncio.run(go(True))
+    asyncio.run(go(False))
+    assert [call.get("images_deferred") for call in seen] == [True, False]
+
+
+def test_candidate_rows_join_the_other_enrichment_rows_and_are_written_before_the_marker(enrich):
+    candidates = candidate_rows(EAN, RUN, _candidates([URL.format("a")]), now=NOW)
+    rows = enrich.build_rows([], RUN, None, {EAN: candidates})
+    assert rows["image"] == candidates and enrich.build_rows([], RUN)["image"] == []
+    written: list[str] = []
+    enrich._append = lambda rows_, schema, table: written.append(table) if rows_ else None
+    enrich.image_schema = lambda: None
+    enrich.write_results(
+        "`c`.`s`", {**rows, "enrichment": [{"ean": EAN}]}, run_id=RUN, started_at=NOW, model_endpoint="m",
+        product_count=1, success_count=1,
+    )  # fmt: skip
+    assert written.index("`c`.`s`.product_image") < written.index("`c`.`s`.product_enrichment")
+
+
 # --- quality: measured values, same codes ------------------------------------------------------------------------
 
 
@@ -657,8 +748,8 @@ def test_image_issue_rows_honour_the_rules_and_use_the_delta_shape():
     assert sorted(r["issue_code"] for r in rows) == ["IMAGE_BACKGROUND_UNVERIFIED", "IMAGE_RESOLUTION"]
     assert all(r["run_id"] == RUN and r["ean"] == EAN and r["severity"] == "WARNING" for r in rows)
     assert json.loads(next(r for r in rows if r["issue_code"] == "IMAGE_RESOLUTION")["params_json"])["width"] == 800
-    disabled = rules.model_copy(
-        update={"profile": rules.profile.model_copy(update={"disabled_rules": ["IMAGE_RESOLUTION"]})}
+    disabled = dataclasses.replace(
+        rules, profile=rules.profile.model_copy(update={"disabled_rules": ["IMAGE_RESOLUTION"]})
     )
     assert [r["issue_code"] for r in image_issue_rows(EAN, RUN, disabled, [_measured(800, 800)], now=NOW)] == []
 
@@ -824,9 +915,8 @@ def _ddl_mock(rows_images, rows_sets):
 
 
 def test_the_loader_upserts_rows_then_the_marker_then_removes_superseded_scraped_rows():
-    from brickfill.lakebase_load_images import load_images
-
     from brickfill.lakebase_load import LoadContext
+    from brickfill.lakebase_load_images import load_images
 
     connection = FakeConnection()
     counts = load_images(
@@ -847,9 +937,8 @@ def test_the_loader_upserts_rows_then_the_marker_then_removes_superseded_scraped
 
 
 def test_the_loader_never_loads_candidate_rows_and_is_a_noop_without_images():
-    from brickfill.lakebase_load_images import load_images
-
     from brickfill.lakebase_load import LoadContext
+    from brickfill.lakebase_load_images import load_images
 
     connection = FakeConnection()
     context = LoadContext(namespace="`c`.`s`", schema='"enrichment"', run_id=RUN, scope="run")
@@ -868,9 +957,8 @@ def test_the_loader_never_loads_candidate_rows_and_is_a_noop_without_images():
 
 
 def test_the_loader_keeps_uploads_and_replaces_scraped_rows_on_postgres():
-    from brickfill.lakebase_load_images import ddl_statements, load_images
-
     from brickfill.lakebase_load import LoadContext
+    from brickfill.lakebase_load_images import ddl_statements, load_images
 
     with pg_support.database() as (connection, schemas):
         results = f'"{schemas.results}"'

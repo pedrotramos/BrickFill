@@ -1,9 +1,15 @@
 from __future__ import annotations
 
+import json
 import re
 from collections import Counter
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
 
 from brickfill.content.loader import EffectiveRules, default_rules
+from brickfill.images.measure import BG_LIGHT_MIN
 from brickfill.issues import make
 from brickfill.models import (
     AttributeDefinition,
@@ -70,12 +76,76 @@ def validate_seed(seed: ProductSeed, rules: EffectiveRules | None = None) -> lis
     return list(issues)
 
 
+@dataclass(frozen=True)
+class MeasuredImage:
+    """What the images task measured on an image of the proposed set (never what the model said about it)."""
+
+    width: int
+    height: int
+    background_uniform: bool
+    background_lightness: float
+
+    @property
+    def white_background(self) -> bool:
+        """A light, uniform background: normalization turns it into the flat background of the profile."""
+        return self.background_uniform and self.background_lightness >= BG_LIGHT_MIN
+
+
+def _measured_image_issues(rules: EffectiveRules, issues: _Issues, measured: Sequence[MeasuredImage]) -> None:
+    images = rules.profile.images
+    for index, image in enumerate(measured):
+        if image.width < images.min_width or image.height < images.min_height:
+            issues.add(
+                "IMAGE_RESOLUTION",
+                Severity.WARNING,
+                f"images.{index}",
+                width=image.width,
+                height=image.height,
+                min_width=images.min_width,
+                min_height=images.min_height,
+            )
+        if images.check_white_background and not image.white_background:
+            issues.add("IMAGE_BACKGROUND_UNVERIFIED", Severity.WARNING, f"images.{index}")
+    if images.required and not measured:
+        issues.add("NO_IMAGE_CANDIDATE", Severity.ERROR, "images")
+
+
+def image_issue_rows(
+    ean: str, run_id: str, rules: EffectiveRules, measured: Sequence[MeasuredImage], *, now: datetime
+) -> list[dict[str, Any]]:
+    """The ``validation_issue`` rows (Delta shape) the images task appends for the proposed set of a product."""
+    issues = _Issues(rules)
+    _measured_image_issues(rules, issues, measured)
+    return [
+        {
+            "run_id": run_id,
+            "ean": ean,
+            "issue_code": issue.code,
+            "severity": issue.severity.value,
+            "field": issue.field,
+            "message": issue.message,
+            "created_at": now,
+            "params_json": json.dumps(issue.params, ensure_ascii=False),
+        }
+        for issue in issues
+    ]
+
+
 def validate_enrichment(
     seed: ProductSeed,
     result: ProductEnrichment,
     definitions: list[AttributeDefinition] | None = None,
     rules: EffectiveRules | None = None,
+    *,
+    measured_images: Sequence[MeasuredImage] | None = None,
+    images_deferred: bool = False,
 ) -> list[ValidationIssue]:
+    """Validate one enrichment against the rules.
+
+    The ``IMAGE_*`` issues come from what the images task measured (``measured_images``, the proposed set), never from
+    what the model reported about its image hints. ``images_deferred`` leaves them out because the images task of this
+    run will append them; with neither, the model's own hints are checked as before (``collect_images`` off).
+    """
     rules = rules or default_rules()
     profile = rules.profile
     issues = _Issues(rules)
@@ -292,25 +362,30 @@ def validate_enrichment(
             outside = sorted(faq_urls - official_urls)
             issues.add("NON_OFFICIAL_FAQ_SOURCE", Severity.ERROR, f"faq.{index}", url=", ".join(outside))
 
-    images = profile.images
-    for index, image in enumerate(result.images):
-        if image.width is None or image.height is None:
-            issues.add("IMAGE_DIMENSIONS_UNKNOWN", Severity.WARNING, f"images.{index}", url=str(image.url))
-        elif image.width < images.min_width or image.height < images.min_height:
-            issues.add(
-                "IMAGE_RESOLUTION",
-                Severity.WARNING,
-                f"images.{index}",
-                width=image.width,
-                height=image.height,
-                min_width=images.min_width,
-                min_height=images.min_height,
-            )
-        if images.check_white_background and image.white_background is not True:
-            issues.add("IMAGE_BACKGROUND_UNVERIFIED", Severity.WARNING, f"images.{index}")
+    if images_deferred:
+        pass
+    elif measured_images is not None:
+        _measured_image_issues(rules, issues, measured_images)
+    else:
+        images = profile.images
+        for index, image in enumerate(result.images):
+            if image.width is None or image.height is None:
+                issues.add("IMAGE_DIMENSIONS_UNKNOWN", Severity.WARNING, f"images.{index}", url=str(image.url))
+            elif image.width < images.min_width or image.height < images.min_height:
+                issues.add(
+                    "IMAGE_RESOLUTION",
+                    Severity.WARNING,
+                    f"images.{index}",
+                    width=image.width,
+                    height=image.height,
+                    min_width=images.min_width,
+                    min_height=images.min_height,
+                )
+            if images.check_white_background and image.white_background is not True:
+                issues.add("IMAGE_BACKGROUND_UNVERIFIED", Severity.WARNING, f"images.{index}")
 
-    if images.required and not result.images:
-        issues.add("NO_IMAGE_CANDIDATE", Severity.ERROR, "images")
+        if images.required and not result.images:
+            issues.add("NO_IMAGE_CANDIDATE", Severity.ERROR, "images")
 
     return list(issues)
 
