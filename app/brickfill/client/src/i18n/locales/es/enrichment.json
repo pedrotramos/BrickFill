@@ -101,7 +101,8 @@
     "queued_other": "{{count}} productos en cola. Sígalos en Ejecuciones.",
     "rulesDefault": "las reglas predeterminadas",
     "showProducts_one": "Ver el producto",
-    "showProducts_other": "Ver los {{count}}"
+    "showProducts_other": "Ver los {{count}}",
+    "nothingToRun": "Nada que ejecutar"
   },
   "status": {
     "QUEUED": "Esperando para iniciar",

@@ -137,6 +137,7 @@ export function WillRunCard({
             <div className="mt-2 flex items-center gap-2.5">
               <Checkbox
                 checked={included}
+                className="touch-target [@media(pointer:coarse)]:size-[22px]"
                 data-testid="enrich-reopens-include"
                 disabled={busy}
                 id={id}
@@ -307,7 +308,7 @@ export function ImagesChoice({ checked, onChange }: { checked: boolean; onChange
     <div className="flex items-start gap-2.5" data-testid="enrich-images">
       <Checkbox
         checked={checked}
-        className="mt-0.5"
+        className="touch-target mt-0.5 [@media(pointer:coarse)]:size-[22px]"
         data-testid="enrich-images-checkbox"
         id={id}
         onCheckedChange={(value) => onChange(value === true)}

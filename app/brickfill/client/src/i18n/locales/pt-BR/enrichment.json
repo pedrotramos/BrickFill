@@ -101,7 +101,8 @@
     "queued_other": "{{count}} produtos na fila. Acompanhe em Execuções.",
     "rulesDefault": "as regras padrão",
     "showProducts_one": "Ver o produto",
-    "showProducts_other": "Ver os {{count}}"
+    "showProducts_other": "Ver os {{count}}",
+    "nothingToRun": "Nada para rodar"
   },
   "status": {
     "QUEUED": "Aguardando para iniciar",

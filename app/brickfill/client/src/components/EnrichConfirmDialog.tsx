@@ -188,6 +188,7 @@ export function EnrichConfirmDialog({
 
   const label = (() => {
     if (!state) return t('enrichment:dialog.titleLoading');
+    if (state.count === 0) return t('enrichment:dialog.nothingToRun');
     const retry = plan?.retryOf !== undefined;
     return t(retry ? 'enrichment:dialog.confirmRetry' : 'enrichment:dialog.confirm', { count: state.count });
   })();

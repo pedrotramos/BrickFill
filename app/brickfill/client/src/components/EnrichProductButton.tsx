@@ -55,7 +55,7 @@ export function EnrichProductButton({
               {t('enrichment:status.SUCCEEDED')}
             </span>
           ) : null}
-          <Button size="sm" variant="outline" onClick={() => setConfirming(true)}>
+          <Button data-testid="enrich-product-button" size="sm" variant="outline" onClick={() => setConfirming(true)}>
             <Sparkles aria-hidden className="mr-2 h-4 w-4" />
             {neverEnriched ? t('enrichment:action.enrich') : t('enrichment:action.enrichAgain')}
           </Button>

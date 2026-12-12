@@ -46,6 +46,14 @@ export default defineConfig({
     reuseExistingServer: reuse,
     timeout: 120_000,
     // the rest of the environment (BRICKFILL_FIXTURE_PG_*) is inherited
-    env: { BRICKFILL_FIXTURE: '1', BRICKFILL_FIXTURE_RESET: reuse ? '0' : '1', DATABRICKS_APP_PORT: String(PORT) },
+    env: {
+      BRICKFILL_FIXTURE: '1',
+      BRICKFILL_FIXTURE_RESET: reuse ? '0' : '1',
+      DATABRICKS_APP_PORT: String(PORT),
+      // enrichment is on (the buttons show) but the dispatcher is off: a confirmed request is only queued, no job is ever
+      // started and nothing here reaches a workspace
+      ENRICHMENT_JOB_ID: '1',
+      ENRICHMENT_DISPATCH: 'off',
+    },
   },
 });

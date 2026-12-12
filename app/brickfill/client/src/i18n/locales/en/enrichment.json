@@ -101,7 +101,8 @@
     "queued_other": "Queued {{count}} products. Follow them in Runs.",
     "rulesDefault": "the default rules",
     "showProducts_one": "Show the product",
-    "showProducts_other": "Show the {{count}}"
+    "showProducts_other": "Show the {{count}}",
+    "nothingToRun": "Nothing to run"
   },
   "status": {
     "QUEUED": "Waiting to start",
