@@ -18,6 +18,11 @@ pydantic schema (unknown keys, unknown enum values and out-of-range numbers fail
 ``IMG_VISION_FAILED`` and is never auto-selected). Free text (``notes``, ``identity.reason``) is capped, single-line,
 for display only: nothing downstream reads it (``select.py`` never touches it).
 
+The capability check is enforced, not advisory: :func:`check_vision_model` makes one tiny request shaped like the
+real ones and returns a :class:`CheckedModel`; :func:`score_images` accepts nothing else, so the paid call cannot
+happen for a client and endpoint that did not pass the check in this process. The top level of the answer is closed
+too: anything but exactly ``{"images": [...]}`` fails every image of the batch (in both parse modes).
+
 This module imports no Firecrawl, agent or network client: the caller passes the client (anything with
 ``chat.completions.create``), so tests use a stub.
 """
@@ -331,11 +336,32 @@ def _arguments(settings: VisionSettings, messages: list[dict[str, Any]], count: 
     return arguments
 
 
-def check_vision_model(client: Any, settings: VisionSettings) -> None:
+_PROOF = object()  # only check_vision_model holds it: a CheckedModel cannot be built any other way
+
+
+@dataclass(frozen=True)
+class CheckedModel:
+    """A client and endpoint that passed :func:`check_vision_model` in this process; the only way into the paid call.
+
+    Frozen: the endpoint (and parse mode) checked is the one scored with. Built only by ``check_vision_model``.
+    """
+
+    client: Any
+    settings: VisionSettings
+    proof: object = field(default=None, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        if self.proof is not _PROOF:
+            raise TypeError("a CheckedModel comes only from check_vision_model()")
+
+
+def check_vision_model(client: Any, settings: VisionSettings) -> CheckedModel:
     """One tiny call shaped like the real ones (an image, no tools, ``response_format`` in strict mode).
 
-    Run it before any paid request: an endpoint that refuses image input (or the schema) then fails the run in seconds.
-    Raises :class:`VisionModelError`; the message carries the exception class only, never its text.
+    :func:`score_images` only accepts the :class:`CheckedModel` this returns, so no scoring request can be made for a
+    client and endpoint that did not pass it. Call it once per run (one check serves every product). On failure it
+    raises :class:`VisionModelError` (the message carries the exception class only, never its text) and no scoring
+    request is possible; the pipeline decides the fallback (e.g. every image ``IMG_VISION_FAILED``).
     """
     out = io.BytesIO()
     Image.new("RGB", (64, 64), (200, 200, 200)).save(out, "JPEG", quality=JPEG_QUALITY)
@@ -355,6 +381,7 @@ def check_vision_model(client: Any, settings: VisionSettings) -> None:
         client.chat.completions.create(**arguments)
     except Exception as exc:  # noqa: BLE001 - any failure means "this endpoint cannot do the call"
         raise VisionModelError(f"vision model check failed on {settings.endpoint}: {type(exc).__name__}") from None
+    return CheckedModel(client=client, settings=settings, proof=_PROOF)
 
 
 # --- response ----------------------------------------------------------------------------------------------------
@@ -413,10 +440,19 @@ def _parse_document(text: str, mode: str) -> Any:
     return json.loads(text) if mode == PARSE_STRICT else _extract_json(text)
 
 
+class ResponseRejected(ValueError):
+    """The answer is not the closed top-level object ``{"images": [...]}``: every image of the batch fails."""
+
+
 def _records(document: Any, count: int) -> dict[int, ImageScore]:
-    """Valid, unambiguous records by batch index. Invalid items, unknown or repeated indexes are simply absent."""
-    if not isinstance(document, dict) or not isinstance(document.get("images"), list):
-        raise ValueError("the answer has no images list")  # noqa: TRY004 - caught with the parse errors
+    """Valid, unambiguous records by batch index.
+
+    The top level is closed: anything but exactly ``{"images": <list>}`` (an unknown key, a missing list, another
+    type) rejects the whole answer, so every image of the batch fails. Inside the list, an invalid item, an unknown
+    or a repeated index fails that image only.
+    """
+    if not isinstance(document, dict) or set(document) != {"images"} or not isinstance(document["images"], list):
+        raise ResponseRejected("the answer is not the closed {images: [...]} object")
     seen: dict[int, int] = {}
     valid: dict[int, ImageScore] = {}
     for item in document["images"]:
@@ -462,14 +498,17 @@ def _score_batch(
     return {}, usage
 
 
-def score_images(
-    client: Any, settings: VisionSettings, facts: ProductFacts, images: list[VisionImage]
-) -> ProductVision:
-    """Score the candidate photos of one product. ``client`` is anything with ``chat.completions.create``.
+def score_images(model: CheckedModel, facts: ProductFacts, images: list[VisionImage]) -> ProductVision:
+    """Score the candidate photos of one product with a model that passed :func:`check_vision_model`.
+
+    Anything but a :class:`CheckedModel` (a raw client, a look-alike) raises ``TypeError`` before any request.
 
     A failure never raises: the images concerned come back in ``failed`` (``IMG_VISION_FAILED``) and the selection
     treats them as CHECK, never selected. Tokens are summed over every call made for the product.
     """
+    if type(model) is not CheckedModel:
+        raise TypeError("score_images needs the CheckedModel returned by check_vision_model()")
+    client, settings = model.client, model.settings
     ids = [image.image_id for image in images]
     if len(set(ids)) != len(ids):
         raise ValueError("image ids must be unique")
