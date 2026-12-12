@@ -948,7 +948,7 @@ def test_a_collision_stops_the_copy_before_any_file_of_the_run_is_written():
             f"{EVIDENCE}/{fresh.source_path}": _jpeg(),
         }
     )
-    known = {path: (30, 30, taken.sha256)}
+    known = {path: publish.PublishedFile(30, 30, taken.sha256)}
     # `other` sorts first and needs a copy: still nothing is written, the whole run stops
     sets = {other: _set(other, "r1", fresh), ean: _set(ean, "r1", colliding)}
     with pytest.raises(RuntimeError, match="collision"):
@@ -963,13 +963,17 @@ def test_a_published_file_of_unknown_hash_is_reused_only_when_it_is_the_same_fil
     path = f"{PUBLISHED}/{ean}/01-deadbeef.jpg"
     # legacy row (no sha256) with the same size and the same bytes on the Volume: a skip
     same = _Workspace({source: _jpeg(30, 30), path: _jpeg(30, 30)})
-    report = publish.copy_images(same, EVIDENCE, PUBLISHED, {ean: _set(ean, "r1", image)}, {path: (30, 30, None)})
+    report = publish.copy_images(
+        same, EVIDENCE, PUBLISHED, {ean: _set(ean, "r1", image)}, {path: publish.PublishedFile(30, 30, None)}
+    )
     assert (report.copied, report.skipped, same.uploads) == (0, 1, [])
     assert report.rows[0]["sha256"] == SHA_X and report.rows[0]["width"] == 30
     # legacy row whose size is not the one of this image: another image's file
     sized = _Workspace({source: _jpeg(30, 30), path: _jpeg(30, 30)})
     with pytest.raises(RuntimeError, match="collision"):
-        publish.copy_images(sized, EVIDENCE, PUBLISHED, {ean: _set(ean, "r1", image)}, {path: (99, 99, None)})
+        publish.copy_images(
+            sized, EVIDENCE, PUBLISHED, {ean: _set(ean, "r1", image)}, {path: publish.PublishedFile(99, 99, None)}
+        )
     # no row at all (a crash between the copy and the MERGE) and different bytes on the Volume
     other = _Workspace({source: _jpeg(30, 30), path: _jpeg(50, 50)})
     with pytest.raises(RuntimeError, match="collision"):

@@ -120,5 +120,8 @@ Each element of `images_json`:
 - An image publishes when it is selected, not rejected and has a normalized rendition. `FLAGGED` rights never publish.
   With the job parameter `images_require_rights_cleared=true`, `NOT_CHECKED` images are held back too.
 - Files are copied before the MERGE and are write-once and content-named. A crash between the copy and the MERGE
-  leaves unreferenced files, never a row pointing to a missing file. Re-running the job copies nothing. Consumers get
+  leaves unreferenced files, never a row pointing to a missing file. Re-running the job copies nothing. A file name
+  carries only 8 characters of the hash: when a path already holds another image's file (the destination lists another
+  full `sha256` for it, or its bytes differ), the job stops with a `collision` error before copying or publishing
+  anything. Consumers get
   `READ` on the published images Volume only, never on the evidence Volume.

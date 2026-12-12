@@ -6,6 +6,7 @@ import json
 import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from datetime import datetime
+from itertools import groupby
 from typing import Any, NamedTuple
 
 from brickfill.identifiers import identifier as _identifier
@@ -680,10 +681,19 @@ def images_version(images: Sequence[tuple[str, str]]) -> str:
     return hashlib.sha256("\n".join(f"{path}|{sha}" for path, sha in images).encode()).hexdigest()[:16]
 
 
-def published_sizes(rows: Iterable[Any]) -> dict[str, tuple[int, int]]:
-    """``{path: (width, height)}`` of the images the destination already lists (a re-run reads the size of a published
-    file from there instead of downloading it). Malformed values are ignored."""
-    sizes: dict[str, tuple[int, int]] = {}
+class PublishedFile(NamedTuple):
+    """What the destination says a published path holds."""
+
+    width: int
+    height: int
+    sha256: str | None  # None: the row does not say (unknown owner, checked against the bytes before any reuse)
+
+
+def published_sizes(rows: Iterable[Any]) -> dict[str, PublishedFile]:
+    """``{path: PublishedFile}`` of the images the destination already lists: a re-run takes the size of a published
+    file from there instead of downloading it, and the full hash tells whose file the path holds (the name carries only
+    8 characters of it). Malformed values are ignored; a malformed or missing hash is unknown (None)."""
+    files: dict[str, PublishedFile] = {}
     for row in rows:
         try:
             images = json.loads(row["images_json"] or "[]")
@@ -692,10 +702,12 @@ def published_sizes(rows: Iterable[Any]) -> dict[str, tuple[int, int]]:
         for image in images if isinstance(images, list) else []:
             if not isinstance(image, dict):
                 continue
-            path, width, height = image.get("path"), image.get("width"), image.get("height")
+            path, width, height, sha = (image.get(k) for k in ("path", "width", "height", "sha256"))
             if isinstance(path, str) and isinstance(width, int) and isinstance(height, int):
-                sizes[path] = (width, height)
-    return sizes
+                files[path] = PublishedFile(
+                    width, height, sha if isinstance(sha, str) and _SHA256.fullmatch(sha) else None
+                )
+    return files
 
 
 def rendition_size(content: bytes, extension: str) -> tuple[int, int]:
@@ -732,63 +744,103 @@ def _download(workspace: Any, path: str) -> bytes:
             close()
 
 
+class ImageCollisionError(RuntimeError):
+    """A published path already holds another image's file (same position, same 8-character hash prefix)."""
+
+
+def _collision(destination: str, image: PublishImage, why: str) -> ImageCollisionError:
+    return ImageCollisionError(
+        f"Published image name collision at {destination}: it {why}, not image {image.image_id} (sha256 "
+        f"{image.sha256}). Nothing was copied or published; move or remove that file after checking which product it "
+        "belongs to, then run the job again"
+    )
+
+
 def copy_images(
     workspace: Any,
     evidence_root: str,
     published_root: str,
     sets: Mapping[str, ImageSet],
-    known_sizes: Mapping[str, tuple[int, int]] | None = None,
+    known_sizes: Mapping[str, PublishedFile] | None = None,
 ) -> CopyReport:
     """Copy each publishable rendition to ``<published_root>/<gtin>/<NN>-<sha8>.<ext>`` (Files API, never overwriting)
-    and return the rows of the ``approved_image`` view. A file already there is not copied again; its size comes from
-    ``known_sizes`` (what the destination lists), else from its source's header. Any read or write failure raises, before
-    the MERGE references anything."""
+    and return the rows of the ``approved_image`` view.
+
+    Fail closed on name collisions (the name carries 8 characters of the hash): every destination that already exists
+    is checked first, before any file of the run is written. One the destination lists with the same full hash is reused
+    (a re-run copies and downloads nothing); with another hash it is a collision. One whose hash is unknown (a legacy row
+    without it, or no row: a crash between the copy and the MERGE) is reused only when its bytes are the source's (a
+    legacy row whose size differs is a collision without downloading the file). Any collision raises
+    :class:`ImageCollisionError`, any read or write failure its own error, before the MERGE references anything."""
     known = known_sizes or {}
-    copied = skipped = 0
-    rows: list[dict[str, Any]] = []
+    planned: list[tuple[str, ImageSet, PublishImage, str]] = []
     for ean in sorted(sets):
-        image_set = sets[ean]
-        entries = []
-        for image in image_set.images:
-            destination = f"{published_root}/{ean}/{published_name(image.position, image.sha256, image.extension)}"
-            exists = _file_exists(workspace, destination)
-            size = known.get(destination) if exists else None
-            if size is None:
-                content = _download(workspace, f"{evidence_root}/{image.source_path}")
-                size = rendition_size(content, image.extension)
-                if not exists:
-                    workspace.files.create_directory(f"{published_root}/{ean}")
-                    try:
-                        workspace.files.upload(destination, io.BytesIO(content), overwrite=False)
-                    except Exception:
-                        if not _file_exists(workspace, destination):  # else: a concurrent writer of the same content
-                            raise
-                        exists = True
-            if exists:
-                skipped += 1
-            else:
-                copied += 1
-            entries.append(
-                {
-                    "ean": ean,
-                    "run_id": image_set.run_id,
-                    "position": image.position,
-                    "angle": image.role,
-                    "path": destination,
-                    "sha256": image.sha256,
-                    "width": int(size[0]),
-                    "height": int(size[1]),
-                    "format": _RENDITION_FORMATS[image.extension][1],
-                    "source_url": image.source_url,
-                    "source_page_url": image.source_page_url,
-                    "source_tier": image.source_tier,
-                    "origin": image.origin,
-                    "rights": image.rights,
-                }
-            )
+        for image in sets[ean].images:
+            name = published_name(image.position, image.sha256, image.extension)
+            planned.append((ean, sets[ean], image, f"{published_root}/{ean}/{name}"))
+    destinations = [item[3] for item in planned]
+    if len(set(destinations)) != len(destinations):
+        duplicate = next(d for d in destinations if destinations.count(d) > 1)
+        raise _collision(duplicate, next(i[2] for i in planned if i[3] == duplicate), "is wanted by two images")
+    # 1. check what is already there; nothing is written yet
+    sizes: dict[str, tuple[int, int]] = {}
+    for _ean, _set, image, destination in planned:
+        if not _file_exists(workspace, destination):
+            continue
+        prior = known.get(destination)
+        if prior is not None and prior.sha256 is not None:
+            if prior.sha256 != image.sha256:
+                raise _collision(destination, image, f"holds sha256 {prior.sha256}")
+            sizes[destination] = (prior.width, prior.height)
+            continue
+        content = _download(workspace, f"{evidence_root}/{image.source_path}")
+        size = rendition_size(content, image.extension)
+        if prior is not None and (prior.width, prior.height) != tuple(size):
+            raise _collision(destination, image, f"is listed as {prior.width}x{prior.height}")
+        if _download(workspace, destination) != content:
+            raise _collision(destination, image, "holds other bytes")
+        sizes[destination] = size
+    # 2. copy what is missing
+    copied = 0
+    for _ean, _set, image, destination in planned:
+        if destination in sizes:
+            continue
+        content = _download(workspace, f"{evidence_root}/{image.source_path}")
+        sizes[destination] = rendition_size(content, image.extension)
+        workspace.files.create_directory(destination.rsplit("/", 1)[0])
+        try:
+            workspace.files.upload(destination, io.BytesIO(content), overwrite=False)
+        except Exception:
+            if not _file_exists(workspace, destination):
+                raise
+            if _download(workspace, destination) != content:  # a concurrent writer of another image
+                raise _collision(destination, image, "was just written with other bytes") from None
+            continue  # a concurrent writer of the same content
+        copied += 1
+    rows: list[dict[str, Any]] = []
+    for ean, items in groupby(planned, key=lambda item: item[0]):  # planned is in product order
+        entries = [
+            {
+                "ean": ean,
+                "run_id": image_set.run_id,
+                "position": image.position,
+                "angle": image.role,
+                "path": destination,
+                "sha256": image.sha256,
+                "width": int(sizes[destination][0]),
+                "height": int(sizes[destination][1]),
+                "format": _RENDITION_FORMATS[image.extension][1],
+                "source_url": image.source_url,
+                "source_page_url": image.source_page_url,
+                "source_tier": image.source_tier,
+                "origin": image.origin,
+                "rights": image.rights,
+            }
+            for _ean, image_set, image, destination in items
+        ]
         version = images_version([(entry["path"], entry["sha256"]) for entry in entries])
         rows += [{**entry, "images_version": version} for entry in entries]
-    return CopyReport(copied, skipped, rows)
+    return CopyReport(copied, len(planned) - copied, rows)
 
 
 # The publication marker (design 4.1, fact P): which decision and result each product was last published from. The app
