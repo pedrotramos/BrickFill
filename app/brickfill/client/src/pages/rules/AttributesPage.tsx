@@ -46,7 +46,7 @@ import { formatDate } from '../../lib/formatters';
 import { groupEvents } from '../../lib/history';
 import { matchesSearch } from '../../lib/search';
 import {
-  loadCriticality,
+  loadCriticalityRead,
   saveCriticality,
   type AttributeCriticality,
   type Criticality,
@@ -132,6 +132,7 @@ export function AttributesPage({
   const [conflict, setConflict] = useState(false);
   const [search, setSearch] = useState('');
   const [criticality, setCriticality] = useState<Map<string, AttributeCriticality> | null>(null);
+  const [criticalityError, setCriticalityError] = useState<string | null>(null);
   const [criticalityConflict, setCriticalityConflict] = useState(false);
 
   useEffect(() => {
@@ -178,18 +179,16 @@ export function AttributesPage({
 
   const reloadCriticality = useCallback(async (id: string | null, signal?: AbortSignal) => {
     if (!id) return;
-    try {
-      const rows = await loadCriticality(id, signal);
-      if (!signal?.aborted) setCriticality(new Map(rows.map((row) => [row.attributeId, row])));
-    } catch {
-      // without it the column is simply not shown; the requirement choices still work
-      if (!signal?.aborted) setCriticality(null);
-    }
+    const read = await loadCriticalityRead(id, signal);
+    if (signal?.aborted) return;
+    setCriticality(read.error ? null : new Map(read.rows.map((row) => [row.attributeId, row])));
+    setCriticalityError(read.error);
   }, []);
 
   useEffect(() => {
     const controller = new AbortController();
     setCriticality(null);
+    setCriticalityError(null);
     void reloadCriticality(subcategoryId, controller.signal);
     return () => controller.abort();
   }, [reloadCriticality, subcategoryId]);
@@ -270,6 +269,23 @@ export function AttributesPage({
             {t('attributes:conflict')}
             <Button size="sm" variant="outline" onClick={() => void reload(subcategoryId)}>
               {t('common:actions.reload')}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {criticalityError ? (
+        <Alert data-testid="criticality-error" variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>{t('rules:attributes.criticality.loadErrorTitle')}</AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center gap-3">
+            {t('rules:attributes.criticality.loadError', { reason: criticalityError })}
+            <Button
+              data-testid="criticality-retry"
+              size="sm"
+              variant="outline"
+              onClick={() => void reloadCriticality(subcategoryId)}
+            >
+              {t('common:actions.retry')}
             </Button>
           </AlertDescription>
         </Alert>

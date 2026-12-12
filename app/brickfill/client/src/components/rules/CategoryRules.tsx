@@ -12,7 +12,7 @@ import {
   CardTitle,
   Skeleton,
 } from '@databricks/appkit-ui/react';
-import { AlertCircle, Lock } from 'lucide-react';
+import { AlertCircle, ChevronRight, Lock } from 'lucide-react';
 import { useTranslation } from '../../i18n/react';
 import { ChangeLog } from '../ChangeLog';
 import { ConflictDialog } from '../ConflictDialog';
@@ -409,7 +409,7 @@ function SectionBody({
           <CardDescription>{t(`rules:sections.${section}.description`)}</CardDescription>
         </CardHeader>
         {section === 'source' ? (
-          <p className="border-b px-5 py-3 text-xs text-muted-foreground" data-testid="rules-source-pointer">
+          <p className="border-b px-5 py-4 text-xs text-muted-foreground" data-testid="rules-source-pointer">
             {t('rules:source.pointer')}{' '}
             <Link className="font-medium text-foreground underline underline-offset-2" to="/rules?section=source">
               {t('rules:source.open')}
@@ -484,18 +484,24 @@ function HistoryCard({ data }: { data: RulesData }) {
   };
   return (
     <Card className="gap-0 overflow-hidden py-0" data-testid="rules-history">
-      <CardHeader className="border-b py-4">
-        <CardTitle aria-level={2} className="text-base" role="heading">
-          {t('rules:history.title')}
-        </CardTitle>
-        <CardDescription>{t('rules:history.description')}</CardDescription>
-      </CardHeader>
-      <ChangeLog
-        empty="settings:history.empty"
-        fieldLabel={fieldLabel}
-        groups={groupEvents(data.history)}
-        title={(group) => scopeTitle(group.scope, group.scopeId)}
-      />
+      {/* collapsed by default: the form comes first, the past is one tap away (and the page is shorter on a phone) */}
+      <details className="group">
+        <summary className="flex cursor-pointer list-none flex-col gap-1 px-6 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+          <span className="flex items-center gap-2 text-base leading-none font-semibold">
+            <ChevronRight aria-hidden className="h-4 w-4 transition-transform group-open:rotate-90" />
+            {t('rules:history.title')}
+          </span>
+          <span className="pl-6 text-sm text-muted-foreground">{t('rules:history.description')}</span>
+        </summary>
+        <div className="border-t">
+          <ChangeLog
+            empty="settings:history.empty"
+            fieldLabel={fieldLabel}
+            groups={groupEvents(data.history)}
+            title={(group) => scopeTitle(group.scope, group.scopeId)}
+          />
+        </div>
+      </details>
     </Card>
   );
 }

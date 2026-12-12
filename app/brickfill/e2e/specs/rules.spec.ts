@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { scan } from '../support/a11y';
 import { USERS } from '../support/fixture';
 import { waitForScreen } from '../support/review';
+import { fadingControls, touchTargetFailures } from '../support/touch';
 
 /**
  * FE-7 Rules (ui-spec §4.9): one screen per category with five sections, the origin of every value from the server's
@@ -55,7 +56,8 @@ test('a category has five sections; every rule says where its value comes from; 
       expect(await origins.count()).toBe(await rules.count());
       for (const origin of await origins.all()) await expect(origin).toContainText('From:');
     }
-    await page.waitForTimeout(700); // the section's own reads, and its transitions
+    await page.waitForLoadState('networkidle'); // the section's own reads
+    await expect(page.getByTestId('rules-loading')).toHaveCount(0);
     const result = await scan(page, testInfo, `rules-${section}`);
     expect({ section, serious: result.serious, critical: result.critical, rules: result.rules }).toEqual({
       section,
@@ -157,7 +159,9 @@ test.describe('editing as the admin', () => {
     await expect(page.getByTestId('rule-origin-title_max_length')).toContainText('From: Subcategory');
   });
 
-  test('Discard drops the draft, and leaving with unsaved changes asks first', async ({ page }) => {
+  test('Discard drops the draft, switching section keeps it, and leaving with unsaved changes asks first', async ({
+    page,
+  }) => {
     await openRules(page, SMARTPHONES, 'title');
     await page.getByRole('spinbutton', { name: 'Title: maximum length' }).fill('60');
     await expect(page.getByTestId('rules-save-bar')).toBeVisible();
@@ -171,6 +175,12 @@ test.describe('editing as the admin', () => {
     await expect(page).toHaveURL(/\/rules\/S-SMART/);
     await expect(page.getByRole('spinbutton', { name: 'Title: maximum length' })).toHaveValue('60');
 
+    // another section of the same category is not leaving: the draft stays, marked on its tab
+    await page.getByTestId('rules-tab-source').click();
+    await expect(page.getByTestId('rules-tab-source')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('rules-leave-dialog')).toHaveCount(0);
+    await expect(page.getByTestId('rules-save-bar')).toBeVisible();
+    await page.getByTestId('rules-tab-title').click();
     await page.getByTestId('rules-discard').click();
     await expect(page.getByTestId('rules-save-bar')).toHaveCount(0);
     await expect(page.getByRole('spinbutton', { name: 'Title: maximum length' })).toHaveValue('150');
@@ -211,6 +221,22 @@ test.describe('editing as the admin', () => {
       await second.context.close();
     }
   });
+});
+
+test('a failed criticality read says so, keeps the table, and Retry brings the column back', async ({ page }) => {
+  let failing = true;
+  await page.route('**/api/criticality/**', (route) =>
+    failing ? route.fulfill({ status: 500, json: { code: 'REVIEW_LOAD_FAILED', error: 'x' } }) : route.continue()
+  );
+  await page.goto(`/rules/${HEADPHONES}?section=attributes`);
+  await waitForScreen(page, 'rules-category');
+  const alert = page.getByTestId('criticality-error');
+  await expect(alert).toBeVisible();
+  await expect(alert).toContainText('could not be loaded');
+  await expect(page.getByText('Attributes of the subcategory')).toBeVisible();
+  failing = false;
+  await page.getByTestId('criticality-retry').click();
+  await expect(alert).toHaveCount(0);
 });
 
 test('old Configure links land on the matching section of Rules', async ({ page }) => {
@@ -264,7 +290,6 @@ test('no CSP violation on Rules', async ({ page }) => {
   ]) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(800);
   }
   const violations = await page.evaluate(() => (window as unknown as { __cspViolations: string[] }).__cspViolations);
   expect(violations).toEqual([]);
@@ -274,26 +299,30 @@ test('no CSP violation on Rules', async ({ page }) => {
 test.describe('phone', () => {
   test.use({ ...asAdmin, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('touch targets are 44 px and the save bar clears the tab bar', async ({ page }, testInfo) => {
+  test('every visible control of every section is a 44x44 target, none fades, and the save bar clears the tab bar', async ({
+    page,
+  }, testInfo) => {
     await openRules(page, BLENDERS, 'title');
     await page.getByRole('spinbutton', { name: 'Title: maximum length' }).fill('55');
     const bar = page.getByTestId('rules-save-bar');
     await expect(bar).toBeVisible();
-    const tabs = page.getByTestId('shell-bottom-tabs');
-    const [barBox, tabsBox] = [await bar.boundingBox(), await tabs.boundingBox()];
+    const [barBox, tabsBox] = [await bar.boundingBox(), await page.getByTestId('shell-bottom-tabs').boundingBox()];
     expect(barBox && tabsBox && barBox.y + barBox.height <= tabsBox.y + 1).toBe(true);
-    for (const locator of [
-      page.getByTestId('rules-save'),
-      page.getByTestId('rules-discard'),
-      page.getByTestId('rules-tab-title'),
-      page.getByRole('spinbutton', { name: 'Title: maximum length' }),
-    ]) {
-      await locator.scrollIntoViewIfNeeded();
-      const box = await locator.boundingBox();
-      expect(box?.height ?? 0, `${await locator.evaluate((el) => el.outerHTML.slice(0, 60))}`).toBeGreaterThanOrEqual(
-        43.5
-      );
-    }
     await testInfo.attach('rules-phone.png', { body: await page.screenshot(), contentType: 'image/png' });
+
+    for (const section of ['title', 'source', 'attributes', 'instructions', 'images']) {
+      await page.getByTestId(`rules-tab-${section}`).click();
+      await expect(page.getByTestId(`rules-tab-${section}`)).toHaveAttribute('aria-current', 'page');
+      await page.waitForLoadState('networkidle');
+      await expect(page.getByTestId('rules-loading')).toHaveCount(0);
+      expect(await touchTargetFailures(page), `${section}: controls under 44x44`).toEqual([]);
+      expect(await fadingControls(page), `${section}: controls that transition opacity or "all"`).toEqual([]);
+    }
+    // the category switcher too, open
+    await page.getByRole('combobox', { name: 'Category' }).click();
+    expect(
+      await touchTargetFailures(page, { root: '[data-radix-popper-content-wrapper]' }),
+      'open category switcher: controls under 44x44'
+    ).toEqual([]);
   });
 });

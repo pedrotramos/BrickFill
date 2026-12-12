@@ -276,10 +276,19 @@
 }
 
 /*
- * Buttons animate colours and shadows, never opacity. AppKit declares `transition: all`, so a button that becomes
- * enabled would fade in from 50%, and a frame painted in between (axe reads what is on screen) is the primary at
- * 90% over white: 4.33:1, under the 4.5:1 the token itself clears (5.08:1).
+ * Interactive elements animate colours and shadows, never opacity. AppKit declares `transition: all`, so a control that
+ * becomes enabled would fade in from 50%, and a frame painted in between (axe reads what is on screen) is the primary
+ * at 90% over white: 4.33:1, under the 4.5:1 the token itself clears (5.08:1). The list is every kind of interactive
+ * element, not only AppKit's button slot: a Radix trigger rendered asChild replaces the slot, and the shell's own
+ * buttons and links have none. primary-contrast.test.ts pins the list.
  */
+button,
+[role='button'],
+[role='tab'],
+[role='combobox'],
+summary,
+a[href],
+[data-slot$='trigger'],
 [data-slot='button'] {
   transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, box-shadow;
 }
@@ -359,17 +368,41 @@ a.bg-primary:hover {
  * (`.touch-target`) keep their size and grow an invisible hit area instead.
  */
 @media (pointer: coarse) {
+  button,
+  [role='button'],
+  [role='tab'],
+  [role='combobox'],
+  [role='option'],
+  [role='menuitem'],
+  summary,
+  /* a Radix trigger rendered asChild replaces the Button's slot, so every trigger is listed by its suffix */
+  [data-slot$='trigger'],
   [data-slot='button'],
-  /* a Radix trigger rendered asChild over a Button replaces its data-slot */
-  [data-slot='dialog-trigger'],
-  [data-slot='sheet-trigger'],
-  [data-slot='alert-dialog-trigger'],
   .touch-min,
   [data-slot='select-trigger'],
   [data-slot='tabs-trigger'],
   [data-slot='input'],
   [data-slot='select-item'] {
     min-height: 44px;
+  }
+  /* the search field of a combobox popover is 44px, so the row that holds it grows with it instead of being overlapped */
+  [data-slot='command-input-wrapper'] {
+    height: auto;
+    min-height: 44px;
+  }
+  /* a small custom control keeps its look and grows an invisible hit area (below) instead */
+  .touch-target {
+    min-height: 0;
+  }
+  /*
+   * An inline text link that is the only way to act ("Edit in the template") grows its hit area with padding and a
+   * negative margin, so the text does not move. Links that are already blocks or flex items (rows, tabs, buttons)
+   * size themselves.
+   */
+  a[href]:not([class*='block']):not([class*='flex']):not([class*='grid']):not([data-slot]):not(.touch-target) {
+    display: inline-block; /* one box, so a link that wraps still has a centre to touch */
+    padding-block: 15px;
+    margin-block: -15px;
   }
   [data-slot='button'].size-9,
   [data-slot='dialog-trigger'] {

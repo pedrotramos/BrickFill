@@ -123,7 +123,7 @@ describe('no interactive element fades, whatever it renders as', () => {
 });
 
 describe('touch screens: every interactive kind is at least 44px high', () => {
-  const coarse = css.slice(css.indexOf('@media (pointer: coarse)'));
+  const coarse = css.slice(css.indexOf('@media (pointer: coarse)')).replace(/\/\*[\s\S]*?\*\//g, '');
   for (const kind of [
     ...INTERACTIVE_KINDS.filter((item) => item !== 'a[href]'),
     "[role='option']",

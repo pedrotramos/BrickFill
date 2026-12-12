@@ -1,4 +1,4 @@
-import { ApiError, translateApiError } from './api-errors';
+import { ApiError, errorText, translateApiError } from './api-errors';
 import { parseExplain, type Explain, type RuleKeyConflict, ruleConflictFrom } from './rules';
 import type { CategorySetting, CategorySettingBody, SettingsScope } from './settings';
 import { loadTemplates, type CategoryTemplate, type TemplateBody, type TemplatesState } from './editors';
@@ -128,6 +128,19 @@ export async function loadCriticality(subcategoryId: string, signal?: AbortSigna
       'errors:REVIEW_LOAD_FAILED'
     )
   );
+}
+
+/** The criticality of a subcategory as a screen shows it: the rows, or why there are none (a failure is never hidden). */
+export async function loadCriticalityRead(
+  subcategoryId: string,
+  signal?: AbortSignal
+): Promise<{ rows: AttributeCriticality[]; error: string | null }> {
+  try {
+    return { rows: await loadCriticality(subcategoryId, signal), error: null };
+  } catch (error) {
+    if (signal?.aborted) return { rows: [], error: null };
+    return { rows: [], error: errorText(error, 'errors:REVIEW_LOAD_FAILED') };
+  }
 }
 
 export const saveCriticality = (

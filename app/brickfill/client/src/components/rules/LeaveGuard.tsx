@@ -15,9 +15,9 @@ import { useTranslation } from '../../i18n/react';
 /** Asks before a navigation (or a tab close) throws away unsaved rule changes. */
 export function LeaveGuard({ when }: { when: boolean }) {
   const { t } = useTranslation();
+  // switching section keeps the same screen (and its draft), so only a change of path (another category, another page) asks
   const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      when && (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search)
+    ({ currentLocation, nextLocation }) => when && currentLocation.pathname !== nextLocation.pathname
   );
   useEffect(() => {
     if (!when) return undefined;

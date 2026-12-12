@@ -208,7 +208,9 @@
       "EDITORIAL": "Editorial",
       "team": "Elección del equipo",
       "for": "Criticidad de {{name}}",
-      "conflict": "Alguien cambió esta criticidad antes. Recarga e inténtalo de nuevo."
+      "conflict": "Alguien cambió esta criticidad antes. Recarga e inténtalo de nuevo.",
+      "loadErrorTitle": "No se pudo cargar la criticidad en la revisión",
+      "loadError": "La tabla sigue funcionando; solo falta la columna de criticidad. {{reason}}"
     }
   },
   "instructions": {

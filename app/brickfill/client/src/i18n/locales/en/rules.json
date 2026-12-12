@@ -208,7 +208,9 @@
       "EDITORIAL": "Editorial",
       "team": "Team choice",
       "for": "Criticality of {{name}}",
-      "conflict": "Someone changed this criticality first. Reload and try again."
+      "conflict": "Someone changed this criticality first. Reload and try again.",
+      "loadErrorTitle": "The review criticality could not be loaded",
+      "loadError": "The table still works; only the criticality column is missing. {{reason}}"
     }
   },
   "instructions": {
