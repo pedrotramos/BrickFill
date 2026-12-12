@@ -113,11 +113,18 @@ REQUIREMENT_COLUMNS: dict[str, str] = {
     "source_required": "BOOLEAN",  # is_required as the source has it (NULL: not informed)
     "required": "BOOLEAN",  # source_required, or attributes_required_default when NULL
     "sort_order": "INT",
+    # The contract's unit and semantic role of the attribute (v_attributes, through attribute_definition): the app
+    # derives the default review criticality from them (design 4.7). NULL: the source has none, or an older
+    # attribute_definition that predates them.
+    "unit": "TEXT",
+    "attribute_role": "TEXT",
 }
 # Delta columns added by this release. The prepare step of the next enrichment ALTERs them into existing tables; until
 # then (a workspace upgraded before that run) the load reads them as NULL instead of failing. Any other missing
 # column still fails the load.
-LATE_COLUMNS = frozenset({"prompt_version", "instructions_version", "required_origin", "source_required"})
+LATE_COLUMNS = frozenset(
+    {"prompt_version", "instructions_version", "required_origin", "source_required", "unit", "attribute_role"}
+)
 CHILD_TABLES: dict[str, dict[str, str]] = {
     "product_attribute": ATTRIBUTE_COLUMNS,
     "product_fact": FACT_COLUMNS,
@@ -188,6 +195,7 @@ def ddl_statements(schema: str) -> list[str]:
             {**REQUIREMENT_COLUMNS, "synced_at": "TIMESTAMPTZ NOT NULL DEFAULT NOW()"},
             ", PRIMARY KEY (subcategory_id, attribute_id)",
         ),
+        *added_columns("attribute_requirement_source", REQUIREMENT_COLUMNS),
     ]
 
 
@@ -202,7 +210,8 @@ def requirement_query(namespace: str, available: set[str] | None = None) -> str:
     """Spark SQL for the attribute requirements of the source (the ``attribute_definition`` the prepare step wrote)."""
     return (
         "SELECT subcategory_id, attribute_code AS attribute_id, attribute_name, category_id, subcategory, "
-        f"{_column('source_required', available)}, required, sort_order FROM {namespace}.attribute_definition "
+        f"{_column('source_required', available)}, required, sort_order, {_column('unit', available)}, "
+        f"{_column('attribute_role', available)} FROM {namespace}.attribute_definition "
         "ORDER BY subcategory_id, attribute_code"
     )
 

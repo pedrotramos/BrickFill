@@ -63,7 +63,7 @@ describe.skipIf(!enabled)('fixture seed on Postgres', () => {
   it('seeds the core layer on an empty database and skips the layers whose tables do not exist yet', async () => {
     const report = await run();
     expect(report.find((layer) => layer.id === 'core')).toEqual({ id: 'core', status: 'applied' });
-    for (const id of ['workflow', 'team', 'runs', 'images', 'signals']) {
+    for (const id of ['workflow', 'team', 'review', 'runs', 'images', 'signals']) {
       expect(
         report.find((layer) => layer.id === id),
         id
@@ -124,11 +124,14 @@ describe.skipIf(!enabled)('fixture seed on Postgres', () => {
     expect(report.filter((layer) => layer.id !== 'core').map((layer) => [layer.id, layer.status])).toEqual([
       ['workflow', 'applied'],
       ['team', 'applied'],
+      ['review', 'applied'],
       ['runs', 'applied'],
       ['images', 'applied'],
       ['signals', 'applied'],
     ]);
     expect(await count(`${schemas.app.sql}.team_member`)).toBe(3);
+    expect(await count(`${schemas.app.sql}.attribute_check`)).toBe(3);
+    expect(await count(`${schemas.app.sql}.rule_suggestion`)).toBe(1);
     expect(await count(`${schemas.results.sql}.product_image`)).toBe(5);
     expect(await count(`${schemas.results.sql}.publication`)).toBe(2);
     const open = await pool.query(

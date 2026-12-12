@@ -77,7 +77,7 @@ def test_tables_written_before_this_release_load_without_the_new_columns():
     full = source_queries("`c`.`s`", available={"product_attribute": set(ATTRIBUTE_COLUMNS)})
     assert "t.required_origin" in full["product_attribute"]
     assert "NULL AS source_required" in requirement_query("`c`.`s`", {"subcategory_id", "required"})
-    assert "NULL AS" not in requirement_query("`c`.`s`", {"source_required"})
+    assert "NULL AS" not in requirement_query("`c`.`s`", {"source_required", "unit", "attribute_role"})
 
 
 @pytest.mark.parametrize(

@@ -349,6 +349,7 @@ def manifest(contract_version: str) -> dict[str, Any]:
         "markets": [{"code": code, "name": load_market(code).name} for code in available_markets()],
         "overrides": OVERRIDE_SPECS,
         "profile_defaults": {pid: profile_defaults(load_profile(pid)) for pid in available_profiles()},
+        "criticality": {pid: load_profile(pid).criticality.model_dump() for pid in available_profiles()},
     }
 
 

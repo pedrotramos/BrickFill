@@ -152,5 +152,22 @@
       "required_fact_labels": [],
       "optional_fact_labels": []
     }
+  },
+  "criticality": {
+    "default": {
+      "critical_roles": [
+        "size",
+        "model"
+      ],
+      "standard_roles": [
+        "color",
+        "brand",
+        "manufacturer",
+        "supplier",
+        "taxonomy",
+        "other"
+      ],
+      "critical_when_unit": true
+    }
   }
 }
