@@ -150,7 +150,8 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
     const id = imageId(o.n);
     const base = `images/${ean}/${id}`;
     const poor = o.verdict === 'POOR';
-    const normalized = o.normalized ?? !poor;
+    // the images job normalizes every candidate that decoded safely, rejected ones included (a human may restore them)
+    const normalized = o.normalized ?? true;
     await pool.query(
       `INSERT INTO ${R}.product_image (ean, image_id, origin, last_seen_run_id, source_url, source_host, page_url, page_title,
          source_tier, discovery, status, auto_reject_reason, width, height, bytes, format, sha256, metrics, verdict,
@@ -720,9 +721,40 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
       await restore(ean, check!, { reason: 'looks good to me' });
       const ok = await putSet(ean, [{ id: check!, selected: true, position: 3 }]);
       expect(ok.status).toBe(200);
-      // the picture the agent rejected for being too small has no rendition: restoring it does not make it publishable
-      await restore(ean, poor!, { reason: 'the crop is fine after all' });
-      expect((await putSet(ean, [{ id: poor!, selected: true, position: 4 }])).body?.problem).toBe('NOT_SELECTABLE');
+    });
+
+    it('restoring what the agent rejected makes it selectable, and publishable only after the human confirms the set', async () => {
+      const ean = await product();
+      const [a, b, , poor] = await gallery(ean);
+      await putSet(
+        ean,
+        [
+          { id: a!, selected: true, position: 1 },
+          { id: b!, selected: false, position: null },
+        ],
+        { confirm: true }
+      );
+      expect(await blockersOf(ean)).toEqual([]);
+      expect(byId(await list(ean), poor!)).toMatchObject({
+        decision: 'REJECTED',
+        rejectedBy: 'AGENT',
+        selected: false,
+      });
+      expect((await putSet(ean, [{ id: poor!, selected: true, position: 2 }])).body?.problem).toBe('NOT_SELECTABLE');
+      const restored = await restore(ean, poor!, { reason: 'the crop is fine after all' });
+      expect(restored.status).toBe(200);
+      expect(byId(restored, poor!)).toMatchObject({
+        selected: false,
+        decision: 'PICKED',
+        normalized: expect.anything(),
+      });
+      expect(byId(restored, poor!).quality.verdict).toBe('POOR'); // the agent's opinion stays on record
+      const saved = await putSet(ean, [{ id: poor!, selected: true, position: 2 }]);
+      expect(saved.status).toBe(200);
+      expect(saved.body?.set).toMatchObject({ confirmed: false, selectedCount: 2 });
+      expect(await blockersOf(ean)).toEqual(['IMAGES_NOT_CONFIRMED']);
+      await putSet(ean, [{ id: poor!, selected: true, position: 2 }], { confirm: true });
+      expect(await blockersOf(ean)).toEqual([]);
     });
   });
 
@@ -758,6 +790,25 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
       const reply = await list(ean);
       expect(byId(reply, a!)).toMatchObject({ position: 1, selected: true });
       expect(byId(reply, b!)).toMatchObject({ position: 2, selected: true, rights: { state: 'CLEARED' } });
+    });
+
+    it('a rights-only change freezes the proposal into a decision: the image reads PICKED and the cover invariant holds', async () => {
+      const ean = await product();
+      const [a, b] = await gallery(ean);
+      expect(byId(await list(ean), b!).decision).toBe('AUTO');
+      const reply = await rights(ean, b!, { state: 'CLEARED' });
+      expect(byId(reply, b!)).toMatchObject({ decision: 'PICKED', selected: true, position: 2 });
+      expect(byId(reply, a!)).toMatchObject({ decision: 'AUTO', selected: true, position: 1 });
+      const selected = (reply.body?.images ?? []).filter((i) => i.selected).map((i) => i.position);
+      expect(selected).toEqual([1, 2]); // exactly one cover, contiguous
+      expect(
+        (
+          await putSet(ean, [
+            { id: a!, selected: true, position: 1 },
+            { id: b!, selected: true, position: 2 },
+          ])
+        ).status
+      ).toBe(200);
     });
 
     it('refuses a state outside the list and a note that is too long', async () => {
