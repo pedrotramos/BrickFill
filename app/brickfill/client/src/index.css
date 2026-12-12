@@ -275,6 +275,15 @@
   }
 }
 
+/*
+ * Buttons animate colours and shadows, never opacity. AppKit declares `transition: all`, so a button that becomes
+ * enabled would fade in from 50%, and a frame painted in between (axe reads what is on screen) is the primary at
+ * 90% over white: 4.33:1, under the 4.5:1 the token itself clears (5.08:1).
+ */
+[data-slot='button'] {
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, box-shadow;
+}
+
 /* The primary action darkens on hover (lightens in dark), instead of fading to 90%. */
 [data-slot='button'].bg-primary:hover,
 a.bg-primary:hover {

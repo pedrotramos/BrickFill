@@ -108,9 +108,9 @@ export function setupReviewRoutes(
              WHERE e.product_ean = $1 AND e.active = TRUE
                AND e.override_id IS NOT DISTINCT FROM o.id
                AND (e.override_id IS NOT NULL OR e.run_id = $2::text
-                    OR (e.run_id IS NULL AND e.created_at >= $3::timestamptz))
+                    OR (e.run_id IS NULL AND e.created_at >= ${resultSince(current)}))
              ORDER BY e.created_at DESC`,
-            [ean.data, current?.runId ?? null, current?.createdAt ?? null]
+            [ean.data, current?.runId ?? null]
           ),
           appkit.lakebase.query(lastEventQuery(S), [ean.data]),
         ]);
@@ -356,9 +356,9 @@ export function setupReviewRoutes(
           `SELECT id::text AS id, event_type, field_key, before_value, after_value, actor, created_at
            FROM ${S}.audit_event
            WHERE product_ean = $1 AND event_type IN ('ATTRIBUTE_OVERRIDDEN', 'ATTRIBUTE_OVERRIDE_REMOVED')
-             AND created_at > $2::timestamptz
+             AND created_at > (SELECT published_at FROM ${results}.publication WHERE ean = $1)
            ORDER BY id`,
-          [ean.data, published.at]
+          [ean.data]
         );
         const ai = run
           ? await appkit.lakebase.query(
@@ -432,7 +432,21 @@ export function setupReviewRoutes(
     });
   });
 
-  /** The version the retailer sees: the publication marker of the product, when the publish job has written one. */
+  /**
+   * When the current result was written, as SQL: compared inside the database, at its own (microsecond) precision. A
+   * timestamp read into a JavaScript Date keeps milliseconds only, so binding it back would count an event that came
+   * microseconds before it, in the same millisecond, as after it. Null (nothing matches) before the product has a result.
+   */
+  function resultSince(current: CurrentRun | undefined): string {
+    return current
+      ? `(SELECT created_at AT TIME ZONE 'UTC' FROM ${results}.product_enrichment WHERE ean = $1)`
+      : 'NULL::timestamptz';
+  }
+
+  /**
+   * The version the retailer sees: the publication marker of the product, when the publish job has written one. `at` is
+   * for display only (a Date, milliseconds): never compare it, compare in SQL.
+   */
   async function publishedRun(ean: string): Promise<{ runId: string; at: Date | string } | undefined> {
     const table = `${results}.publication`;
     const exists = await appkit.lakebase.query('SELECT to_regclass($1) IS NOT NULL AS exists', [table]);

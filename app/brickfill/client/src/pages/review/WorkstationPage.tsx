@@ -32,6 +32,7 @@ import { EvidenceDrawer } from '../../components/review/EvidenceDrawer';
 import { IdentityStrip } from '../../components/review/IdentityStrip';
 import { PublishedCompare, ReopenedBanner } from '../../components/review/PublishedCompare';
 import { QueueBar } from '../../components/review/QueueBar';
+import { useElementHeight } from '../../components/review/use-element-height';
 import { useMediaQuery } from '../../components/review/use-media-query';
 import { useWorkstation } from '../../components/review/use-workstation';
 import { approveGate, blockerJump, type BlockerView } from '../../lib/decision';
@@ -50,6 +51,18 @@ export function WorkstationPage() {
   const { ean = '' } = useParams();
   const work = useWorkstation(ean);
   const wide = useMediaQuery('(min-width: 1024px)');
+  // below 1024px the decision bar sticks to the bottom of the screen: whatever scrolls into view (a focused control, the
+  // selected value) stops above it, not behind it (WCAG 2.4.11)
+  const [barRef, barHeight] = useElementHeight<HTMLDivElement>();
+
+  useEffect(() => {
+    if (wide) return;
+    const root = document.documentElement;
+    root.style.scrollPaddingBottom = `calc(var(--sticky-bottom) + ${barHeight}px + 0.5rem)`;
+    return () => {
+      root.style.removeProperty('scroll-padding-bottom');
+    };
+  }, [wide, barHeight]);
 
   const [step, setStep] = useState<Step>('content');
   const [picked, setSelected] = useState<string | null>(null);
@@ -455,7 +468,10 @@ export function WorkstationPage() {
       </Tabs>
 
       {/* on small screens the decision stays at the bottom of the viewport (Fitts: the thumb), above the tab bar */}
-      <div className="sticky bottom-[var(--sticky-bottom)] z-20 -mx-4 bg-background/95 px-4 py-2 backdrop-blur md:-mx-8 md:px-8 lg:static lg:m-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+      <div
+        ref={barRef}
+        className="sticky bottom-[var(--sticky-bottom)] z-20 -mx-4 bg-background/95 px-4 py-2 backdrop-blur md:-mx-8 md:px-8 lg:static lg:m-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none"
+      >
         <DecisionBar
           approveRef={approveRef}
           blockerText={blockerText}

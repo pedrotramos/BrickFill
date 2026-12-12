@@ -151,6 +151,18 @@ test.describe('phone', () => {
       expect([id, Math.round(box.width) >= 44, Math.round(box.height) >= 44]).toEqual([id, true, true]);
     }
 
+    // what scrolls into view stops above the sticky decision bar, not behind it
+    const padding = await page.evaluate(() =>
+      parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom)
+    );
+    expect(padding).toBeGreaterThanOrEqual((await page.getByTestId('decision-bar').boundingBox())!.height);
+    // with Details open the page still scrolls fully clear of the sticky decision bar
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(300);
+    const lastBox = (await page.getByTestId('editorial-texts').boundingBox())!;
+    const bar = (await page.getByTestId('decision-bar').boundingBox())!;
+    expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(bar.y + 1);
+
     // touch screens do not read the next product ahead
     await page.waitForTimeout(2_500);
     expect(others).toEqual([]);
