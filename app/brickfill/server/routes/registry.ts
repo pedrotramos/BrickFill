@@ -19,6 +19,7 @@ import { setupRulesRoutes } from './rules-routes';
 import { setupCatalogListRoutes } from './catalog-list-routes';
 import { setupImageRoutes } from './image-routes';
 import { imageRoutesDeps } from '../images/deps';
+import { setupBatchRoutes } from './batch-routes';
 
 /** What every step receives: the AppKit instance (after its plugins are ready) and the reviewers' screenshot root. */
 export interface RegistryContext {
@@ -94,6 +95,7 @@ export const routeSteps: RegistryStep[] = [
     run: ({ appkit, manualEvidenceRoot }) =>
       setupImageRoutes(appkit as never, imageRoutesDeps(appkit as never, manualEvidenceRoot)),
   },
+  { name: 'batch', run: ({ appkit }) => setupBatchRoutes(appkit as never) },
   // <registry:routes:end>
 ];
 

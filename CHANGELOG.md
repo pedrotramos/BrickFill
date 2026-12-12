@@ -9,6 +9,8 @@ versions the canonical data contract separately.
 
 ### Added
 
+- **Data contract v2 (BE-12).** The optional `v_product_signals` view (visits, units, revenue, margin of the last 30 days)
+  ranks the catalog by impact; adapters without it are unaffected. `CONTRACT_VERSION` is now `2`.
 - **Image API (IMG-5).** `GET /api/products/:ean/images`, `PUT .../images/set` (one atomic save of selection, order, cover and
   confirmation; `409 IMAGE_SET_STALE`), reject/restore with reason codes, rights (`NOT_CHECKED`/`CLEARED`/`FLAGGED`), uploads
   (same magic-byte policy and 10 MB cap as evidence; processed by the new `images_job_id` job) and a file route that serves

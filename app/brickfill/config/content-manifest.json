@@ -1,5 +1,5 @@
 {
-  "contract_version": "1",
+  "contract_version": "2",
   "languages": [
     {
       "code": "en",
@@ -70,6 +70,9 @@
       "max_length": 40
     },
     "faq_enabled": {
+      "type": "boolean"
+    },
+    "batch_enabled": {
       "type": "boolean"
     },
     "units": {
@@ -232,6 +235,7 @@
       "meta_description_max_length": 160,
       "meta_description_required_suffixes": [],
       "faq_enabled": true,
+      "batch_enabled": false,
       "units": "metric",
       "image_min_width": 1000,
       "image_min_height": 1000,

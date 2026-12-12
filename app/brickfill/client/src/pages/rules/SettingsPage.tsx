@@ -42,16 +42,16 @@ import {
   Textarea,
 } from '@databricks/appkit-ui/react';
 import { AlertCircle, Languages, Lock, Pencil, Plus, Save, Trash2 } from 'lucide-react';
-import { useTranslation } from '../i18n/react';
-import { CategoryCombobox } from '../components/CategoryCombobox';
-import { ChangeLog } from '../components/ChangeLog';
-import { PageHeader, RefreshButton } from '../components/PageHeader';
-import { categoryOptions, type CategoryOption, type CategoryTreeRow } from '../lib/category-tree';
-import { useTemplateMatches } from '../lib/editors';
-import { ApiError, errorText } from '../lib/api-errors';
-import { useCatalogQuery } from '../lib/catalog-query';
-import { formatDate } from '../lib/formatters';
-import { groupEvents } from '../lib/history';
+import { useTranslation } from '../../i18n/react';
+import { CategoryCombobox } from '../../components/CategoryCombobox';
+import { ChangeLog } from '../../components/ChangeLog';
+import { PageHeader, RefreshButton } from '../../components/PageHeader';
+import { categoryOptions, type CategoryOption, type CategoryTreeRow } from '../../lib/category-tree';
+import { useTemplateMatches } from '../../lib/editors';
+import { ApiError, errorText } from '../../lib/api-errors';
+import { useCatalogQuery } from '../../lib/catalog-query';
+import { formatDate } from '../../lib/formatters';
+import { groupEvents } from '../../lib/history';
 import {
   cleanOverrides,
   loadSettings,
@@ -63,7 +63,7 @@ import {
   type OverrideSpec,
   type Overrides,
   type SettingsState,
-} from '../lib/settings';
+} from '../../lib/settings';
 
 const INHERIT = '__inherit__';
 const NO_PARAMETERS = {};
@@ -873,7 +873,9 @@ function HistoryCard({ state }: { state: SettingsState }) {
   );
 }
 
-export function SettingsPage() {
+export function SettingsPage({
+  embedded = false,
+}: { /** Inside the Rules screen, which owns the page title. */ embedded?: boolean } = {}) {
   const { t } = useTranslation();
   const [state, setState] = useState<SettingsState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -910,11 +912,13 @@ export function SettingsPage() {
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6">
-      <PageHeader
-        actions={<RefreshButton busy={loading} label={t('settings:reload')} onClick={() => void reload()} />}
-        description={t('settings:subtitle')}
-        title={t('settings:title')}
-      />
+      {embedded ? null : (
+        <PageHeader
+          actions={<RefreshButton busy={loading} label={t('settings:reload')} onClick={() => void reload()} />}
+          description={t('settings:subtitle')}
+          title={t('settings:title')}
+        />
+      )}
 
       {conflict ? (
         <Alert variant="destructive">

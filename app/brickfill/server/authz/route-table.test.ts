@@ -82,6 +82,13 @@ const EXPECTED: Record<string, string> = {
   'GET /api/runs/:id': 'runs.read',
   'POST /api/runs/:id/cancel': 'enrich.request',
   'POST /api/runs/retry': 'enrich.request',
+  // BE-11: guarded batch approval (every route, reads included, sits behind review.batch)
+  'GET /api/review/batch/eligibility': 'review.batch',
+  'POST /api/review/batch': 'review.batch',
+  'GET /api/review/batch/:id': 'review.batch',
+  'PUT /api/review/batch/:id/sample/:ean': 'review.batch',
+  'POST /api/review/batch/:id/release': 'review.batch',
+  'POST /api/review/batch/:id/cancel': 'review.batch',
 };
 
 describe('route table', () => {

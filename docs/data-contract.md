@@ -10,8 +10,16 @@ Catalog:
 | `v_attributes` | attribute × subcategory where it applies | `attribute_id, subcategory_id` | Which attributes to research for a product, required flag, unit, role |
 | `v_attribute_options` | allowed value of an attribute | `attribute_id, option_id` | Controlled vocabularies: a published value must match one option |
 
+Contract v2 adds one **optional** view. An adapter that does not define it stays valid, and the job neither creates
+nor checks it:
+
+| View | One row per | Primary key | Used for |
+| --- | --- | --- | --- |
+| `v_product_signals` | product | `product_id` | Impact: `visits_30d`, `units_30d`, `revenue_30d`, `margin_30d` (all nullable) order the catalog and pick what to enrich first |
+
 A retailer onboards by writing an **adapter**: three `SELECT` statements over its own tables that return the
-canonical column names. The **BrickFill · Source contract** job wraps them in documented views and validates the data.
+canonical column names (plus the optional one). The **BrickFill · Source contract** job wraps them in documented
+views and validates the data.
 
 **Reference.** The full column reference, adapter instructions and contract checks are generated from
 `src/brickfill/contract.py` into [`adapters/README.md`](../adapters/README.md). It covers every column, type,
@@ -39,6 +47,12 @@ comment in Catalog Explorer.
   - `unit` tells the matcher that `16.4` and `16.4 cm` are the same value.
   - `attribute_role` (brand, manufacturer, supplier, model, color, size, taxonomy, other) drives brand aliases and the
     taxonomy guard.
+- **Impact is optional and ranked at load.**
+  - The Lakebase load copies `v_product_signals` into `enrichment.product_signal`, replacing the table every time.
+  - `impact_pct` is the percentile (0 to 100) of one metric. The default is the first informed column in the order
+    `margin`, `revenue`, `units`, `visits`. Reading the `impact.metric` setting is a known gap (post-1.0).
+  - A product without a value for the metric has no impact and is listed after the ranked ones. Without the view the
+    app hides the impact column.
 - **Inactive items are skipped.** `is_active = FALSE` excludes an item from enrichment and from the app, and NULL
   counts as active.
 
@@ -48,13 +62,15 @@ comment in Catalog Explorer.
    `adapter_params` placeholders instead of hard-coded names. [`adapters/mock/`](../adapters/mock) is a complete
    example over a deliberately non-canonical ERP.
 2. Grant the jobs' service principal `USE CATALOG`, `USE SCHEMA` and `SELECT` on the retailer's source schema.
+   Delete `product_signals.sql` if you have no such data; it is optional. An adapter that still ships
+   `product_images.sql` is rejected: `v_product_images` is not part of contract v2.
 3. Set `adapter`, `adapter_source_catalog` and `adapter_source_schema` (and `adapter_params`, if used) in the
    platform bundle and deploy.
 4. Run `databricks bundle run brickfill_source_contract -t <target>`. Read the results in
    `<catalog>.<schema>.contract_check` and fix the adapter until no `ERROR` remains.
 5. Deploy the app bundle; its synced table copies `v_products` to `brickfill_serving.products` in Lakebase.
 
-Teams that already build curated tables with dbt or a pipeline can produce the three views themselves. They then run
+Teams that already build curated tables with dbt or a pipeline can produce the views themselves. They then run
 the job with `adapter=none`, which only validates the views.
 
 ## Changing the contract
@@ -64,7 +80,7 @@ editing `contract.py`, regenerate the reference and the app manifest, then run t
 
 ```bash
 uv run python scripts/export_contract_doc.py
-uv run python scripts/export_content_manifest.py
+uv run python scripts/export_content_manifest.py  # its contract_version follows CONTRACT_VERSION
 uv run pytest
 ```
 

@@ -80,6 +80,10 @@
       "label": "Gerar FAQ",
       "help": "As FAQs usam somente fontes oficiais."
     },
+    "batch_enabled": {
+      "label": "Aprovação em lote protegida",
+      "help": "Permite aprovar vários produtos intocados de uma vez depois de conferir uma amostra. Desligada por padrão."
+    },
     "units": {
       "label": "Unidades",
       "help": "Sistema de medidas usado no conteúdo.",

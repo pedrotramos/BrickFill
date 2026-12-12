@@ -23,7 +23,7 @@ function sourceFiles(directory: string): string[] {
 /** What the client reads today: every call site of `useCatalogQuery` and the key it passes. Pinned exactly. */
 const CLIENT_CALLS: Record<string, number> = {
   attribute_requirement_summary: 1,
-  category_tree: 5,
+  category_tree: 6,
   next_in_queue: 1,
   product_attributes: 1,
   product_detail: 1,
@@ -35,7 +35,7 @@ const CLIENT_CALLS: Record<string, number> = {
  * (FE-2 moved the Overview and the Catalog list to /api/catalog/*: catalog_overview, product_list and issue_codes
  * are no longer read through this endpoint by the client.)
  */
-const CLIENT_CALL_TOTAL = 11;
+const CLIENT_CALL_TOTAL = 12;
 /**
  * The source without its comments: block comments and every `//` comment, whole-line or trailing. Quotes and template
  * literals are copied as they are, so a `//` inside a string (a URL) stays; a backslash outside them keeps the next

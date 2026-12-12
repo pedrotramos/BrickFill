@@ -44,7 +44,7 @@ export type ContentManifest = z.infer<typeof ContentManifest>;
 
 /** Used only when config/content-manifest.json is missing; mirrors the neutral "default" profile. */
 export const FALLBACK_MANIFEST: ContentManifest = {
-  contract_version: '1',
+  contract_version: '2',
   languages: [
     { code: 'en', name: 'English' },
     { code: 'pt-BR', name: 'Português (Brasil)' },
@@ -65,6 +65,7 @@ export const FALLBACK_MANIFEST: ContentManifest = {
     meta_description_max_length: { type: 'integer', minimum: 50, maximum: 320 },
     meta_description_required_suffixes: { type: 'string_list', max_items: 5, max_length: 40 },
     faq_enabled: { type: 'boolean' },
+    batch_enabled: { type: 'boolean' },
     units: { type: 'enum', values: ['metric', 'imperial'] },
     image_min_width: { type: 'integer', minimum: 100, maximum: 5000 },
     image_min_height: { type: 'integer', minimum: 100, maximum: 5000 },
@@ -107,6 +108,7 @@ export const FALLBACK_MANIFEST: ContentManifest = {
       meta_description_max_length: 160,
       meta_description_required_suffixes: [],
       faq_enabled: true,
+      batch_enabled: false,
       units: 'metric',
       image_min_width: 1000,
       image_min_height: 1000,
