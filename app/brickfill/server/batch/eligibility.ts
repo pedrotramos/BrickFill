@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { computeBlockers, type BlockerPolicy, type ReviewSchemas } from '../blockers';
 import type { Queryable } from '../lakebase-lock';
 import type { LakebaseQuery } from '../lakebase-queries';
+import { readImageFacts } from '../images/store';
 import { currentRun } from '../review-decision';
 import type { BatchPolicy } from './policy';
 import { sampleSize } from './sample';
@@ -10,8 +11,9 @@ import { sampleSize } from './sample';
  * Who may be in a batch (design 4.8). A product is eligible when it is untouched since its result (AWAITING_REVIEW:
  * no reviewer action, never approved), has no exception, no validation issue of severity ERROR or WARNING, every
  * required attribute has evidence, every CRITICAL attribute was verified by a rule (not merely accepted), its image
- * set (if it has one) is confirmed or good and consistent, and nothing else blocks a single approval (the same
- * `computeBlockers` the single approval asks). The first reason that fails is the product's reason.
+ * set (if it has one) is confirmed for the current run, and nothing else blocks a single approval (the same
+ * `computeBlockers`, with the same image facts, the single approval asks; an unconfirmed set blocks it, so it blocks
+ * the batch too). The first reason that fails is the product's reason.
  */
 export const INELIGIBLE_REASONS = [
   'NOT_AWAITING_REVIEW',
@@ -86,44 +88,12 @@ export function eligibilityHashOf(items: { ean: string; runId: string; lastEvent
   return createHash('sha256').update(lines.join('\n')).digest('hex');
 }
 
-async function tableExists(db: Queryable, table: string): Promise<boolean> {
-  return (await db.query('SELECT to_regclass($1) IS NOT NULL AS exists', [table])).rows[0]?.exists === true;
-}
-
-/**
- * Whether the image set of the product lets it into a batch: it has none, or a person confirmed it for this result
- * (IMG-5's `image_set_confirmation`, read when it exists), or every selected image is GOOD and the set is consistent
- * enough. The images the pipeline proposed are what counts here; a person's choices are confirmed in the review.
- */
-export async function imagesReady(
-  db: Queryable,
-  schemas: ReviewSchemas,
-  ean: string,
-  runId: string,
-  policy: BatchPolicy
-): Promise<boolean> {
-  if (!(await tableExists(db, `${schemas.results}.product_image_set`))) return true;
-  const set = await db.query(
-    `SELECT consistency_score FROM ${schemas.results}.product_image_set WHERE ean = $1 AND run_id = $2`,
-    [ean, runId]
-  );
-  if (!set.rows.length) return true;
-  if (await tableExists(db, `${schemas.S}.image_set_confirmation`)) {
-    const confirmed = await db.query(
-      `SELECT 1 FROM ${schemas.S}.image_set_confirmation WHERE product_ean = $1 AND run_id = $2`,
-      [ean, runId]
-    );
-    if (confirmed.rows.length) return true;
-  }
-  if (!(await tableExists(db, `${schemas.results}.product_image`))) return false;
-  const images = await db.query(
-    `SELECT verdict FROM ${schemas.results}.product_image WHERE ean = $1 AND proposed_selected = TRUE`,
-    [ean]
-  );
-  if (images.rows.some((row) => row.verdict !== 'GOOD')) return false;
-  const score = set.rows[0]?.consistency_score;
-  return score === null || score === undefined ? images.rows.length <= 1 : Number(score) >= policy.minImageConsistency;
-}
+const IMAGE_BLOCKERS = new Set<string>([
+  'IMAGES_NOT_CONFIRMED',
+  'IMAGE_PROCESSING',
+  'IMAGES_BELOW_MINIMUM',
+  'RIGHTS_NOT_CLEARED',
+]);
 
 /**
  * The reason a product cannot be in a batch, or undefined when it can. Reads the facts of the product on `db`: the
@@ -139,9 +109,13 @@ export async function reasonFor(
   if (candidate.issueCount > 0) return 'VALIDATION_ISSUES';
   const run = await currentRun(db, context.schemas.results, candidate.ean);
   if (!run || run.runId !== candidate.runId) return 'RESULT_CHANGED';
+  // the images are read as the single approval reads them (the current run's rows, the set confirmed for this run), so
+  // a product the batch takes is one the single approval would not block on its images
+  const images = await readImageFacts(db, context.schemas, candidate.ean, run);
   const { facts, blockers } = await computeBlockers(db, context.schemas, candidate.ean, run, {
     approver: context.approver,
     policy: context.blockerPolicy,
+    images,
   });
   if (!facts.hasContent) return 'NO_CONTENT';
   const filled = (value: string | null) => Boolean(value?.trim());
@@ -163,10 +137,8 @@ export async function reasonFor(
   ) {
     return 'REQUIRED_WITHOUT_EVIDENCE';
   }
+  if (blockers.some((blocker) => IMAGE_BLOCKERS.has(blocker.code))) return 'IMAGES_NOT_READY';
   if (blockers.length) return 'BLOCKED';
-  if (!(await imagesReady(db, context.schemas, candidate.ean, candidate.runId, context.policy))) {
-    return 'IMAGES_NOT_READY';
-  }
   return undefined;
 }
 

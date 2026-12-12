@@ -4,7 +4,7 @@ import type { LockingPool, PoolClient, Queryable } from '../lakebase-lock';
 import { withLock } from '../lakebase-lock';
 import type { LakebaseQuery } from '../lakebase-queries';
 import { currentRun } from '../review-decision';
-import { lastEventOf, lastEventQuery, productKey } from '../routes/review-common';
+import { productKey } from '../routes/review-common';
 import {
   candidateOf,
   eligibilityHashOf,
@@ -452,7 +452,10 @@ export interface Released {
   id: string;
   state: 'RELEASED';
   approved: number;
-  skipped: { ean: string; reason: IneligibleReason }[];
+  /** Always empty: a release is all or nothing. Kept so a client written for a partial release still reads it. */
+  skipped: never[];
+  /** Products that left the batch before the release (they stayed in the review queue), with why. */
+  leftOut: { ean: string; reason: IneligibleReason }[];
   ruleId: string;
   releasedBy: string | null;
   releasedAt: string | null;
@@ -465,13 +468,6 @@ export type ReleaseResult =
   | { kind: 'locked'; reason: NonNullable<BatchDto['lockedReason']> }
   | { kind: 'changed' | 'too_small'; dropped: { ean: string; reason: IneligibleReason }[]; hash: string };
 
-type Outcome = { reason: IneligibleReason } | { approved: true };
-
-/** One transaction per product, on the connection that holds the batch lock. */
-const onClient = (client: PoolClient): LockingPool => ({
-  connect: async () => ({ query: (text, params) => client.query(text, params), release: () => undefined }),
-});
-
 async function releasedSummary(
   db: Queryable,
   deps: BatchDeps,
@@ -482,7 +478,7 @@ async function releasedSummary(
     `SELECT COUNT(*)::int AS n FROM ${deps.S}.batch_approval_item WHERE batch_id = $1::uuid AND decided_event_id IS NOT NULL`,
     [batch.id]
   );
-  const skipped = await db.query(
+  const leftOut = await db.query(
     `SELECT ean, dropped_reason FROM ${deps.S}.batch_approval_item
      WHERE batch_id = $1::uuid AND dropped_reason IS NOT NULL AND decided_event_id IS NULL ORDER BY ean`,
     [batch.id]
@@ -491,7 +487,8 @@ async function releasedSummary(
     id: batch.id,
     state: 'RELEASED',
     approved: Number(done.rows[0]?.n ?? 0),
-    skipped: skipped.rows.map((row) => ({
+    skipped: [],
+    leftOut: leftOut.rows.map((row) => ({
       ean: String(row.ean),
       reason: String(row.dropped_reason) as IneligibleReason,
     })),
@@ -536,141 +533,132 @@ async function releaseLocked(
   if (lock.reason === 'DEFECTS_ABOVE_LIMIT' || lock.reason === 'SAMPLE_INCOMPLETE') {
     return { kind: 'locked', reason: lock.reason };
   }
+  // products that left the batch earlier may have left the sample too small: confirming the new list does not fix that
+  if (lock.reason === 'SAMPLE_TOO_SMALL') return { kind: 'too_small', dropped: [], hash: batch.eligibility_hash };
 
-  // 1. recompute who is still eligible: what dropped out leaves the batch and stays in the review queue
-  const pending = items.filter((item) => item.dropped_reason === null && item.decided_event_id === null);
-  const candidates = await readCandidates(deps, (batch.category_id as string | null) ?? null, null);
-  const byEan = new Map(candidates.map((candidate) => [candidate.ean, candidate]));
-  const dropped: { ean: string; reason: IneligibleReason }[] = [];
-  const checked = pending.map((item) => byEan.get(item.ean));
-  const reasons = await evaluateAll(
-    deps.db,
-    context(deps, actor.email),
-    checked.map((candidate, index) => candidate ?? blank(pending[index]!))
-  );
-  pending.forEach((item, index) => {
-    const candidate = checked[index];
-    let reason = reasons[index];
-    if (!reason && candidate && candidate.runId !== item.run_id) reason = 'RESULT_CHANGED';
-    if (!reason && candidate && candidate.lastEventId !== item.based_on_event_id) reason = 'CHANGED_SINCE_DRAWN';
-    if (reason) dropped.push({ ean: item.ean, reason });
-  });
-  if (dropped.length) {
-    for (const drop of dropped) {
-      await client.query(
-        `UPDATE ${deps.S}.batch_approval_item SET dropped_reason = $3 WHERE batch_id = $1::uuid AND ean = $2`,
-        [id, drop.ean, drop.reason]
-      );
-    }
-    items = await loadItems(client, deps, id);
-  }
+  // A release is all or nothing. One transaction takes the lock of every product of the batch first, in ascending
+  // GTIN order (the key of the single approval, so an edit or a single approval simply waits its turn; two releases
+  // that share products lock in the same order, and nothing else holds two product locks, so it cannot deadlock),
+  // then re-reads each product under its lock, and only when every one still passes writes the approvals.
+  const pending = items
+    .filter((item) => item.dropped_reason === null && item.decided_event_id === null)
+    .sort((a, b) => (a.ean < b.ean ? -1 : a.ean > b.ean ? 1 : 0));
   const live = items.filter((item) => item.dropped_reason === null);
+  const sampleIds = live
+    .filter((item) => item.is_sample)
+    .map((item) => item.ean)
+    .sort();
+  const dropped: { ean: string; reason: IneligibleReason }[] = [];
+  let released = false;
+  await client.query('BEGIN');
+  try {
+    for (const item of pending) {
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+        productKey(deps.schemaName, item.ean),
+      ]);
+    }
+    const ctx = context(deps, actor.email);
+    for (const item of pending) {
+      const [candidate] = (await client.query(...(await eligibleStatement(deps, item.ean)))).rows.map(candidateOf);
+      let reason: IneligibleReason | undefined = candidate
+        ? await reasonFor(client, ctx, candidate)
+        : 'NOT_AWAITING_REVIEW';
+      if (!reason && candidate && candidate.runId !== item.run_id) reason = 'RESULT_CHANGED';
+      if (!reason && candidate && candidate.lastEventId !== item.based_on_event_id) reason = 'CHANGED_SINCE_DRAWN';
+      if (reason) dropped.push({ ean: item.ean, reason });
+    }
+    const hash = eligibilityHashOf(
+      live.map((item) => ({ ean: item.ean, runId: item.run_id, lastEventId: item.based_on_event_id }))
+    );
+    if (!dropped.length && confirmedHash === hash) {
+      for (const item of pending) await approve(deps, client, actor, id, item, sampleIds);
+      await client.query(
+        `UPDATE ${deps.S}.batch_approval SET state = 'RELEASED', released_by = $2, released_at = NOW() WHERE id = $1::uuid`,
+        [id, actor.email]
+      );
+      await client.query('COMMIT');
+      released = true;
+    } else {
+      await client.query('ROLLBACK');
+    }
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  }
+  if (released) {
+    return {
+      kind: 'released',
+      result: await releasedSummary(client, deps, (await loadBatch(client, deps.S, id))!, false),
+    };
+  }
+
+  // Nothing was approved. What dropped out leaves the batch (it stays in the review queue) and the person confirms the
+  // new list; and the sample has to keep covering what is left.
+  for (const drop of dropped) {
+    await client.query(
+      `UPDATE ${deps.S}.batch_approval_item SET dropped_reason = $3 WHERE batch_id = $1::uuid AND ean = $2`,
+      [id, drop.ean, drop.reason]
+    );
+  }
+  items = dropped.length ? await loadItems(client, deps, id) : items;
+  const remaining = items.filter((item) => item.dropped_reason === null);
   const hash = eligibilityHashOf(
-    live.map((item) => ({ ean: item.ean, runId: item.run_id, lastEventId: item.based_on_event_id }))
+    remaining.map((item) => ({ ean: item.ean, runId: item.run_id, lastEventId: item.based_on_event_id }))
   );
-  const after = lockOf(batch, items, deps.policy);
   if (dropped.length || hash !== batch.eligibility_hash) {
     await client.query(`UPDATE ${deps.S}.batch_approval SET size = $2, eligibility_hash = $3 WHERE id = $1::uuid`, [
       id,
-      live.length,
+      remaining.length,
       hash,
     ]);
   }
-  // the sample has to keep covering what is left (a dropped sample product is a sample product less)
-  if (after.reason === 'SAMPLE_TOO_SMALL') return { kind: 'too_small', dropped, hash };
-  if (dropped.length || confirmedHash !== hash) return { kind: 'changed', dropped, hash };
-
-  // 2. approve each product on its own: its lock, the same guards again, one audit event
-  const sampleIds = items
-    .filter((item) => item.is_sample && item.dropped_reason === null)
-    .map((item) => item.ean)
-    .sort();
-  const skipped: { ean: string; reason: IneligibleReason }[] = [];
-  for (const item of live.filter((row) => row.decided_event_id === null)) {
-    const outcome = await withLock(
-      onClient(client),
-      productKey(deps.schemaName, item.ean),
-      async (tx): Promise<Outcome> => {
-        const [candidate] = (await tx.query(...(await eligibleStatement(deps, item.ean)))).rows.map(candidateOf);
-        if (!candidate) return { reason: 'NOT_AWAITING_REVIEW' as IneligibleReason };
-        const reason = await reasonFor(tx, context(deps, actor.email), candidate);
-        if (reason) return { reason };
-        if (candidate.runId !== item.run_id) return { reason: 'RESULT_CHANGED' as IneligibleReason };
-        const latest = lastEventOf((await tx.query(lastEventQuery(deps.S), [item.ean])).rows);
-        if (latest !== item.based_on_event_id) return { reason: 'CHANGED_SINCE_DRAWN' as IneligibleReason };
-        const run = await currentRun(tx, deps.results, item.ean);
-        const previous = (
-          await tx.query(`SELECT status FROM ${deps.S}.product_review WHERE product_ean = $1`, [item.ean])
-        ).rows[0]?.status;
-        await tx.query(
-          `INSERT INTO ${deps.S}.product_review
-           (product_ean, status, assignee, notes, updated_by, updated_at, run_id, decided_via, batch_id)
-         VALUES ($1, 'APPROVED', $2, '', $2, NOW(), $3, 'BATCH', $4::uuid)
-         ON CONFLICT (product_ean) DO UPDATE SET
-           status = EXCLUDED.status, assignee = EXCLUDED.assignee, notes = EXCLUDED.notes,
-           updated_by = EXCLUDED.updated_by, updated_at = NOW(), run_id = EXCLUDED.run_id,
-           decided_via = EXCLUDED.decided_via, batch_id = EXCLUDED.batch_id`,
-          [item.ean, actor.email, run?.runId ?? null, id]
-        );
-        const event = await tx.query(
-          `INSERT INTO ${deps.S}.audit_event
-           (product_ean, event_type, field_key, before_value, after_value, reason, actor, actor_id, rule_id, sample_ids, run_id)
-         VALUES ($1, 'REVIEW_UPDATED', 'review.status', $2, 'APPROVED', $3, $4, $5, $6, $7::text[], $8)
-         RETURNING id::text AS id`,
-          [
-            item.ean,
-            typeof previous === 'string' ? previous : null,
-            `Approved in batch ${id}`,
-            actor.email,
-            actor.id,
-            ruleIdOf(id),
-            sampleIds,
-            run?.runId ?? null,
-          ]
-        );
-        await tx.query(
-          `UPDATE ${deps.S}.batch_approval_item SET decided_event_id = $3::bigint WHERE batch_id = $1::uuid AND ean = $2`,
-          [id, item.ean, String(event.rows[0]?.id)]
-        );
-        return { approved: true };
-      }
-    );
-    if (!('approved' in outcome)) {
-      skipped.push({ ean: item.ean, reason: outcome.reason });
-      await client.query(
-        `UPDATE ${deps.S}.batch_approval_item SET dropped_reason = $3 WHERE batch_id = $1::uuid AND ean = $2`,
-        [id, item.ean, outcome.reason]
-      );
-    }
-  }
-  const approvedCount = (
-    await client.query(
-      `SELECT COUNT(*)::int AS n FROM ${deps.S}.batch_approval_item WHERE batch_id = $1::uuid AND decided_event_id IS NOT NULL`,
-      [id]
-    )
-  ).rows[0]?.n;
-  if (!Number(approvedCount)) return { kind: 'changed', dropped: skipped, hash };
-  await client.query(
-    `UPDATE ${deps.S}.batch_approval SET state = 'RELEASED', released_by = $2, released_at = NOW() WHERE id = $1::uuid`,
-    [id, actor.email]
-  );
-  return {
-    kind: 'released',
-    result: await releasedSummary(client, deps, (await loadBatch(client, deps.S, id))!, false),
-  };
+  if (lockOf(batch, items, deps.policy).reason === 'SAMPLE_TOO_SMALL') return { kind: 'too_small', dropped, hash };
+  return { kind: 'changed', dropped, hash };
 }
 
-/** Placeholder candidate for a product the query no longer returns (inactive, removed): it is simply not eligible. */
-const blank = (item: ItemRow): CandidateRow => ({
-  ean: item.ean,
-  title: null,
-  subcategoryId: item.subcategory_id,
-  state: 'MISSING',
-  runId: item.run_id,
-  exceptionCode: null,
-  issueCount: 0,
-  lastEventId: null,
-});
+/** The approval of one product, inside the transaction that holds its lock: what a single approval writes, plus the batch. */
+async function approve(
+  deps: BatchDeps,
+  tx: Queryable,
+  actor: Actor,
+  id: string,
+  item: ItemRow,
+  sampleIds: string[]
+): Promise<void> {
+  const run = await currentRun(tx, deps.results, item.ean);
+  const previous = (await tx.query(`SELECT status FROM ${deps.S}.product_review WHERE product_ean = $1`, [item.ean]))
+    .rows[0]?.status;
+  await tx.query(
+    `INSERT INTO ${deps.S}.product_review
+       (product_ean, status, assignee, notes, updated_by, updated_at, run_id, decided_via, batch_id)
+     VALUES ($1, 'APPROVED', $2, '', $2, NOW(), $3, 'BATCH', $4::uuid)
+     ON CONFLICT (product_ean) DO UPDATE SET
+       status = EXCLUDED.status, assignee = EXCLUDED.assignee, notes = EXCLUDED.notes,
+       updated_by = EXCLUDED.updated_by, updated_at = NOW(), run_id = EXCLUDED.run_id,
+       decided_via = EXCLUDED.decided_via, batch_id = EXCLUDED.batch_id`,
+    [item.ean, actor.email, run?.runId ?? null, id]
+  );
+  const event = await tx.query(
+    `INSERT INTO ${deps.S}.audit_event
+       (product_ean, event_type, field_key, before_value, after_value, reason, actor, actor_id, rule_id, sample_ids, run_id)
+     VALUES ($1, 'REVIEW_UPDATED', 'review.status', $2, 'APPROVED', $3, $4, $5, $6, $7::text[], $8)
+     RETURNING id::text AS id`,
+    [
+      item.ean,
+      typeof previous === 'string' ? previous : null,
+      `Approved in batch ${id}`,
+      actor.email,
+      actor.id,
+      ruleIdOf(id),
+      sampleIds,
+      run?.runId ?? null,
+    ]
+  );
+  await tx.query(
+    `UPDATE ${deps.S}.batch_approval_item SET decided_event_id = $3::bigint WHERE batch_id = $1::uuid AND ean = $2`,
+    [id, item.ean, String(event.rows[0]?.id)]
+  );
+}
 
 async function eligibleStatement(deps: BatchDeps, ean: string): Promise<[string, unknown[]]> {
   const query = await deps.eligibleQuery();

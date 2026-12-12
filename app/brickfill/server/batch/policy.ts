@@ -11,7 +11,11 @@ export interface BatchPolicy {
   maxDefects: number;
   /** Products in one batch. */
   maxSize: number;
-  /** Minimum consistency score (0 to 100) of an image set that was not confirmed by a person. */
+  /**
+   * Minimum consistency score (0 to 100) of an image set the design lets in without a person's confirmation. Kept in
+   * the rule snapshot, but not applied: the single approval blocks an unconfirmed set (IMAGES_NOT_CONFIRMED), and a
+   * batch never takes a product the single approval would block.
+   */
   minImageConsistency: number;
 }
 

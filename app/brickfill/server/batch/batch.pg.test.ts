@@ -912,7 +912,8 @@ describe.skipIf(!enabled)('guarded batch approval on Postgres', () => {
 
     it('approves nothing when an edit queued first wins the product lock during the release', async () => {
       const { eans, batch } = await readyBatch(12);
-      const victim = eans[eans.length - 1]!;
+      // outside the sample: a sample product leaving is SAMPLE_TOO_SMALL, tested apart
+      const victim = eans.filter((ean) => !batch.sample.some((item) => item.ean === ean)).reverse()[0]!;
       const { winner, released } = await raceOn(victim, () => edit(victim), batch.eligibilityHash, batch.id);
       expect(winner.status).toBeLessThan(300);
       expect(released.status).toBe(409);
@@ -925,7 +926,8 @@ describe.skipIf(!enabled)('guarded batch approval on Postgres', () => {
 
     it('approves nothing when a single approval queued first wins the product lock during the release', async () => {
       const { eans, batch } = await readyBatch(12);
-      const victim = eans[eans.length - 1]!;
+      // outside the sample: a sample product leaving is SAMPLE_TOO_SMALL, tested apart
+      const victim = eans.filter((ean) => !batch.sample.some((item) => item.ean === ean)).reverse()[0]!;
       const { winner, released } = await raceOn(
         victim,
         () =>

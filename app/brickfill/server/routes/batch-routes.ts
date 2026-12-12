@@ -34,7 +34,8 @@ import { type AppKitWithLakebase, REJECT_REASONS } from './review-common';
 
 const CategoryId = z.string().min(1).max(200);
 const CreateBody = z.object({ categoryId: CategoryId }).strict();
-const ReleaseBody = z.object({ eligibilityHash: z.string().min(1).max(128) }).strict();
+/** The hash the server gives: a SHA-256 in lower-case hex. Anything else is not something the server ever sent. */
+const ReleaseBody = z.object({ eligibilityHash: z.string().regex(/^[0-9a-f]{64}$/) }).strict();
 const VerdictBody = z
   .object({
     verdict: z.enum(['PASS', 'DEFECT']),
@@ -106,6 +107,7 @@ export function setupBatchRoutes(
     });
   };
   const notFound = (res: Response) => sendBatchError(res, 404, 'BATCH_NOT_FOUND');
+  const malformed = (res: Response) => sendBatchError(res, 400, 'INVALID_BATCH');
 
   appkit.server.extend((app) => {
     // What a batch drawn now would hold, and why the other products of the category cannot be in it.
@@ -152,7 +154,7 @@ export function setupBatchRoutes(
 
     app.get('/api/review/batch/:id', ...guards, async (req, res) => {
       const id = req.params.id;
-      if (!isBatchId(id)) return notFound(res);
+      if (!isBatchId(id)) return malformed(res);
       try {
         const batch = await getBatch(deps, id);
         if (!batch) return notFound(res);
@@ -166,7 +168,7 @@ export function setupBatchRoutes(
       const user = actorOf(req, res);
       if (!user) return;
       const id = req.params.id;
-      if (!isBatchId(id)) return notFound(res);
+      if (!isBatchId(id)) return malformed(res);
       const ean = ProductEan.safeParse(req.params.ean);
       if (!ean.success) return sendBatchError(res, 400, 'INVALID_EAN');
       const body = VerdictBody.safeParse(req.body);
@@ -194,7 +196,7 @@ export function setupBatchRoutes(
       const user = actorOf(req, res);
       if (!user) return;
       const id = req.params.id;
-      if (!isBatchId(id)) return notFound(res);
+      if (!isBatchId(id)) return malformed(res);
       const body = ReleaseBody.safeParse(req.body);
       if (!body.success) return sendBatchError(res, 400, 'INVALID_BATCH');
       try {
@@ -225,7 +227,7 @@ export function setupBatchRoutes(
       const user = actorOf(req, res);
       if (!user) return;
       const id = req.params.id;
-      if (!isBatchId(id)) return notFound(res);
+      if (!isBatchId(id)) return malformed(res);
       try {
         const result = await cancelBatch(deps, id);
         if (result.kind === 'ok') return void res.json({ batch: result.batch });
