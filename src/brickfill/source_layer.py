@@ -18,12 +18,17 @@ from pyspark.sql.types import (
     TimestampType,
 )
 
-from brickfill.contract import VIEWS
+from brickfill.contract import OPTIONAL_CONTRACTS, VIEWS, ViewContract
 from brickfill.contract_check import data_checks, schema_issues, should_fail
 from brickfill.identifiers import identifier
 from brickfill.mock_data import generate
 from brickfill.sample_erp import generate_sample
-from brickfill.source_views import parse_adapter_params, quoted_namespace, view_statements
+from brickfill.source_views import (
+    parse_adapter_params,
+    quoted_namespace,
+    stale_optional_view_statements,
+    view_statements,
+)
 
 _SPARK_TYPES = {"string": StringType(), "int": IntegerType(), "bigint": LongType(), "boolean": BooleanType()}
 
@@ -66,7 +71,11 @@ def create_source_views(
     schema: str,
     adapter_params: str | dict[str, str] | None = None,
 ) -> list[str]:
-    """Create (or replace) the three documented canonical views from an adapter; returns the statements run."""
+    """Create (or replace) the documented canonical views from an adapter; returns the statements run.
+
+    The three required views always; the optional ones (contract v2) when the adapter defines them. An optional view the
+    adapter does not define is dropped, so an earlier definition never keeps feeding the app.
+    """
     target = _namespace(catalog, schema)
     spark.sql(f"CREATE SCHEMA IF NOT EXISTS {target}")
     statements = view_statements(
@@ -76,10 +85,20 @@ def create_source_views(
         target,
         parse_adapter_params(adapter_params),
     )
-    for statement in statements:
+    stale = stale_optional_view_statements(adapters_dir, adapter, target)
+    for statement in (*statements, *stale):
         spark.sql(statement)
     print(f"Canonical views created in {target} from adapter {adapter!r}")
-    return statements
+    return [*statements, *stale]
+
+
+def present_optional_views(namespace: str) -> list[ViewContract]:
+    """The optional views (contract v2) that exist in ``namespace``: only those are validated."""
+    return [
+        contract
+        for contract in OPTIONAL_CONTRACTS
+        if spark.catalog.tableExists(f"{namespace}.`{contract.default_name}`")
+    ]
 
 
 def run_contract_checks(catalog: str, schema: str, adapter: str, results_table: str = "contract_check") -> list[dict]:
@@ -88,7 +107,8 @@ def run_contract_checks(catalog: str, schema: str, adapter: str, results_table: 
     checked_at = datetime.now(UTC).replace(tzinfo=None)
     results: list[dict[str, Any]] = []
     schema_ok = True
-    for contract in VIEWS:
+    optional = present_optional_views(namespace)
+    for contract in (*VIEWS, *optional):
         table = f"{namespace}.`{contract.default_name}`"
         described = [(item.name, item.dataType.simpleString()) for item in spark.table(table).schema]
         for issue in schema_issues(contract, described):
@@ -104,7 +124,7 @@ def run_contract_checks(catalog: str, schema: str, adapter: str, results_table: 
                 }
             )
     if schema_ok:  # data checks need every column
-        for check in data_checks(namespace):
+        for check in data_checks(namespace, [contract.default_name for contract in optional]):
             row = spark.sql(check.sql).first()
             results.append(
                 {

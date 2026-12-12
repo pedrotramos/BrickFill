@@ -20,6 +20,7 @@ from typing import Any
 from brickfill.identifiers import identifier as _identifier
 from brickfill.lakebase import connect
 from brickfill.lakebase_load_images import load_images
+from brickfill.lakebase_load_signals import load_signals
 
 BATCH_ROWS = 2000
 
@@ -153,6 +154,7 @@ Loader = Callable[[Any, LoadContext], dict[str, int]]
 LOADERS: tuple[Loader, ...] = (
     # e.g. load_signals,  (lakebase_load_signals.py)
     load_images,  # (lakebase_load_images.py)
+    load_signals,  # (lakebase_load_signals.py)
 )
 # --- end LOADERS ---
 
