@@ -103,7 +103,7 @@ export function AuditFilters({ view, onChange }: { view: AuditView; onChange: (p
       >
         {ACTOR_FILTERS.map((actor) => (
           <ToggleGroupItem
-            className="touch-min rounded-[6px] px-3"
+            className="min-w-11 rounded-[6px] px-3"
             data-testid={`audit-actor-${actor}`}
             key={actor}
             value={actor}
@@ -167,7 +167,7 @@ export function AuditFilters({ view, onChange }: { view: AuditView; onChange: (p
         </div>
         {active > 0 ? (
           <Button
-            className="touch-min self-start md:self-end"
+            className="self-start md:self-end"
             data-testid="audit-clear"
             type="button"
             variant="ghost"

@@ -3,6 +3,7 @@ import { Button, Input, Label, Popover, PopoverContent, PopoverTrigger } from '@
 import { Pencil, Plus } from 'lucide-react';
 import { useTranslation } from '../../i18n/react';
 import { formatNumber } from '../../lib/formatters';
+import { CheckField } from './CheckField';
 import { Meter } from './Meter';
 import { ROLE_ORDER, limitEffect, toggleRole, validateNewMember, type Member, type Role } from './team-model';
 
@@ -10,9 +11,6 @@ export interface Usage {
   used: number;
   limit: number | null;
 }
-
-const checkbox =
-  'h-4 w-4 shrink-0 rounded-[4px] border-input accent-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
 
 /** The daily limit of one person as an inline popover that states what it means before it is applied (ui-spec §4.10). */
 function LimitPopover({
@@ -54,7 +52,7 @@ function LimitPopover({
       <PopoverTrigger asChild>
         <Button
           aria-label={`${t('team:people.limitOf', { person: member.email })}: ${summary}`}
-          className="touch-min h-9 justify-start gap-2 px-2 font-normal tabular-nums"
+          className="h-9 justify-start gap-2 px-2 font-normal tabular-nums"
           data-testid={`team-limit-${member.email}`}
           type="button"
           variant="ghost"
@@ -65,15 +63,9 @@ function LimitPopover({
       </PopoverTrigger>
       <PopoverContent align="start" className="w-80 space-y-3" data-testid="team-limit-popover">
         <p className="text-sm font-semibold">{t('team:people.limitTitle')}</p>
-        <label className="touch-min flex items-center gap-2 text-sm">
-          <input
-            checked={useDefault}
-            className={checkbox}
-            type="checkbox"
-            onChange={(event) => setUseDefault(event.target.checked)}
-          />
+        <CheckField checked={useDefault} className="text-sm" onChange={setUseDefault}>
           {t('team:people.limitUseDefault')}
-        </label>
+        </CheckField>
         <div className="space-y-1.5">
           <Label htmlFor={`limit-${member.email}`}>{t('team:people.limitLabel')}</Label>
           <Input
@@ -270,16 +262,15 @@ export function MemberTable({
                       <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
                         <legend className="sr-only">{t('team:people.rolesOf', { person: member.email })}</legend>
                         {ROLE_ORDER.map((role: Role) => (
-                          <label className="touch-min flex items-center gap-2 text-foreground" key={role}>
-                            <input
-                              checked={member.roles.includes(role)}
-                              className={checkbox}
-                              data-testid={`team-role-${member.email}-${role}`}
-                              type="checkbox"
-                              onChange={() => onChange({ ...member, roles: toggleRole(member.roles, role) })}
-                            />
+                          <CheckField
+                            checked={member.roles.includes(role)}
+                            className="text-foreground"
+                            key={role}
+                            testId={`team-role-${member.email}-${role}`}
+                            onChange={() => onChange({ ...member, roles: toggleRole(member.roles, role) })}
+                          >
                             {t(`team:roles.${role}`)}
-                          </label>
+                          </CheckField>
                         ))}
                       </fieldset>
                     ) : (
@@ -353,19 +344,17 @@ export function MemberTable({
                       </td>
                       <td className="px-4 py-3 align-top" data-label={t('team:people.active')}>
                         {editable ? (
-                          <label className="touch-min flex items-center gap-2 text-foreground">
-                            <input
-                              aria-label={t('team:people.activeOf', { person: member.email })}
-                              checked={member.active}
-                              className={checkbox}
-                              data-testid={`team-active-${member.email}`}
-                              type="checkbox"
-                              onChange={(event) => onChange({ ...member, active: event.target.checked })}
-                            />
+                          <CheckField
+                            ariaLabel={t('team:people.activeOf', { person: member.email })}
+                            checked={member.active}
+                            className="text-foreground"
+                            testId={`team-active-${member.email}`}
+                            onChange={(active) => onChange({ ...member, active })}
+                          >
                             <span className="lg:sr-only">
                               {member.active ? t('team:people.active') : t('team:people.inactive')}
                             </span>
-                          </label>
+                          </CheckField>
                         ) : (
                           <span>{member.active ? t('team:people.active') : t('team:people.inactive')}</span>
                         )}

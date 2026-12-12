@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { scan } from '../support/a11y';
 import { USERS } from '../support/fixture';
+import { fadingControls, touchTargetFailures } from '../support/touch';
 
 /**
  * Team and Audit (FE-8) under the enforcing CSP, with the three fixture users (X-Dev-User): the administrator edits,
@@ -107,10 +108,12 @@ test.describe('administrator', () => {
     await page.goto('/team');
     await expect(page.getByTestId('team-people')).toBeVisible();
     expect((await scan(page, testInfo, 'team')).rules).toEqual([]);
+    expect(await fadingControls(page), 'Team: controls that transition opacity or "all"').toEqual([]);
     await page.goto('/audit');
     await expect(page.getByTestId('audit-stream')).toBeVisible();
     await page.getByTestId('audit-row-toggle').first().click();
     expect((await scan(page, testInfo, 'audit')).rules).toEqual([]);
+    expect(await fadingControls(page), 'Audit: controls that transition opacity or "all"').toEqual([]);
   });
 
   test('exports the log as CSV with the current filters', async ({ page }) => {
@@ -308,97 +311,39 @@ test.describe('audit log', () => {
   });
 });
 
-/**
- * Every visible interactive element of the page, whatever its kind, measured by where a finger lands: the element, or
- * the label that wraps a checkbox. Returns the ones under 44 x 44. Nothing is selected by hand, so a new control on
- * these screens is covered without touching this test.
- */
-async function targetsUnder44(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const SELECTOR = [
-      'a[href]',
-      'button',
-      'input:not([type=hidden])',
-      'select',
-      'textarea',
-      'summary',
-      '[role=button]',
-      '[role=link]',
-      '[role=checkbox]',
-      '[role=radio]',
-      '[role=switch]',
-      '[role=tab]',
-      '[role=combobox]',
-      '[role=menuitem]',
-      '[role=option]',
-      '[tabindex]:not([tabindex="-1"])',
-    ].join(',');
-    const bad: string[] = [];
-    for (const element of document.querySelectorAll<HTMLElement>(SELECTOR)) {
-      const style = getComputedStyle(element);
-      if (style.visibility === 'hidden' || style.display === 'none') continue;
-      const own = element.getBoundingClientRect();
-      if (own.width === 0 || own.height === 0) continue;
-      // the skip link belongs to the shell and is only visible on focus
-      if (element.textContent?.startsWith('Skip to')) continue;
-      // a scroll container made focusable for keyboard users is not a control to tap
-      if (element.getAttribute('role') === 'region') continue;
-      const label = element.closest('label');
-      const box = (label ?? element).getBoundingClientRect();
-      if (box.width < 43.5 || box.height < 43.5) {
-        const name =
-          element.getAttribute('data-testid') ??
-          element.getAttribute('aria-label') ??
-          element.textContent?.trim().slice(0, 28);
-        bad.push(
-          `${element.tagName.toLowerCase()}[${element.getAttribute('role') ?? element.getAttribute('type') ?? ''}] ${name} ${Math.round(box.width)}x${Math.round(box.height)}`
-        );
-      }
-    }
-    return bad;
-  });
-}
+const POPPER = '[data-radix-popper-content-wrapper]';
 
-/**
- * Waits for the running animations that end (a popover opens with a small scale-up: measured half-way it is under
- * 44 px). Looping ones, a spinner or a pulse, never finish and are not waited for.
- */
-const settled = (page: Page) =>
-  page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
-        .map((animation) => animation.finished.catch(() => undefined))
-    )
-  );
+/** The shared helpers of e2e/support/touch.ts over everything visible: size (under touch) and no fading controls. */
+async function expectTouchReady(page: Page, label: string, root?: string) {
+  expect(await touchTargetFailures(page, { root }), `${label}: controls under 44x44`).toEqual([]);
+  expect(await fadingControls(page, { root }), `${label}: controls that transition opacity or "all"`).toEqual([]);
+}
 
 test.describe('on a phone (coarse pointer)', () => {
   test.use({ ...as(USERS.admin), viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
   const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
-  test('Team: every interactive element is 44 x 44, with the limit popover and the limits form open', async ({
-    page,
-  }) => {
+  test('Team: every interactive element, the limit popover and the limits form', async ({ page }, testInfo) => {
+    const noCsp = watch(page);
     await page.goto('/team');
     await expect(page.getByTestId('team-people')).toBeVisible();
     expect(await overflow(page), 'horizontal overflow').toBeLessThanOrEqual(0);
-    expect(await targetsUnder44(page), 'the Team page').toEqual([]);
+    await expectTouchReady(page, 'the Team page');
+    expect((await scan(page, testInfo, 'team-phone')).rules).toEqual([]);
 
     await page.getByTestId('team-limit-maria.reviewer@fixture.example').click();
     await expect(page.getByTestId('team-limit-popover')).toBeVisible();
-    await settled(page);
-    expect(await targetsUnder44(page), 'with the limit popover open').toEqual([]);
+    await expectTouchReady(page, 'the limit popover', POPPER);
     await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Edit limits' }).click();
     await expect(page.getByTestId('team-limits-form')).toBeVisible();
-    await settled(page);
-    expect(await targetsUnder44(page), 'with the limits form open').toEqual([]);
+    await expectTouchReady(page, 'the limits form', '[data-testid=team-limits-form]');
+    await noCsp();
   });
 
-  test('Team, read-only (a reviewer): every interactive element is 44 x 44', async ({ browser }) => {
+  test('Team, read-only (a reviewer): every interactive element', async ({ browser }, testInfo) => {
     const context = await browser.newContext({
       ...as(USERS.reviewer),
       viewport: { width: 390, height: 844 },
@@ -409,11 +354,13 @@ test.describe('on a phone (coarse pointer)', () => {
     await page.goto('/team');
     await expect(page.getByTestId('team-readonly')).toBeVisible();
     expect(await overflow(page), 'horizontal overflow').toBeLessThanOrEqual(0);
-    expect(await targetsUnder44(page)).toEqual([]);
+    await expectTouchReady(page, 'the read-only Team page');
+    expect((await scan(page, testInfo, 'team-readonly-phone')).rules).toEqual([]);
     await context.close();
   });
 
-  test('Audit: every interactive element is 44 x 44, with rows open and the filters in use', async ({ page }) => {
+  test('Audit: every interactive element, rows open, the date range and the selects', async ({ page }, testInfo) => {
+    const noCsp = watch(page);
     await page.route(/\/api\/audit(\?|$)/, (route) =>
       route.fulfill({
         json: {
@@ -436,17 +383,29 @@ test.describe('on a phone (coarse pointer)', () => {
     await page.goto('/audit');
     await expect(page.getByTestId('audit-stream')).toBeVisible();
     expect(await overflow(page), 'horizontal overflow').toBeLessThanOrEqual(0);
-    expect(await targetsUnder44(page), 'the Audit page').toEqual([]);
+    await expectTouchReady(page, 'the Audit page');
 
     for (const id of ['a:1', 'a:2']) await page.getByTestId(`audit-row-${id}`).getByTestId('audit-row-toggle').click();
-    expect(await targetsUnder44(page), 'with rows open (links to samples and the request)').toEqual([]);
+    await expectTouchReady(page, 'rows open (links to samples and the request)');
+    expect((await scan(page, testInfo, 'audit-phone')).rules).toEqual([]);
 
+    // the date range, the search and a chip together: the filters keep each other
+    await page.getByTestId('audit-from').fill('2026-12-01');
+    await page.getByTestId('audit-to').fill('2026-12-11');
     await page.getByTestId('audit-search').fill('maria');
     await page.getByTestId('audit-actor-PERSON').click();
-    // typing and tapping a chip straight after keeps both (the box commits on blur, the chip in the same tick)
     await expect(page).toHaveURL(/q=maria/);
     await expect(page).toHaveURL(/actor=PERSON/);
+    await expect(page).toHaveURL(/from=2026-12-01/);
+    await expect(page).toHaveURL(/to=2026-12-11/);
     await expect(page.getByTestId('audit-clear')).toBeVisible();
-    expect(await targetsUnder44(page), 'with filters in use').toEqual([]);
+    await expectTouchReady(page, 'filters in use');
+
+    // the event type select, open: its listbox options
+    await page.getByTestId('audit-action').click();
+    await expect(page.getByRole('option').first()).toBeVisible();
+    await expectTouchReady(page, 'the open event type list', POPPER);
+    await page.keyboard.press('Escape');
+    await noCsp();
   });
 });

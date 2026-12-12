@@ -126,11 +126,16 @@ function Details({ event, id }: { event: AuditEvent; id: string }) {
       {details.changes.length ? (
         <section aria-label={t('audit:details.changes')} className="space-y-3">
           <h3 className="text-xs font-medium text-muted-foreground">{t('audit:details.changes')}</h3>
-          <dl className="grid gap-3">
-            {details.changes.map((change, index) => (
-              <Change change={change} event={event} key={`${change.kind}-${index}`} />
-            ))}
-          </dl>
+          {details.changes.some((change) => change.kind === 'field') ? (
+            <dl className="grid gap-3">
+              {details.changes.map((change, index) =>
+                change.kind === 'field' ? <Change change={change} event={event} key={`field-${index}`} /> : null
+              )}
+            </dl>
+          ) : null}
+          {details.changes.map((change, index) =>
+            change.kind === 'images' ? <Change change={change} event={event} key={`images-${index}`} /> : null
+          )}
         </section>
       ) : (
         <p className="text-sm text-muted-foreground">{t('audit:details.none')}</p>
@@ -229,7 +234,7 @@ export function AuditEventRow({ event, now, language }: { event: AuditEvent; now
         <button
           aria-controls={panel}
           aria-expanded={open}
-          className="touch-min flex min-w-0 flex-1 items-start gap-3 px-4 py-3 text-left hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+          className="flex min-w-0 flex-1 items-start gap-3 px-4 py-3 text-left hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
           data-testid="audit-row-toggle"
           type="button"
           onClick={() => setOpen((value) => !value)}
@@ -274,7 +279,7 @@ export function AuditEventRow({ event, now, language }: { event: AuditEvent; now
         </button>
         <Button
           aria-label={t('audit:row.copyId', { id: event.id })}
-          className="touch-min m-1 h-9 w-9 shrink-0 text-muted-foreground"
+          className="m-1 shrink-0 text-muted-foreground"
           size="icon"
           title={copied ? t('audit:row.copied') : t('audit:row.copyId', { id: event.id })}
           type="button"

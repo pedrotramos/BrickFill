@@ -13,11 +13,9 @@ import { AlertCircle, Pencil } from 'lucide-react';
 import { useTranslation } from '../../i18n/react';
 import { errorText } from '../../lib/api-errors';
 import { formatNumber } from '../../lib/formatters';
+import { CheckField } from './CheckField';
 import { isVersionConflict, saveLimits, type LimitsDraft } from './use-team';
 import { toggleRole, type Role, type WorkspaceLimits } from './team-model';
-
-const checkbox =
-  'h-4 w-4 shrink-0 rounded-[4px] border-input accent-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
 
 /** A whole number from 0 as text, or null when the text is not one. */
 const whole = (text: string, min: number, max: number): number | null =>
@@ -56,15 +54,9 @@ function LimitField({
           value={unlimited ? '' : value}
           onChange={(event) => onValue(event.target.value)}
         />
-        <label className="touch-min flex items-center gap-2 text-sm">
-          <input
-            checked={unlimited}
-            className={checkbox}
-            type="checkbox"
-            onChange={(event) => onUnlimited(event.target.checked)}
-          />
+        <CheckField checked={unlimited} className="text-sm" onChange={onUnlimited}>
           {t('team:limits.unlimitedToggle')}
-        </label>
+        </CheckField>
       </div>
       {invalid ? <p className="text-xs text-destructive">{t('team:limits.invalid')}</p> : null}
     </div>
@@ -161,15 +153,14 @@ function Editor({
         <legend className="text-sm font-medium">{t('team:limits.defaultRoles')}</legend>
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           {(['REVIEWER', 'REQUESTER', 'RULES_EDITOR'] as const).map((role) => (
-            <label className="touch-min flex items-center gap-2 text-sm" key={role}>
-              <input
-                checked={roles.includes(role)}
-                className={checkbox}
-                type="checkbox"
-                onChange={() => setRoles(toggleRole(roles, role))}
-              />
+            <CheckField
+              checked={roles.includes(role)}
+              className="text-sm"
+              key={role}
+              onChange={() => setRoles(toggleRole(roles, role))}
+            >
               {t(`team:roles.${role}`)}
-            </label>
+            </CheckField>
           ))}
         </div>
         <p className="text-xs text-muted-foreground">{t('team:limits.defaultRolesHint')}</p>
