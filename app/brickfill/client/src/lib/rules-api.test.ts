@@ -3,6 +3,7 @@ import {
   RulesApiError,
   conflictKind,
   keyConflictOf,
+  loadCriticalityRead,
   loadExplain,
   loadTemplatesOnce,
   parseCriticality,
@@ -97,5 +98,36 @@ describe('loadTemplatesOnce', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     await loadTemplatesOnce();
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('loadCriticalityRead', () => {
+  it('returns the rows when the read works', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => json({ attributes: [{ attributeId: 'a', default: 'STANDARD', effective: 'STANDARD' }] }))
+    );
+    const read = await loadCriticalityRead('S-HEAD');
+    expect(read.error).toBeNull();
+    expect(read.rows.map((row) => row.attributeId)).toEqual(['a']);
+  });
+
+  it('never hides a failure: a 500 comes back as an error to show, with no rows', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => json({ code: 'REVIEW_LOAD_FAILED', error: 'x' }, 500))
+    );
+    const read = await loadCriticalityRead('S-HEAD');
+    expect(read.rows).toEqual([]);
+    expect(read.error).toEqual(expect.any(String));
+    expect(read.error).not.toBe('');
+  });
+
+  it('a lost connection is an error too', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new TypeError('Failed to fetch')))
+    );
+    expect((await loadCriticalityRead('S-HEAD')).error).toEqual(expect.any(String));
   });
 });
