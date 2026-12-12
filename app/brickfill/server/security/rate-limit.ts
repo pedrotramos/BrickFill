@@ -1,4 +1,4 @@
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler } from 'express';
 import { sendError } from '../http-errors';
 
 export type LimitClass = 'read' | 'write' | 'enrich' | 'upload';
@@ -70,13 +70,31 @@ export class TokenBuckets {
   }
 }
 
+/**
+ * Who a request counts as, before the identity is read: the forwarded e-mail the Apps proxy sets, else the address.
+ * It never reads any other client header.
+ */
+export function limiterKey(req: Pick<Request, 'header' | 'ip'>): string {
+  return req.header('x-forwarded-email')?.trim().toLowerCase() || `ip:${req.ip ?? 'unknown'}`;
+}
+
+/** Replaces how a request is told apart; undefined falls through to {@link limiterKey}. Set only by development code. */
+export type LimiterKeyOverride = (req: Pick<Request, 'header' | 'ip'>) => string | undefined;
+
+let keyOverride: LimiterKeyOverride | undefined;
+
+/** The one seam for fixture mode (server/dev): production never calls it, so the production key is always limiterKey. */
+export function overrideLimiterKey(override: LimiterKeyOverride | undefined): void {
+  keyOverride = override;
+}
+
 /** 429 RATE_LIMITED with Retry-After, counted per signed-in user (the address when nobody is identified). */
 export function rateLimit(options: { now?: () => number; sweepEvery?: number } = {}): RequestHandler {
   const buckets = new TokenBuckets(options);
   return (req, res, next) => {
     const limitClass = classify(req.method, req.path);
     if (!limitClass) return next();
-    const user = req.header('x-forwarded-email')?.trim().toLowerCase() || `ip:${req.ip ?? 'unknown'}`;
+    const user = keyOverride?.(req) ?? limiterKey(req);
     const result = buckets.take(user, limitClass);
     if (result.allowed) return next();
     res.setHeader('Retry-After', String(result.retryAfterSeconds));
