@@ -3,11 +3,14 @@
 The app stores them in Lakebase (``<app schema>.app_settings``, ``category_template`` and ``category_settings``); the
 job reads them once per batch and resolves, field by field, for each product:
 
-    subcategory > category > department > category template > app_settings > job parameters
+    subcategory > category > department > category template > app_settings
 
-on top of the content profile file. ``market`` and ``catalog_language`` are global (app_settings or job parameters).
-Overrides (flat keys of ``content.loader.OVERRIDE_SPECS``) are merged key by key in the same order. A product gets the
-most specific active template that matches it (subcategory > category > department, by id, name or synonym).
+on top of the content profile file (the layers the app's ``explain`` names SUBCATEGORY, CATEGORY, DEPARTMENT, TEMPLATE,
+GLOBAL and BASE). The app seeds ``app_settings`` from the deployment defaults on its first start, so the Lakebase layers
+are the editorial source of truth: the job parameters are only the fallback while ``app_settings`` has no row (the app
+never started). ``market`` and ``catalog_language`` are global. Overrides (flat keys of
+``content.loader.OVERRIDE_SPECS``) are merged key by key in the same order. A product gets the most specific active
+template that matches it (subcategory > category > department, by id, name or synonym).
 
 The same read brings the team's additional agent instructions (``agent_instruction_version``, the active one) and the
 attribute requirement overrides (``attribute_requirement_override``, per subcategory and attribute).
@@ -236,12 +239,15 @@ def _check(name: str, value: str, available: list[str]) -> str:
 
 
 def resolve(snapshot: SettingsSnapshot, defaults: JobDefaults, seed: Any) -> EffectiveSettings:
-    """Settings of one product (``ProductSeed``), with the origin of every field in ``provenance``."""
+    """Settings of one product (``ProductSeed``), with the origin of every field in ``provenance``.
+
+    ``defaults`` (the job parameters) count only when ``snapshot.app`` is None."""
     values: dict[str, str] = {}
     provenance: dict[str, str] = {}
-    for name in GLOBAL_FIELDS:
-        if getattr(defaults, name):
-            values[name], provenance[name] = getattr(defaults, name), "job"
+    if snapshot.app is None:  # the Lakebase layers come first: job parameters apply only without an app_settings row
+        for name in GLOBAL_FIELDS:
+            if getattr(defaults, name):
+                values[name], provenance[name] = getattr(defaults, name), "job"
     overrides: dict[str, Any] = {}
     layers: list[tuple[str, dict[str, Any], tuple[str, ...]]] = []
     if snapshot.app:
