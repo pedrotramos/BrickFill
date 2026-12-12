@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   RULE_SECTIONS,
   originLink,
   parseExplain,
   parseSentence,
   planSave,
+  runSave,
   ruleConflictFrom,
   rulesBySection,
   sectionFromParam,
@@ -350,5 +351,61 @@ describe('titlePreview', () => {
 
   it('copes with a missing order or maximum', () => {
     expect(titlePreview([], samples, null)).toEqual({ text: '', length: 0, max: null, over: false, remaining: null });
+  });
+});
+
+describe('runSave', () => {
+  const plan = {
+    template: { id: 'h', keys: ['title_order'], overrides: { title_order: ['x'] }, expectedRevision: 4 },
+    scope: {
+      scope: 'subcategory' as const,
+      scopeId: 'sub-1',
+      keys: ['units'],
+      body: { scopeName: 'H', contentLanguage: null, contentProfile: null, overrides: {}, expectedVersion: 0 },
+    },
+    blocked: [],
+  };
+
+  it('saves the template first, then the category override', async () => {
+    const order: string[] = [];
+    const result = await runSave(plan, {
+      template: async () => void order.push('template'),
+      scope: async () => void order.push('scope'),
+    });
+    expect(order).toEqual(['template', 'scope']);
+    expect(result).toEqual({ saved: ['template', 'scope'], failed: null });
+  });
+
+  it('when the second request fails, says the first is saved and which record is still pending', async () => {
+    const boom = new Error('offline');
+    const result = await runSave(plan, {
+      template: async () => undefined,
+      scope: async () => {
+        throw boom;
+      },
+    });
+    expect(result.saved).toEqual(['template']);
+    expect(result.failed).toEqual({ record: 'scope', keys: ['units'], error: boom });
+  });
+
+  it('when the first request fails, nothing is saved and the second is not attempted', async () => {
+    const scope = vi.fn(async () => undefined);
+    const result = await runSave(plan, {
+      template: async () => {
+        throw new Error('x');
+      },
+      scope,
+    });
+    expect(result.saved).toEqual([]);
+    expect(result.failed?.record).toBe('template');
+    expect(scope).not.toHaveBeenCalled();
+  });
+
+  it('skips the record a plan does not write', async () => {
+    const result = await runSave(
+      { ...plan, template: null },
+      { template: async () => undefined, scope: async () => undefined }
+    );
+    expect(result).toEqual({ saved: ['scope'], failed: null });
   });
 });
