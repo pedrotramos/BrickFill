@@ -2,7 +2,7 @@ resources:
   jobs:
     brickfill_publish_approved:
       name: BrickFill · Publish approved
-      description: Reads review decisions and human edits from Lakebase and merges the approved products into the destination Delta table.
+      description: Reads review decisions and human edits from Lakebase, copies the confirmed images of the approved products to the published images Volume and merges the approved products into the destination Delta table.
       max_concurrent_runs: 1
       budget_policy_id: ${var.budget_policy_id}
       timeout_seconds: 3600
@@ -27,13 +27,16 @@ resources:
           default: ${var.lakebase_schema}
         - name: destination_table
           default: ${var.destination_catalog}.${var.destination_schema}.${var.destination_table}
+        # "true": publish only the images whose rights a reviewer CLEARED (FLAGGED images never publish)
+        - name: images_require_rights_cleared
+          default: "false"
 
       tasks:
         - task_key: publish
           max_retries: 2
           min_retry_interval_millis: 300000
           retry_on_timeout: false
-          description: Merge APPROVED products (AI result plus active human edits) into the destination table.
+          description: Copy the confirmed images, then merge APPROVED products (AI result plus active human edits) into the destination table.
           notebook_task:
             notebook_path: ../notebooks/20_publish_approved.py
             base_parameters:
@@ -43,6 +46,7 @@ resources:
               lakebase_database: "{{job.parameters.lakebase_database}}"
               lakebase_schema: "{{job.parameters.lakebase_schema}}"
               destination_table: "{{job.parameters.destination_table}}"
+              images_require_rights_cleared: "{{job.parameters.images_require_rights_cleared}}"
           environment_key: default
 
       performance_target: STANDARD
