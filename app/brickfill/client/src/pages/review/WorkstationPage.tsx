@@ -23,6 +23,7 @@ import { ConflictDialog } from '../../components/ConflictDialog';
 import { SampleBanner } from '../../components/batch/SampleBanner';
 import { SampleDecisionBar } from '../../components/batch/SampleDecisionBar';
 import { SampleProblem } from '../../components/batch/SampleProblem';
+import { useBatchAccess } from '../../components/batch/use-batch-access';
 import { useSampleMode } from '../../components/batch/use-sample-mode';
 import { EvidencePanel } from '../../components/evidence/EvidencePanel';
 import { EnrichProductButton } from '../../components/EnrichProductButton';
@@ -43,8 +44,7 @@ import { parseBatchId } from '../../lib/batch';
 import { approveGate, blockerJump, type BlockerView } from '../../lib/decision';
 import { useShortcuts } from '../../lib/shortcuts';
 import { ImagesStep } from './ImagesStep';
-
-type Step = 'content' | 'images';
+import { ownsValueKeys, stepFromParams, withStep, type Step } from '../../components/review/workstation-step';
 
 /**
  * The review workstation (ui-spec §4.5.2), one product at a time: identity strip, the Content and Images steps, the
@@ -57,8 +57,12 @@ export function WorkstationPage() {
   const work = useWorkstation(ean);
   // `?batch=<id>`: this product is being judged as part of a batch's sample (ui-spec §4.7). Only Pass and Defect, and
   // nothing here edits the product: a changed product leaves the batch.
-  const [searchParams] = useSearchParams();
-  const sample = useSampleMode(parseBatchId(searchParams.get('batch')), ean);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const batchId = parseBatchId(searchParams.get('batch'));
+  // a product opened for a sample follows the person's access while it is open, as the batch page and the queue do:
+  // the switch turned off (or the capability lost) ends sample mode at once, and turned on again it comes back
+  const access = useBatchAccess({ enabled: batchId !== null });
+  const sample = useSampleMode(batchId, ean, access.availability);
   const sampling = sample.enabled && sample.mode === 'active';
   // while a batch address is being checked, or when it is not a sample, nothing here changes or decides the product
   const mayAct = work.capabilities.act && !sample.enabled;
@@ -76,7 +80,9 @@ export function WorkstationPage() {
     };
   }, [wide, barHeight]);
 
-  const [step, setStep] = useState<Step>('content');
+  // the step is in the address (?step=images), so a link opens it and a reload keeps it
+  const step = stepFromParams(searchParams);
+  const setStep = (next: Step) => setSearchParams((current) => withStep(current, next), { replace: true });
   const [picked, setSelected] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -163,7 +169,8 @@ export function WorkstationPage() {
 
   // a sample product is only judged: the keys that change or decide it are not bound (A and R judge instead)
   const changing: Parameters<typeof useShortcuts>[1] = {
-    'workstation.accept': acceptSelected,
+    // A, E and R act on the value in focus: only the Content step owns them (on Images, A confirms the images)
+    ...(ownsValueKeys(step) ? { 'workstation.accept': acceptSelected } : {}),
     'workstation.edit': () => {
       if (!decided && step === 'content' && selectedView && work.capabilities.act) {
         if (!wide) setSheetOpen(true);
@@ -171,7 +178,8 @@ export function WorkstationPage() {
       }
     },
     'workstation.clear': () => {
-      if (!decided && !work.decidedElsewhere && selected && work.capabilities.act) work.clearing.start(selected);
+      if (ownsValueKeys(step) && !decided && !work.decidedElsewhere && selected && work.capabilities.act)
+        work.clearing.start(selected);
     },
     'workstation.previousProduct': () => work.goTo(work.queue.previous),
     'workstation.nextProduct': () => void work.goNext(),
@@ -488,7 +496,7 @@ export function WorkstationPage() {
 
         <TabsContent className="min-h-0 flex-1 overflow-y-auto data-[state=inactive]:hidden" value="images">
           <div className="peer" data-testid="images-step">
-            <ImagesStep />
+            <ImagesStep readOnly={sample.enabled} />
           </div>
           <Empty className="hidden border peer-empty:flex" data-testid="images-placeholder">
             <EmptyHeader>

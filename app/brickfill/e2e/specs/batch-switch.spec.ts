@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { BATCH, countReads, me, setBatchSwitch } from '../support/batch';
+import { BATCH, chooseCategory, countReads, me, openBatchPage, setBatchSwitch } from '../support/batch';
 import { USERS } from '../support/fixture';
 import { waitForScreen } from '../support/review';
 
@@ -70,6 +70,48 @@ test('an open batch screen and an open queue follow the switch off and on, for a
     await setBatchSwitch(admin.request, true);
     await batchEnabled(true);
     await queue.close();
+    await admin.close();
+  }
+  reads.report();
+});
+
+test('an open sample workstation follows the switch: the decision bar goes when it turns off and comes back when it turns on', async ({
+  browser,
+  page,
+}, testInfo) => {
+  const reads = countReads(page, testInfo);
+  const admin = await browser.newContext({ extraHTTPHeaders: { 'X-Dev-User': USERS.admin } });
+  const batchEnabled = (value: boolean) =>
+    expect.poll(async () => (await me(admin.request)).setup.batchEnabled, { timeout: 20_000 }).toBe(value);
+  try {
+    await setBatchSwitch(admin.request, true);
+    await batchEnabled(true);
+    // a product of the sample, open in the review workstation in sample mode
+    await openBatchPage(page);
+    await chooseCategory(page, BATCH.categoryName);
+    await page.getByTestId('batch-draw').click();
+    await page.getByTestId('batch-open-defect').click();
+    await waitForScreen(page, 'workstation');
+    await expect(page.getByTestId('sample-decision')).toHaveCount(1);
+    const address = page.url();
+
+    // on -> off: back on the tab, sample mode is over: no banner, no Pass or Defect, and it says why
+    await setBatchSwitch(admin.request, false);
+    await batchEnabled(false);
+    await comeBackUntil(page, 'sample-decision', false);
+    await expect(page.getByTestId('sample-banner')).toHaveCount(0);
+    await expect(page.getByTestId('sample-pass')).toHaveCount(0);
+    await expect(page.getByTestId('sample-problem')).toHaveAttribute('data-state', 'unavailable');
+
+    // off -> on: the same page, never reloaded, is the sample again
+    await setBatchSwitch(admin.request, true);
+    await batchEnabled(true);
+    await comeBackUntil(page, 'sample-decision', true);
+    expect(page.url()).toBe(address);
+    await expect(page.getByTestId('sample-banner')).toBeVisible();
+  } finally {
+    await setBatchSwitch(admin.request, true);
+    await batchEnabled(true);
     await admin.close();
   }
   reads.report();

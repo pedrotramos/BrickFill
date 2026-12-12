@@ -74,6 +74,9 @@ describe('parseCatalogProduct', () => {
       count: 0,
       issueCount: 0,
       primaryThumbUrl: null,
+      // the list does not send the view of the primary picture: it is the front, and the cover
+      primaryRole: 'FRONT',
+      primaryPosition: 1,
     });
     expect(parseCatalogProduct(row({ ean: '' }))).toBeNull();
     expect(parseCatalogProduct(row({ ean: undefined }))).toBeNull();

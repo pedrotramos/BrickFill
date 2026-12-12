@@ -206,7 +206,14 @@ export function sampleModeState(input: {
   errorCode: string | null;
   batch: Pick<Batch, 'state' | 'sample'> | null;
   ean: string;
+  /**
+   * What the person may do now (`batchAvailability`, read again while the page is open). Once the switch is off or the
+   * capability is gone, sample mode is over whatever was loaded; while access is allowed, still being read or
+   * unreadable, the server alone decides (it refuses every call the same way).
+   */
+  access?: BatchAvailability;
 }): SampleModeState {
+  if (input.access === 'feature-off' || input.access === 'no-role') return 'unavailable';
   if (input.status === 'loading') return 'loading';
   if (input.status === 'error' || !input.batch) {
     if (input.errorCode === 'BATCH_NOT_FOUND' || input.errorCode === 'INVALID_BATCH') return 'not-found';

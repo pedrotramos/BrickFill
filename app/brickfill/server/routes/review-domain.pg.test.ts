@@ -595,6 +595,18 @@ describe.skipIf(!enabled)('review domain on Postgres', () => {
       expect((await rows(`SELECT 1 FROM ${A}.attribute_check WHERE product_ean = $1`, [ean])).length).toBe(0);
     });
 
+    it('names the newest event as the conflict when ids cross a digit boundary (9999 then 10000)', async () => {
+      const ean = await product({ attributes: [{ code: 'material' }] });
+      // other boundaries than the criticality test above: this file's sequence must not hand out an id twice
+      await pool.query(`SELECT setval(pg_get_serial_sequence('${A}.audit_event', 'id'), 9998)`);
+      await override(ean, 'material', { value: 'steel' });
+      await override(ean, 'material', { value: 'carbon' });
+      const stale = await check(ean, 'material', { state: 'ACCEPTED', expectedEventId: null });
+      expect([stale.status, stale.body?.code]).toEqual([409, 'REVIEW_STALE']);
+      expect(Number(stale.body?.conflict?.latestEventId)).toBeGreaterThanOrEqual(10000);
+      expect(stale.body?.conflict?.latestEventId).toBe(await lastEvent(ean));
+    });
+
     it('answers 400 for an unknown state, an unknown attribute, EDITED without an edit; 403 without review.act', async () => {
       const ean = await product({ attributes: [{ code: 'material' }] });
       const base = { expectedEventId: null };
@@ -949,6 +961,21 @@ describe.skipIf(!enabled)('review domain on Postgres', () => {
           eventId: expect.stringMatching(/^\d+$/),
         },
       ]);
+    });
+
+    it('orders the edits by event number when ids cross a digit boundary: first before, last after', async () => {
+      const ean = await product({ attributes: [{ code: 'material', value: 'plastic' }] });
+      await pool.query(
+        `INSERT INTO ${R}.publication (ean, run_id, decision_updated_at, published_at) VALUES ($1, 'run-0', NOW(), NOW())`,
+        [ean]
+      );
+      await pool.query(`SELECT setval(pg_get_serial_sequence('${A}.audit_event', 'id'), 999997)`);
+      await override(ean, 'material', { value: 'steel' }); // 999998
+      await override(ean, 'material', { value: 'titanium' }); // 999999
+      await override(ean, 'material', { value: 'carbon' }); // 1000000
+      const changes = (await diff(ean)).body?.changes as { before: string; after: string; eventId: string }[];
+      expect(changes).toHaveLength(1);
+      expect(changes[0]).toMatchObject({ before: 'plastic', after: 'carbon', eventId: '1000000' });
     });
 
     it('splits on the microsecond: an edit 400 µs before the publication, in the same millisecond, is not "since"', async () => {

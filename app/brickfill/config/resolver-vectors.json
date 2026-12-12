@@ -93,7 +93,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -316,7 +316,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -539,7 +539,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -762,7 +762,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -985,7 +985,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -1208,7 +1208,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -1431,7 +1431,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -1654,7 +1654,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -1877,7 +1877,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -2100,7 +2100,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -2323,7 +2323,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -2546,7 +2546,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -2779,7 +2779,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -3012,7 +3012,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -3245,7 +3245,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -3478,7 +3478,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -3711,7 +3711,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -3944,7 +3944,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -4177,7 +4177,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -4410,7 +4410,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -4643,7 +4643,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -4876,7 +4876,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -5109,7 +5109,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -5342,7 +5342,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -5694,7 +5694,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -6045,7 +6045,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -6397,7 +6397,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -6749,7 +6749,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -7101,7 +7101,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -7453,7 +7453,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -7805,7 +7805,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -8152,7 +8152,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -8499,7 +8499,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -8846,7 +8846,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -9198,7 +9198,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -9549,7 +9549,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -9957,7 +9957,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -10364,7 +10364,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -10772,7 +10772,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -11180,7 +11180,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -11588,7 +11588,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -11996,7 +11996,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -12404,7 +12404,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -12807,7 +12807,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -13210,7 +13210,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -13612,7 +13612,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -14020,7 +14020,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -14427,7 +14427,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -14732,7 +14732,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -15036,7 +15036,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -15341,7 +15341,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -15639,7 +15639,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -15944,7 +15944,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -16249,7 +16249,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -16554,7 +16554,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -16859,7 +16859,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -17164,7 +17164,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -17469,7 +17469,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -17774,7 +17774,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -18078,7 +18078,7 @@
             "record_id": "default"
           },
           "images_required": {
-            "value": true,
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },

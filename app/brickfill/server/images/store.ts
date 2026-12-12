@@ -294,12 +294,25 @@ export async function readImageFacts(
   const hasSet = (await hasTable(db, `${schemas.results}.product_image_set`))
     ? (await db.query(`SELECT 1 FROM ${schemas.results}.product_image_set WHERE ean = $1`, [ean])).rows.length > 0
     : false;
-  if (state.images.length === 0 && state.uploads.length === 0 && !hasSet) return undefined;
+  const minimum = state.rules.required ? state.rules.minImages : 0;
+  if (state.images.length === 0 && state.uploads.length === 0 && !hasSet) {
+    // never processed: with no minimum there is no gate (products enriched before the images feature stay approvable); with
+    // one, the rule wins and the only fact is that nothing is selected (there is no set to confirm and no rights to clear)
+    if (minimum === 0) return undefined;
+    return {
+      confirmed: true,
+      processing: false,
+      selected: 0,
+      minimum,
+      rightsCleared: true,
+      requireRightsCleared: false,
+    };
+  }
   return imageFactsOf({
     images: state.images.map(effectiveOf),
     confirmed: state.confirmed,
     processing: state.processing,
-    minimum: state.rules.required ? state.rules.minImages : 0,
+    minimum,
     requireRightsCleared: state.rules.requireRightsCleared,
   });
 }

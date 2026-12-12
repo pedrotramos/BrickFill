@@ -22,6 +22,7 @@ versions the canonical data contract separately.
 
 ### Changed
 
+- **Images: required images are off by default**; turn on `images_required` per category on the Rules screen to block approval of products without images.
 - **Breaking: rules editing is closed until an administrator is configured.** Roles (reviewer, requester, rules
   editor, administrator) now decide who may do what. An empty `settings_editors` no longer means every app user: set
   the new bundle variable `app_admins` (and `settings_editors` / `agent_instructions_editors` for rules editors),

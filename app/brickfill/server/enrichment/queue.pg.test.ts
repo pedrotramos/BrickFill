@@ -635,6 +635,27 @@ describe.skipIf(!enabled)('enrichment plan, queue API, dispatcher, reconciler an
       });
     });
 
+    it('names the newest request as the stale conflict when ids cross a digit boundary (99999 then 100000)', async () => {
+      await pool.query(
+        `INSERT INTO ${A}.team_member (email, roles, daily_product_limit, updated_by) VALUES ('rui@x.com', '{REVIEWER,REQUESTER}', 2, 'm')`
+      );
+      authz.invalidate();
+      const first = await plan(RUI, { eans: [NEW1, NEW2] });
+      const second = await plan(RUI, { eans: [E(21), E(22)] });
+      expect((await confirm(RUI, first.body!.planId as string)).status).toBe(202);
+      // two requests for the plan's products, whose ids are 99999 and 100000: as text the older one sorts last
+      await pool.query(`SELECT setval(pg_get_serial_sequence('${A}.audit_event', 'id'), 99998)`);
+      for (const ean of [E(21), E(22)]) {
+        await pool.query(
+          `INSERT INTO ${A}.audit_event (product_ean, event_type, actor) VALUES ($1, 'ENRICHMENT_REQUESTED', 'ana@x.com')`,
+          [ean]
+        );
+      }
+      const stale = await confirm(RUI, second.body!.planId as string);
+      expect(stale.status).toBe(409);
+      expect(stale.body).toMatchObject({ code: 'PLAN_STALE', conflict: { latestEventId: '100000' } });
+    });
+
     it('re-checks the budget under the lock', async () => {
       await pool.query(`UPDATE ${A}.app_limit SET monthly_credit_budget = 16 WHERE id = 1`);
       authz.invalidate();

@@ -233,7 +233,15 @@ export interface CatalogProduct {
   requiredTotal: number | null;
   requiredCoverage: number | null;
   qualityScore: number | null;
-  images: { count: number; issueCount: number; primaryThumbUrl: string | null };
+  images: {
+    count: number;
+    issueCount: number;
+    primaryThumbUrl: string | null;
+    /** The view of the primary picture (FRONT, BACK, …). The list does not send it yet: the primary one is the front. */
+    primaryRole: string;
+    /** Its place in the set; the primary picture is the cover. */
+    primaryPosition: number;
+  };
   /** Absent on a row without a signal (and on every row of a retailer without signals). */
   impact: CatalogImpact | null;
   updatedAt: string | null;
@@ -263,6 +271,8 @@ export function parseCatalogProduct(raw: unknown): CatalogProduct | null {
       count: count(images?.count),
       issueCount: count(images?.issueCount),
       primaryThumbUrl: thumb && SAME_ORIGIN_IMAGE.test(thumb) ? thumb : null,
+      primaryRole: text(images?.primaryRole) ?? 'FRONT',
+      primaryPosition: Math.max(1, count(images?.primaryPosition) || 1),
     },
     impact:
       impact && score !== null ? { score, metric: text(impact.metric), signalDate: text(impact.signalDate) } : null,

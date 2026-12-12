@@ -28,7 +28,7 @@ export interface BatchAccess {
  * `review.batch` capability and the workspace switch (`setup.batchEnabled`, which an administrator needs on too).
  * While the answer is unknown, partial or failed it is no: the server refuses the same cases on every route.
  */
-export function useBatchAccess(): BatchAccess {
+export function useBatchAccess({ enabled = true }: { enabled?: boolean } = {}): BatchAccess {
   const [state, setState] = useState<
     | { kind: 'loading' }
     | { kind: 'failed' }
@@ -38,6 +38,7 @@ export function useBatchAccess(): BatchAccess {
 
   // the first read, and a manual Retry: a failure here is "failed", which is closed
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
     readAccess(controller.signal)
       .then((next) => setState((current) => (same(current, next) ? current : next)))
@@ -45,13 +46,13 @@ export function useBatchAccess(): BatchAccess {
         if (!controller.signal.aborted) setState({ kind: 'failed' });
       });
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, enabled]);
 
   // the switch (or a role) can change under an open page, in both directions: read it again when the tab becomes
   // visible or the window regains focus, every minute while visible, and at once when a batch call is refused. A
   // failed background read leaves what is on screen (the server refuses the same cases on every call, and that
   // refusal reads access again); only the first read fails closed.
-  const settled = state.kind !== 'loading';
+  const settled = enabled && state.kind !== 'loading';
   useEffect(() => {
     if (!settled) return;
     const controller = new AbortController();

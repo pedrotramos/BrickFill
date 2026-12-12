@@ -10,6 +10,7 @@ import { readImageFacts } from '../images/store';
 import { runMigrations } from '../db/migrate';
 import { setupCatalogRoutes } from '../routes/catalog-routes';
 import { setupBatchRoutes } from '../routes/batch-routes';
+import { setupImageRoutes } from '../routes/image-routes';
 import { runRoute, type RouteReply } from '../routes/route-harness';
 import { DEFAULT_BATCH_POLICY } from './policy';
 import { drawSample } from './sample';
@@ -424,6 +425,56 @@ describe.skipIf(!enabled)('guarded batch approval on Postgres', () => {
         } finally {
           batchEnabledFlag = true;
         }
+      }
+    });
+
+    it('reads the role fresh on every batch route: a role changed in the database counts at once, in both directions, with a role cache that remembers', async () => {
+      const FLIP = as('flip@x.com', 'u-flip');
+      const caching = createAuthz({
+        db: pool,
+        schema: A,
+        env: { LAKEBASE_APP_SCHEMA: schemas.app.name, APP_ADMINS: 'ana@x.com', TIMEZONE_ID: 'UTC' },
+        batchEnabled: () => true,
+        ttlMs: 60_000, // the roles are remembered for a minute: only a fresh read can see the change below
+      });
+      installAuthz(caching);
+      try {
+        await pool.query(
+          `INSERT INTO ${A}.team_member (email, roles, updated_by) VALUES ('flip@x.com', '{REVIEWER}', 't')
+             ON CONFLICT (email) DO UPDATE SET roles = '{REVIEWER}'`
+        );
+        expect((await eligibility(newCategory(), FLIP)).status).toBe(200); // primed as a reviewer
+        expect((await caching.access('flip@x.com')).roles).toEqual(['REVIEWER']);
+        await pool.query(`UPDATE ${A}.team_member SET roles = '{REQUESTER}' WHERE email = 'flip@x.com'`);
+        expect((await caching.access('flip@x.com')).roles).toEqual(['REVIEWER']); // the cache still believes it
+        for (const reply of [
+          await eligibility(newCategory(), FLIP),
+          await create(newCategory(), FLIP),
+          await read(randomUUID(), FLIP),
+          await cancel(randomUUID(), FLIP),
+        ]) {
+          expect(reply.status).toBe(403);
+          expect(reply.body?.code).toBe('FORBIDDEN');
+        }
+        // and the reverse: a grant takes effect at once too, while the cache still remembers the requester
+        expect((await caching.access('flip@x.com')).roles).toEqual(['REQUESTER']);
+        await pool.query(`UPDATE ${A}.team_member SET roles = '{REVIEWER}' WHERE email = 'flip@x.com'`);
+        expect((await caching.access('flip@x.com')).roles).toEqual(['REQUESTER']); // stale the other way
+        expect((await eligibility(newCategory(), FLIP)).status).toBe(200);
+        // a person taken off the team loses it at once as well
+        await pool.query(`UPDATE ${A}.team_member SET active = FALSE WHERE email = 'flip@x.com'`);
+        expect((await eligibility(newCategory(), FLIP)).body?.code).toBe('FORBIDDEN');
+      } finally {
+        await pool.query(`DELETE FROM ${A}.team_member WHERE email = 'flip@x.com'`);
+        installAuthz(
+          createAuthz({
+            db: pool,
+            schema: A,
+            env: { LAKEBASE_APP_SCHEMA: schemas.app.name, APP_ADMINS: 'ana@x.com', TIMEZONE_ID: 'UTC' },
+            batchEnabled: () => batchEnabledFlag,
+            ttlMs: 0,
+          })
+        );
       }
     });
 
@@ -1047,6 +1098,171 @@ describe.skipIf(!enabled)('guarded batch approval on Postgres', () => {
       expect(Object.fromEntries(reply.body!.notEligible!.map((r) => [r.reason, r.count]))).toEqual({
         IMAGES_NOT_READY: 2,
       });
+    });
+  });
+
+  describe('the three public paths agree on images: approval, review bundle and batch eligibility', () => {
+    beforeAll(async () => {
+      // the image routes register the image facts the review and the batch read, as the server does at start
+      const recorded: typeof routes = [];
+      const app = Object.fromEntries(
+        ['get', 'post', 'put', 'delete'].map((method) => [
+          method,
+          (path: string, ...handlers: never[]) => void recorded.push({ method, path, handlers }),
+        ])
+      );
+      const appkit = {
+        lakebase: { query: (t: string, p?: unknown[]) => pool.query(t, p), pool },
+        server: { extend: (fn: (a: never) => void) => fn(app as never) },
+      };
+      await setupImageRoutes(
+        appkit as never,
+        {
+          files: { read: async () => undefined },
+          manualEvidence: { root: '/Volumes/main/brickfill/manual_evidence', volume: () => ({}) } as never,
+          job: { jobId: undefined, runner: { run: async () => ({ state: 'RUNNING' }) } },
+        } as never
+      );
+      routes = [...routes, ...recorded];
+    });
+    afterAll(() => registerImageFactsProvider(undefined));
+
+    type Picture = 'selected' | 'candidate' | 'rejected';
+    interface Case {
+      name: string;
+      required: boolean;
+      minimum: number;
+      pictures: Picture[] | null; // null: images were never collected for the product
+      confirmed?: boolean;
+      blocked: boolean;
+    }
+    const cases: Case[] = [
+      { name: 'required off, zero images', required: false, minimum: 1, pictures: null, blocked: false },
+      { name: 'required on, never collected', required: true, minimum: 1, pictures: null, blocked: true },
+      {
+        name: 'required on, all rejected',
+        required: true,
+        minimum: 1,
+        pictures: ['rejected', 'rejected'],
+        confirmed: true,
+        blocked: true,
+      },
+      {
+        name: 'required on, none selected',
+        required: true,
+        minimum: 1,
+        pictures: ['candidate', 'candidate'],
+        confirmed: true,
+        blocked: true,
+      },
+      {
+        name: 'required on, fewer than the minimum',
+        required: true,
+        minimum: 2,
+        pictures: ['selected', 'candidate'],
+        confirmed: true,
+        blocked: true,
+      },
+      {
+        name: 'required on, enough selected and confirmed',
+        required: true,
+        minimum: 2,
+        pictures: ['selected', 'selected'],
+        confirmed: true,
+        blocked: false,
+      },
+    ];
+
+    async function seed(category: string, item: Case) {
+      const ean = await product({ category });
+      await pool.query(
+        `INSERT INTO ${A}.category_settings (scope, scope_id, overrides, updated_by, updated_by_id)
+         VALUES ('category', $1, $2::jsonb, 't', 't')`,
+        [category, JSON.stringify({ images_required: item.required, images_min_images: item.minimum })]
+      );
+      if (item.pictures) {
+        const selected = item.pictures.filter((picture) => picture === 'selected').length;
+        await pool.query(
+          `INSERT INTO ${R}.product_image_set (ean, run_id, consistency_score, selected_count) VALUES ($1, 'run-1', 90, $2)`,
+          [ean, selected]
+        );
+        let position = 0;
+        for (const [index, picture] of item.pictures.entries()) {
+          const chosen = picture === 'selected';
+          if (chosen) position += 1;
+          await pool.query(
+            `INSERT INTO ${R}.product_image
+               (ean, image_id, origin, last_seen_run_id, status, verdict, proposed_selected, proposed_position, normalized_path)
+             VALUES ($1, $2, 'SCRAPED', 'run-1', $3, $4, $5, $6, 'images/x/normalized.jpg')`,
+            [
+              ean,
+              `${index}`.padStart(32, 'a'),
+              picture === 'rejected' ? 'AUTO_REJECTED' : 'NORMALIZED',
+              picture === 'rejected' ? 'POOR' : 'GOOD',
+              chosen,
+              chosen ? position : null,
+            ]
+          );
+        }
+      }
+      if (item.confirmed) {
+        await pool.query(
+          `INSERT INTO ${A}.image_set_confirmation (product_ean, run_id, confirmed_by, confirmed_at, event_id)
+           VALUES ($1, 'run-1', 't', NOW(), 0)`,
+          [ean]
+        );
+      }
+      return ean;
+    }
+
+    it.each(cases)('$name', async (item) => {
+      const category = newCategory();
+      const ean = await seed(category, item);
+      const below = (codes: string[]) => codes.includes('IMAGES_BELOW_MINIMUM');
+
+      // 1. the review bundle (GET /api/products/:ean/review)
+      const bundle = await call('get', '/api/products/:ean/review', { ean });
+      expect(bundle.status).toBe(200);
+      const bundleCodes = ((bundle.body as { blockers?: { code: string }[] }).blockers ?? []).map((b) => b.code);
+      const imageCodes = bundleCodes.filter((code) => code.startsWith('IMAGE') || code === 'RIGHTS_NOT_CLEARED');
+
+      // 2. the batch eligibility of the product's category (GET /api/review/batch/eligibility)
+      const eligible = await eligibility(category);
+      expect(eligible.status).toBe(200);
+      const reasons = Object.fromEntries((eligible.body!.notEligible ?? []).map((row) => [row.reason, row.count]));
+
+      // 3. the approval (PUT /api/products/:ean/review APPROVED)
+      const approval = await call(
+        'put',
+        '/api/products/:ean/review',
+        { ean },
+        {
+          body: {
+            status: 'APPROVED',
+            runId: 'run-1',
+            basedOnEventId: (bundle.body as { lastEventId?: string | null }).lastEventId ?? null,
+          },
+        }
+      );
+      const approvalCodes = ((approval.body as { blockers?: { code: string }[] }).blockers ?? []).map((b) => b.code);
+
+      if (item.blocked) {
+        expect(imageCodes, 'bundle').toEqual(['IMAGES_BELOW_MINIMUM']);
+        expect([approval.status, approval.body?.code], 'approval').toEqual([409, 'BLOCKED']);
+        expect(
+          approvalCodes.filter((code) => code.startsWith('IMAGE')),
+          'approval'
+        ).toEqual(['IMAGES_BELOW_MINIMUM']);
+        // the batch has no per-code reasons: an image blocker of the single approval is IMAGES_NOT_READY there
+        expect(eligible.body, 'eligibility').toMatchObject({ eligible: 0, scanned: 1 });
+        expect(reasons, 'eligibility').toEqual({ IMAGES_NOT_READY: 1 });
+      } else {
+        expect(bundleCodes, 'bundle').toEqual([]);
+        expect(below(approvalCodes), 'approval').toBe(false);
+        expect(approval.status, 'approval').toBe(200);
+        expect(eligible.body, 'eligibility').toMatchObject({ eligible: 1, scanned: 1 });
+        expect(reasons, 'eligibility').toEqual({});
+      }
     });
   });
 

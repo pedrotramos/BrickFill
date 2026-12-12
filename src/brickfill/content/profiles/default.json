@@ -18,7 +18,7 @@
   },
   "faq": {"enabled": true, "min": 5, "max": 8, "official_sources_only": true},
   "images": {
-    "required": true,
+    "required": false,
     "min_width": 1000,
     "min_height": 1000,
     "check_white_background": true,

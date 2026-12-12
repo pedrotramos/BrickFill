@@ -55,13 +55,10 @@ describe('ProductList images cell (ui-spec §4.3: "0 ⚠", not a dash)', () => {
   });
 });
 
-describe('view=gallery before FE-5 lands', () => {
-  it('is read and sent to the server, and the one layout still renders the rows', () => {
+describe('view=gallery', () => {
+  it('is read and sent to the server (the page then renders CatalogGallery, see CatalogGallery.test.ts)', () => {
     const view = parseCatalogSearch('tab=review&view=gallery');
     expect(view.view).toBe('gallery');
     expect(new URLSearchParams(toProductsQuery(view, { limit: 50 })).get('view')).toBe('gallery');
-    const html = render([product({}, '7891234567895'), product({}, '7890000000001')]);
-    expect(html).toContain('catalog-row-7891234567895');
-    expect(html).toContain('catalog-row-7890000000001');
   });
 });

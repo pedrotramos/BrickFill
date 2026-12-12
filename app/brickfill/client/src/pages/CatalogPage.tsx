@@ -12,6 +12,7 @@ import {
 } from '@databricks/appkit-ui/react';
 import { AlertCircle, Info } from 'lucide-react';
 import { useTranslation } from '../i18n/react';
+import { CatalogGallery, CatalogViewToggle } from '../components/catalog/CatalogGallery';
 import { CatalogToolbar } from '../components/catalog/CatalogToolbar';
 import { ProductList, ProductListSkeleton } from '../components/catalog/ProductList';
 import { ScopeBanner, SelectionBar, type ScopeSelection } from '../components/catalog/SelectionBar';
@@ -54,7 +55,6 @@ const NO_PARAMETERS = {};
 export function CatalogPage() {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
-  // `view=gallery` is read and sent, but the gallery (and the List/Gallery toggle) is FE-5's: until it lands, every view renders as the list
   const view = useMemo(() => parseCatalogSearch(searchParams), [searchParams]);
   const [refreshToken, setRefreshToken] = useState(() => Date.now());
   const products = useCatalogProducts(view, refreshToken);
@@ -175,11 +175,14 @@ export function CatalogPage() {
     <div className="mx-auto w-full max-w-7xl space-y-6">
       <PageHeader
         actions={
-          <RefreshButton
-            busy={products.loading}
-            label={t('catalog:refresh')}
-            onClick={() => setRefreshToken(Date.now())}
-          />
+          <>
+            <CatalogViewToggle value={view.view} onChange={(next) => goTo({ ...view, view: next })} />
+            <RefreshButton
+              busy={products.loading}
+              label={t('catalog:refresh')}
+              onClick={() => setRefreshToken(Date.now())}
+            />
+          </>
         }
         description={t('catalog:subtitle')}
         title={t('catalog:title')}
@@ -261,16 +264,28 @@ export function CatalogPage() {
           )
         ) : (
           <>
-            <ProductList
-              busy={products.loading}
-              pageSelected={pageSelected}
-              rows={products.rows}
-              selected={selected}
-              selectionMax={max}
-              signalsAvailable={products.signalsAvailable}
-              onToggle={toggle}
-              onTogglePage={togglePage}
-            />
+            {view.view === 'gallery' ? (
+              <CatalogGallery
+                busy={products.loading}
+                pageSelected={pageSelected}
+                rows={products.rows}
+                selected={selected}
+                selectionMax={max}
+                onToggle={toggle}
+                onTogglePage={togglePage}
+              />
+            ) : (
+              <ProductList
+                busy={products.loading}
+                pageSelected={pageSelected}
+                rows={products.rows}
+                selected={selected}
+                selectionMax={max}
+                signalsAvailable={products.signalsAvailable}
+                onToggle={toggle}
+                onTogglePage={togglePage}
+              />
+            )}
             <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
               <p className="text-muted-foreground tabular-nums" data-testid="catalog-showing">
                 {t('catalog:list.showing', {

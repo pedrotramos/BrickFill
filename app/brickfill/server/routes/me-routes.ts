@@ -35,7 +35,8 @@ export function setupMeRoutes(appkit: AppKitWithLakebase, authz: Authz, options:
       if (!user) return sendError(res, 401, 'UNIDENTIFIED_USER');
       try {
         const [access, limits, closed] = await Promise.all([
-          authz.access(user.email),
+          // a fresh role read: what the batch screens show must never rest on a role that was changed a moment ago
+          (authz.accessNow ?? authz.access).call(authz, user.email),
           authz.limits(),
           authz.rulesEditingClosed(),
         ]);

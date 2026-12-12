@@ -67,7 +67,7 @@ def test_the_profile_defaults_are_the_neutral_ecommerce_values_of_the_design():
     defaults = profile_defaults(load_profile())
     assert {key: defaults[key] for key in KEYS} == {
         "images_enabled": True,
-        "images_required": True,
+        "images_required": False,
         "images_min_images": 1,
         "images_max_images": 5,
         "images_recommended_min": 3,

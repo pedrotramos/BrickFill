@@ -88,9 +88,12 @@ for (const role of ['reviewer', 'admin'] as const) {
     const reads = countReads(page, testInfo);
     // the server's own answer, with the switch off
     await page.route('**/api/me', async (route) => {
+      // read the body once and answer from plain values: handing the fetched response back after reading it can find
+      // it already disposed ("Response has been disposed")
       const response = await route.fetch();
+      const status = response.status();
       const body = (await response.json()) as { setup: Record<string, unknown> };
-      await route.fulfill({ response, json: { ...body, setup: { ...body.setup, batchEnabled: false } } });
+      await route.fulfill({ status, json: { ...body, setup: { ...body.setup, batchEnabled: false } } });
     });
     await page.goto('/review');
     await expect(page.getByTestId('page-review')).toBeVisible();

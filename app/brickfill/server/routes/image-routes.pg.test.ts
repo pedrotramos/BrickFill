@@ -383,7 +383,7 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
         selectedCount: 0,
         confirmed: false,
         processing: false,
-        required: true,
+        required: false,
         recommendedMin: 3,
         recommendedMax: 5,
       });
@@ -505,6 +505,48 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
       expect(reply.status).toBe(409);
       expect(reply.body).toMatchObject({ code: 'IMAGE_SET_STALE', conflict: { latestEventId: await lastEvent(ean) } });
       expect(byId(await list(ean), b!)).toMatchObject({ position: 2 }); // untouched
+    });
+
+    it('the stale answer names the newest event by number (not by text), so retrying with it succeeds', async () => {
+      const ean = await product();
+      const [a, b] = await gallery(ean);
+      // ids that cross a digit boundary: as text '99999' sorts after '100000', as a number it is the older one
+      await rows(`SELECT setval(pg_get_serial_sequence('${A}.audit_event', 'id'), 99998)`);
+      const stale = await lastEvent(ean);
+      expect((await putSet(ean, [{ id: a!, selected: true, position: 1 }])).status).toBe(200);
+      expect(
+        (
+          await putSet(ean, [
+            { id: b!, selected: true, position: 1 },
+            { id: a!, selected: true, position: 2 },
+          ])
+        ).status
+      ).toBe(200);
+      const newest = await lastEvent(ean);
+      expect(Number(newest)).toBeGreaterThanOrEqual(100000);
+      expect((await list(ean)).body?.set).toMatchObject({ lastEventId: newest });
+
+      const mine = [
+        { id: a!, selected: true, position: 1 },
+        { id: b!, selected: true, position: 2 },
+      ];
+      const refused = await putSet(ean, mine, { expectedEventId: stale });
+      expect(refused.status).toBe(409);
+      expect(refused.body?.conflict?.latestEventId).toBe(newest);
+      const retried = await putSet(ean, mine, { expectedEventId: refused.body?.conflict?.latestEventId });
+      expect(retried.status).toBe(200);
+    });
+
+    it('a decision on an image that cannot take it answers with the same newest event as the gallery', async () => {
+      const ean = await product();
+      const [a] = await gallery(ean);
+      await rows(`SELECT setval(pg_get_serial_sequence('${A}.audit_event', 'id'), 999998)`);
+      expect((await putSet(ean, [{ id: a!, selected: true, position: 1 }])).status).toBe(200);
+      expect((await putSet(ean, [{ id: a!, selected: true, position: 1 }])).status).toBe(200);
+      // restoring an image that is not rejected is a conflict (IMAGE_NOT_REJECTED): it carries the newest event too
+      const reply = await restore(ean, a!, { reason: 'It is fine' });
+      expect(reply.status).toBe(409);
+      expect(reply.body?.conflict?.latestEventId).toBe((await list(ean)).body?.set?.lastEventId);
     });
 
     it('two saves of the same page: exactly one wins', async () => {
@@ -856,6 +898,10 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
 
     it('a FLAGGED image does not count towards the publishable set', async () => {
       const ean = await product();
+      await pool.query(
+        `INSERT INTO ${A}.category_settings (scope, scope_id, overrides, updated_by, updated_by_id)
+         VALUES ('category', 'cat-1', '{"images_required": true, "images_min_images": 1}', 't', 't')`
+      );
       const [a, b] = await gallery(ean);
       await putSet(
         ean,
@@ -1112,9 +1158,41 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
   });
 
   describe('blockers (the provider registered for computeBlockers)', () => {
-    it('a product that never had images has no image blocker', async () => {
+    const setMinimum = (minimum: number) =>
+      pool.query(
+        `INSERT INTO ${A}.category_settings (scope, scope_id, overrides, updated_by, updated_by_id)
+         VALUES ('category', 'cat-1', $1, 't', 't')`,
+        [JSON.stringify({ images_min_images: minimum, images_required: minimum > 0 })]
+      );
+
+    it('with no rule set (images are not required by default), a product with zero images has no image blocker', async () => {
       const ean = await product();
       expect(await blockersOf(ean)).toEqual([]);
+    });
+
+    it('a category that turns the requirement off again has none either', async () => {
+      const ean = await product();
+      await setMinimum(0);
+      expect(await blockersOf(ean)).toEqual([]);
+    });
+
+    it('a product that never had images, in a category that requires them, is blocked: below the minimum, nothing else', async () => {
+      const ean = await product();
+      await setMinimum(2);
+      const run = await currentRun(pool, R, ean);
+      const { blockers } = await computeBlockers(pool, { S: A, results: R }, ean, run, { approver: 'x@x.com' });
+      expect(blockers.map((b) => b.code)).toEqual(['IMAGES_BELOW_MINIMUM']);
+      expect(blockers[0]).toMatchObject({ params: { selected: 0, minimum: 2 } });
+    });
+
+    it('a product whose images were all rejected is below the minimum too', async () => {
+      const ean = await product();
+      await setMinimum(1);
+      const ids = await gallery(ean);
+      for (const id of ids) {
+        expect((await reject(ean, id, { reasonCode: 'WRONG_PRODUCT' })).status).toBe(200);
+      }
+      expect(await blockersOf(ean)).toContain('IMAGES_BELOW_MINIMUM');
     });
 
     it('unconfirmed set -> IMAGES_NOT_CONFIRMED; confirmed on this run -> none', async () => {
@@ -1148,7 +1226,7 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
       );
       await pool.query(
         `INSERT INTO ${A}.category_settings (scope, scope_id, overrides, updated_by, updated_by_id)
-         VALUES ('category', 'cat-1', '{"images_min_images": 3}', 't', 't')`
+         VALUES ('category', 'cat-1', '{"images_required": true, "images_min_images": 3}', 't', 't')`
       );
       const run = await currentRun(pool, R, ean);
       const { blockers } = await computeBlockers(pool, { S: A, results: R }, ean, run, { approver: 'x@x.com' });

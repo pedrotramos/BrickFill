@@ -55,7 +55,7 @@ export interface ImageRules {
 /** The neutral e-commerce values of the default profile (content/profiles/default.json). */
 export const DEFAULT_IMAGE_RULES: ImageRules = {
   enabled: true,
-  required: true,
+  required: false,
   minImages: 1,
   maxImages: 5,
   recommendedMin: 3,

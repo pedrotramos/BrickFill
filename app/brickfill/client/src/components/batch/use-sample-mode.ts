@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, errorText } from '../../lib/api-errors';
-import { nextToJudge, progressOf, samplePhase, sampleModeState, type Batch, type SampleItem } from '../../lib/batch';
+import {
+  nextToJudge,
+  progressOf,
+  samplePhase,
+  sampleModeState,
+  type Batch,
+  type BatchAvailability,
+  type SampleItem,
+} from '../../lib/batch';
 import { judgeProduct, readBatch, type VerdictInput } from '../../lib/batch-api';
 
 /**
@@ -8,7 +16,7 @@ import { judgeProduct, readBatch, type VerdictInput } from '../../lib/batch-api'
  * only decisions are Pass and Defect. The batch is read once per product opened; each verdict answers with the
  * batch as the server now has it, so the counters are the server's, not the page's.
  */
-export function useSampleMode(batchId: string | null, ean: string) {
+export function useSampleMode(batchId: string | null, ean: string, access?: BatchAvailability) {
   const [batch, setBatch] = useState<Batch | null>(null);
   const [status, setStatus] = useState<'off' | 'loading' | 'ready' | 'error'>(batchId ? 'loading' : 'off');
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -82,6 +90,7 @@ export function useSampleMode(batchId: string | null, ean: string) {
       errorCode,
       batch: status === 'ready' ? batch : null,
       ean,
+      access,
     }),
     retry: () => setAttempt((count) => count + 1),
     batch,

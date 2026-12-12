@@ -408,4 +408,24 @@ describe('sampleModeState: what a ?batch= address really is', () => {
   it('a product outside the sample of an open batch is not in the sample', () => {
     expect(sampleModeState(input({ ean: '999' }))).toBe('not-in-sample');
   });
+
+  it('leaves sample mode the moment access is lost (the switch turned off, or the capability gone), whatever was loaded', () => {
+    expect(sampleModeState(input({ access: 'feature-off' }))).toBe('unavailable');
+    expect(sampleModeState(input({ access: 'no-role' }))).toBe('unavailable');
+    expect(sampleModeState(input({ access: 'feature-off', status: 'loading', batch: null }))).toBe('unavailable');
+    expect(sampleModeState(input({ access: 'feature-off', batch: batch({ sample, state: 'RELEASED' }) }))).toBe(
+      'unavailable'
+    );
+  });
+
+  it('stays in sample mode while access is allowed, still being read, or unreadable (the server refuses on every call)', () => {
+    for (const access of ['allowed', 'loading', 'failed'] as const) {
+      expect(sampleModeState(input({ access }))).toBe('active');
+    }
+  });
+
+  it('and comes back when access does: the same sample is active again', () => {
+    expect(sampleModeState(input({ access: 'feature-off' }))).toBe('unavailable');
+    expect(sampleModeState(input({ access: 'allowed' }))).toBe('active');
+  });
 });

@@ -101,7 +101,8 @@ export function setupBatchRoutes(
     try {
       const service = getAuthz();
       if (!service) throw new Error('the authorization service is not installed');
-      const access = await service.access(user.email);
+      // a fresh role read, never the remembered one: a role taken away (or granted) counts at once
+      const access = await (service.accessNow ?? service.access).call(service, user.email);
       allowed = access.active && capabilitiesFor(access.roles, { batchEnabled: true }).includes(mayBatch.capability);
     } catch (error) {
       console.error('[authz] role lookup failed', (error as Error).message);

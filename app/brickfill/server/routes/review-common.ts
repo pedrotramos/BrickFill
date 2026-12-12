@@ -198,7 +198,8 @@ export async function readConflict(
   since: string | null | undefined
 ): Promise<Conflict> {
   const latest = await db.query(
-    `SELECT id::text AS id, actor, created_at FROM ${S}.audit_event WHERE product_ean = $1 ORDER BY id DESC LIMIT 1`,
+    // the table's id, not the text alias of the same name: ORDER BY id would sort '99999' after '100000'
+    `SELECT id::text AS id, actor, created_at FROM ${S}.audit_event WHERE product_ean = $1 ORDER BY audit_event.id DESC LIMIT 1`,
     [ean]
   );
   const row = latest.rows[0];
