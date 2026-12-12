@@ -59,6 +59,8 @@ const EXPECTED: Record<string, string> = {
   // GET routes that expose people or money
   'GET /api/team/members': 'team.manage',
   'GET /api/team/budget': 'budget.manage',
+  // the people of the workspace by e-mail and roles, for everybody who may read the catalog
+  'GET /api/team/roster': 'catalog.read',
   'GET /api/audit/export': 'audit.export',
   'GET /api/rules/:categoryId': 'catalog.read',
   // BE-5: the catalog list API

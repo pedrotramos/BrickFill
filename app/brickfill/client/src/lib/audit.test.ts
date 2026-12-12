@@ -7,6 +7,10 @@ import {
   describeEvent,
   eventDetails,
   isEventId,
+  isStateField,
+  personLabel,
+  stateLabelKeys,
+  stateWords,
   parseAuditPage,
   parseAuditSearch,
   serializeAuditView,
@@ -253,5 +257,41 @@ describe('the details of an event', () => {
 
   it('has no changes for an event with nothing before or after', () => {
     expect(eventDetails(event()).changes).toEqual([]);
+  });
+});
+
+describe('who is shown', () => {
+  it('shows the part of an e-mail before the @, and anything else as it is', () => {
+    expect(personLabel('marina.alves@fixture.example')).toBe('marina.alves');
+    expect(personLabel('Marina.Alves@Fixture.Example')).toBe('Marina.Alves');
+    expect(personLabel('enrichment-job')).toBe('enrichment-job');
+    expect(personLabel('seed:deployment-defaults')).toBe('seed:deployment-defaults');
+    expect(personLabel('')).toBe('');
+    expect(personLabel('@odd')).toBe('@odd');
+  });
+});
+
+describe('state codes in a diff', () => {
+  it('looks for the label in the shared workflow vocabulary first, then the review statuses, then the check states', () => {
+    expect(stateLabelKeys('AWAITING_REVIEW')).toEqual([
+      'workflow:state.AWAITING_REVIEW',
+      'common:status.AWAITING_REVIEW',
+      'audit:checkState.AWAITING_REVIEW',
+    ]);
+  });
+
+  it('turns an unknown code into title-cased words', () => {
+    expect(stateWords('TO_CHECK')).toBe('To check');
+    expect(stateWords('VERIFIED_BY_RULE')).toBe('Verified by rule');
+    expect(stateWords('SHELF')).toBe('Shelf');
+    expect(stateWords('')).toBe('');
+  });
+
+  it('applies only to the fields that carry a state, never to a product value such as USB or LED', () => {
+    expect(isStateField(event({ action: 'REVIEW_UPDATED' }), 'status')).toBe(true);
+    expect(isStateField(event({ action: 'ATTRIBUTE_CHECKED' }), 'attribute.color')).toBe(true);
+    expect(isStateField(event({ action: 'ENRICHMENT_FAILED' }), 'state')).toBe(true);
+    expect(isStateField(event({ action: 'ATTRIBUTE_OVERRIDDEN' }), 'attribute.connector')).toBe(false);
+    expect(isStateField(event({ action: 'REVIEW_UPDATED' }), 'notes')).toBe(false);
   });
 });

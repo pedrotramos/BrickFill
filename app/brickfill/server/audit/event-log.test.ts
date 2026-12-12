@@ -136,6 +136,12 @@ describe('eventLogQuery', () => {
     );
   });
 
+  it('searches the event id too, so a pasted `a:12` finds its event', () => {
+    const query = eventLogQuery(S, filtersOf({ q: 'a:12' }), 10);
+    expect(query.text).toMatch(/concat_ws\([^)]*\bevent_id\b[^)]*\)\s+ILIKE/);
+    expect(query.params).toContain('%a:12%');
+  });
+
   it('escapes LIKE wildcards in the text search, so % and _ match themselves', () => {
     const query = eventLogQuery(S, filtersOf({ q: '50%_off\\' }), 10);
     expect(query.params).toContain('%50\\%\\_off\\\\%');
