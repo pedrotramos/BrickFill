@@ -26,6 +26,10 @@ const RUI = as('rui@x.com'); // default roles: REVIEWER + REQUESTER
 const ANA = as('ana@x.com'); // ADMIN
 const REV = as('rev@x.com'); // REVIEWER only (a member)
 
+// the bodies are read loosely: each assertion names the fields it cares about
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Loose = Record<string, any>;
+
 const E = (n: number) => `78900000000${String(n).padStart(2, '0')}`;
 const NEW1 = E(11);
 const NEW2 = E(12);
@@ -177,7 +181,7 @@ describe.skipIf(!enabled)('enrichment plan, queue API, dispatcher, reconciler an
     );
 
   async function reset() {
-    await pool.query(`TRUNCATE ${A}.work_item, ${A}.enrichment_request RESTART IDENTITY CASCADE`);
+    await pool.query(`TRUNCATE ${A}.work_item, ${A}.enrichment_request CASCADE`);
     await pool.query(`DELETE FROM ${A}.team_member`);
     await pool.query(`DELETE FROM ${A}.app_limit`);
     await pool.query(`DROP TABLE IF EXISTS ${R}.product_signal`);
@@ -233,17 +237,17 @@ describe.skipIf(!enabled)('enrichment plan, queue API, dispatcher, reconciler an
 
   describe('POST /api/enrichment/plan', () => {
     it('sorts the products of the request into willRun, reopens and skipped with the reason', async () => {
-      const open = await request();
+      const open = await request('someone@x.com');
       await item(open, NEW2, 'QUEUED');
       const reply = await plan(RUI, { eans: [NEW1, AWAITING, APPROVED, INACTIVE, UNKNOWN, NEW2] });
       expect(reply.status).toBe(200);
-      const body = reply.body as Record<string, any>;
-      expect(body.willRun.map((p: any) => p.ean)).toEqual([NEW1]);
-      expect(body.reopens.map((p: any) => [p.ean, p.fromState])).toEqual([
+      const body = reply.body as Loose;
+      expect(body.willRun.map((p: Loose) => p.ean)).toEqual([NEW1]);
+      expect(body.reopens.map((p: Loose) => [p.ean, p.fromState])).toEqual([
         [AWAITING, 'AWAITING_REVIEW'],
         [APPROVED, 'APPROVED'],
       ]);
-      expect(body.skipped.map((p: any) => [p.ean, p.reason])).toEqual([
+      expect(body.skipped.map((p: Loose) => [p.ean, p.reason])).toEqual([
         [INACTIVE, 'INACTIVE'],
         [UNKNOWN, 'NOT_FOUND'],
         [NEW2, 'ALREADY_OPEN'],
@@ -436,7 +440,7 @@ describe.skipIf(!enabled)('enrichment plan, queue API, dispatcher, reconciler an
         });
       }
       const reply = await plan(RUI, { eans: [NEW1, NEW2] });
-      const estimate = reply.body!.estimate as Record<string, any>;
+      const estimate = reply.body!.estimate as Loose;
       expect(estimate.basis).toBe('HISTORY');
       expect(estimate.sampleSize).toBe(200);
       expect(estimate.perProduct.median).toBe(5); // values 3..7 evenly -> median 5
@@ -842,7 +846,7 @@ describe.skipIf(!enabled)('enrichment plan, queue API, dispatcher, reconciler an
       );
       const reply = await get('/api/enrichment/requests', RUI);
       expect(reply.status).toBe(200);
-      const list = reply.body!.requests as Record<string, any>[];
+      const list = reply.body!.requests as Loose[];
       const current = list.find((x) => x.id === String(r))!;
       expect(current).toMatchObject({ state: 'RUNNING', runId: '6001', requestedBy: 'rui@x.com' });
       expect(current.eans.sort()).toEqual([E(21), E(22)]);
@@ -884,7 +888,7 @@ describe.skipIf(!enabled)('enrichment plan, queue API, dispatcher, reconciler an
       });
       const list = await get('/api/runs', RUI);
       expect(list.status).toBe(200);
-      const first = (list.body!.runs as Record<string, any>[])[0]!;
+      const first = (list.body!.runs as Loose[])[0]!;
       expect(first).toMatchObject({
         id: String(r),
         source: 'USER',
@@ -899,7 +903,7 @@ describe.skipIf(!enabled)('enrichment plan, queue API, dispatcher, reconciler an
 
       const detail = await callWith('get', '/api/runs/:id', { id: String(r) }, RUI);
       expect(detail.status).toBe(200);
-      const items = detail.body!.items as Record<string, any>[];
+      const items = detail.body!.items as Loose[];
       expect(items.map((i) => i.ean).sort()).toEqual([E(21), E(22), E(23)]);
       const done = items.find((i) => i.ean === E(22))!;
       expect(done).toMatchObject({
@@ -921,7 +925,7 @@ describe.skipIf(!enabled)('enrichment plan, queue API, dispatcher, reconciler an
       const r = await request();
       await item(r, E(21), 'RUNNING', { job_run_id: 6001, stage: 'SEARCH', stage_at: '2026-12-10T14:14:00Z' });
       const detail = await callWith('get', '/api/runs/:id', { id: String(r) }, RUI);
-      expect((detail.body!.items as Record<string, any>[])[0]!.stalled).toBe(true);
+      expect((detail.body!.items as Loose[])[0]!.stalled).toBe(true);
       expect(await states(E(21))).toEqual({ [E(21)]: 'RUNNING' });
     });
 
@@ -1049,7 +1053,7 @@ describe.skipIf(!enabled)('enrichment plan, queue API, dispatcher, reconciler an
     const runBranch = async () => (await rows(`SELECT event_id FROM ${A}.event_log WHERE event_id LIKE 'j:%'`)).length;
 
     it('adds the run branch once enrichment.run_event exists (refresh_event_log at app start)', async () => {
-      await pool.query(`DROP TABLE IF EXISTS ${R}.run_event`);
+      await pool.query(`DROP TABLE IF EXISTS ${R}.run_event CASCADE`);
       await pool.query(`SELECT ${A}.refresh_event_log()`);
       // the job creates the table when its first run starts, after the migration had been applied
       await createRunEvent();
@@ -1062,7 +1066,7 @@ describe.skipIf(!enabled)('enrichment plan, queue API, dispatcher, reconciler an
     });
 
     it('the module does it when the app starts, and a failure there never stops the start', async () => {
-      await pool.query(`DROP TABLE IF EXISTS ${R}.run_event`);
+      await pool.query(`DROP TABLE IF EXISTS ${R}.run_event CASCADE`);
       await pool.query(`SELECT ${A}.refresh_event_log()`);
       await createRunEvent();
       await pool.query(`INSERT INTO ${R}.run_event (run_id, job_run_id, kind) VALUES ('run-2', 6002, 'FINISHED')`);

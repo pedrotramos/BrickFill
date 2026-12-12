@@ -1,22 +1,32 @@
-import type { Application } from 'express';
-import { z } from 'zod';
-import { readAppSchema } from '../app-config';
+import type { Application, Request, Response } from 'express';
+import { readAppSchema, readTimezone } from '../app-config';
+import { getAuthz, requireCapability, type Authz } from '../authz';
+import { shouldRunMigrations } from '../db/migrate';
 import {
   type EnrichmentConfig,
-  type EnrichmentRunState,
   type JobRunner,
   isActive,
-  jobParameters,
+  isDispatchEnabled,
   parseEnrichmentEans,
   readEnrichmentConfig,
   sdkJobRunner,
 } from '../enrichment-job';
+import { createDispatcher, type Dispatcher } from '../enrichment/dispatcher';
+import { EnrichmentError, sendEnrichmentError } from '../enrichment/errors';
+import { refreshEventLog } from '../enrichment/events';
+import { queriesDirectory } from '../enrichment/facts';
+import { createQueue, parsePlanInput, type EnrichmentQueue, type Person } from '../enrichment/queue';
+import { PlanStore } from '../enrichment/plan-store';
+import { createReconciler, type Reconciler } from '../enrichment/reconciler';
+import { DEFAULT_STALE_AFTER_MINUTES, createRuns, workspaceHost, type Runs } from '../enrichment/runs';
+import { derivedState, ITEM_COUNTS_SQL } from '../enrichment/states';
+import { startWorker, type Worker } from '../enrichment/worker';
 import { sendError } from '../http-errors';
-import { requireCapability } from '../authz';
 import { reviewer } from '../identity';
-import { type LockingPool, type Queryable, withLock } from '../lakebase-lock';
-import { readLakebaseSchema } from '../lakebase-queries';
+import { type LockingPool, type Queryable } from '../lakebase-lock';
+import { readLakebaseSchema, readResultsSchema } from '../lakebase-queries';
 import { type Row, text, timestamp } from '../settings-events';
+import { setupRunsRoutes } from './runs-routes';
 
 interface AppKitWithLakebase {
   lakebase: Queryable & { pool: LockingPool };
@@ -29,11 +39,42 @@ interface AppKitWithLakebase {
 const RECENT_HOURS = 24;
 const MAX_LISTED = 50;
 
+export interface EnrichmentOptions {
+  env?: NodeJS.ProcessEnv;
+  now?: () => Date;
+  authz?: Authz;
+  /** Start the dispatcher and reconciler timers (default: when the job is configured). Tests pass false. */
+  startWorker?: boolean;
+}
+
+/** What the routes and the timers share; returned so a test (or a shutdown hook) can reach the parts. */
+export interface EnrichmentModule {
+  queue: EnrichmentQueue;
+  runs: Runs;
+  dispatcher: Dispatcher;
+  reconciler: Reconciler;
+  worker: Worker | null;
+  stop(): void;
+}
+
+type EnrichmentState = 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED';
+
+interface RequestView {
+  id: string;
+  runId: string | null;
+  eans: string[];
+  requestedBy: string;
+  requestedAt: string | null;
+  state: EnrichmentState;
+  source: string;
+  counts: { total: number; queued: number; running: number; succeeded: number; failed: number; cancelled: number };
+  runUrl: string | null;
+  message: string | null;
+}
+
 /**
- * Requests to enrich products from the app. Each request starts one run of "BrickFill · Enrichment" with the `ean`
- * parameter, so the screens and the scheduled batch share one code path: the same evidence rules, the same load to
- * Lakebase, the same review queue. The app only records who asked, for which products and which run; the run itself
- * is the source of truth for the state (the Jobs API is read for the requests still open).
+ * The previous release's own DDL, left untouched on purpose (BE-2: the route files' `ddl()` blocks go in a later
+ * cleanup). It is a no-op: the migrations run first and create the table (000_baseline, 030_runs).
  */
 const ddl = (S: string) => [
   `CREATE TABLE IF NOT EXISTS ${S}.enrichment_request (
@@ -49,157 +90,187 @@ const ddl = (S: string) => [
   `CREATE INDEX IF NOT EXISTS enrichment_request_recent_idx ON ${S}.enrichment_request (requested_at DESC)`,
 ];
 
-const RequestBody = z.object({ eans: z.array(z.unknown()).max(1000) });
+const person = (req: Request): Person | undefined => reviewer(req) ?? undefined;
 
-interface RequestView {
-  id: string;
-  runId: string;
-  eans: string[];
-  requestedBy: string;
-  requestedAt: string | null;
-  state: EnrichmentRunState;
-  runUrl: string | null;
-  message: string | null;
+/** The one place that turns a thrown service error into the response; anything else is the route's own failure. */
+function fail(res: Response, error: unknown, fallback: Parameters<typeof sendEnrichmentError>[2], status = 500) {
+  if (error instanceof EnrichmentError) return sendEnrichmentError(res, error.status, error.code, error.extra);
+  console.error(`[enrichment] ${fallback}`, (error as Error).message);
+  sendEnrichmentError(res, status, fallback);
 }
 
-const isState = (value: unknown): value is EnrichmentRunState =>
-  value === 'QUEUED' || value === 'RUNNING' || value === 'SUCCEEDED' || value === 'FAILED';
-
-function view(row: Row, extra: { runUrl?: string | null; message?: string | null } = {}): RequestView {
-  return {
-    id: String(row.id),
-    runId: String(row.run_id),
-    eans: Array.isArray(row.product_eans) ? row.product_eans.map(String) : [],
-    requestedBy: text(row.requested_by) ?? '',
-    requestedAt: timestamp(row.requested_at),
-    state: isState(row.state) ? row.state : 'QUEUED',
-    runUrl: extra.runUrl ?? null,
-    message: extra.message ?? null,
-  };
-}
-
+/**
+ * Requests to enrich products (design 4.5, 4.13), backed by the work queue of migration 030_runs:
+ * - POST /api/enrichment/plan: a dry run (what runs, what reopens, what is skipped and why, the cost, the limits).
+ * - POST /api/enrichment/requests {planId, idempotencyKey, collectImages}: queues it, idempotently; never starts a run.
+ * - GET /api/enrichment/requests: the recent requests, their state derived from their work items.
+ * The dispatcher (every 30 s) starts the one queue run; the reconciler (every 60 s) closes the runs that died. The runs
+ * API is in runs-routes.ts. Nothing here calls the Jobs API from a request handler.
+ */
 export async function setupEnrichmentRoutes(
   appkit: AppKitWithLakebase,
   config: EnrichmentConfig = readEnrichmentConfig(),
-  runner: JobRunner | null = config.jobId === null ? null : sdkJobRunner()
-) {
-  const { sql: S } = readAppSchema();
-  const products = `${readLakebaseSchema()}.products`;
+  runner: JobRunner | null = config.jobId === null ? null : sdkJobRunner(),
+  options: EnrichmentOptions = {}
+): Promise<EnrichmentModule> {
+  const env = options.env ?? process.env;
+  const now = options.now ?? (() => new Date());
+  const { sql: S } = readAppSchema(env);
+  const schemas = { app: S, results: readResultsSchema(env), serving: readLakebaseSchema(env) };
+  const authz = options.authz ?? getAuthz();
+  if (!authz) throw new Error('The authz step must run before the enrichment routes.');
 
-  if (process.env.NODE_ENV !== 'development') {
+  if (env.NODE_ENV !== 'development') {
     for (const statement of ddl(S)) await appkit.lakebase.query(statement);
   }
 
-  /** Requests of the last day, the open ones brought up to date from the Jobs API. */
-  async function recentRequests(ean?: string): Promise<RequestView[]> {
+  // the event log gains its run branch once the job's run_event table exists: look again at every start
+  if (shouldRunMigrations(env)) await refreshEventLog(appkit.lakebase, S);
+
+  const concurrency = Number(env.ENRICHMENT_CONCURRENCY);
+  const staleAfter = Number(env.ENRICHMENT_STALE_AFTER_MINUTES);
+  const queue = createQueue({
+    db: appkit.lakebase,
+    schemas,
+    authz,
+    config,
+    now,
+    timezone: readTimezone(env),
+    plans: new PlanStore(),
+    directory: queriesDirectory(),
+    concurrency: Number.isInteger(concurrency) && concurrency >= 1 ? concurrency : 2,
+    collectDefault: true,
+  });
+  const runs = createRuns({
+    db: appkit.lakebase,
+    schemas,
+    runner,
+    jobId: config.jobId,
+    now,
+    host: workspaceHost(env),
+    staleAfterMinutes: Number.isFinite(staleAfter) && staleAfter > 0 ? staleAfter : DEFAULT_STALE_AFTER_MINUTES,
+  });
+  const dispatcher = createDispatcher({
+    db: appkit.lakebase,
+    schema: S,
+    runner,
+    config,
+    enabled: isDispatchEnabled(env),
+  });
+  const reconciler = createReconciler({ db: appkit.lakebase, schema: S, runner, now });
+  const worker =
+    (options.startWorker ?? config.jobId !== null) && runner ? startWorker({ dispatcher, reconciler }) : null;
+  const module: EnrichmentModule = { queue, runs, dispatcher, reconciler, worker, stop: () => worker?.stop() };
+
+  const listRows = async (ean: string | null): Promise<RequestView[]> => {
+    const since = new Date(now().getTime() - RECENT_HOURS * 3_600_000).toISOString();
     const found = await appkit.lakebase.query(
-      `SELECT id, run_id, product_eans, requested_by, requested_at, state
-       FROM ${S}.enrichment_request
-       WHERE requested_at > NOW() - make_interval(hours => $1)
-         AND ($2::text IS NULL OR $2 = ANY(product_eans))
-       ORDER BY requested_at DESC LIMIT ${MAX_LISTED}`,
-      [RECENT_HOURS, ean ?? null]
+      `SELECT r.id, r.run_id, r.product_eans, r.requested_by, r.requested_at, r.source, a.*,
+              ${derivedState('a', 'r.state')} AS state, r.state AS stored_state
+       FROM ${S}.enrichment_request r
+       CROSS JOIN LATERAL (
+         SELECT ${ITEM_COUNTS_SQL},
+                COALESCE(array_agg(w.ean ORDER BY w.id), '{}'::text[]) AS item_eans,
+                max(w.job_run_id) AS job_run_id
+         FROM ${S}.work_item w WHERE w.request_id = r.id
+       ) a
+       WHERE (r.requested_at > $1::timestamptz OR a.queued + a.running > 0)
+         AND ($2::text IS NULL OR $2 = ANY(CASE WHEN a.total > 0 THEN a.item_eans ELSE r.product_eans END))
+       ORDER BY r.requested_at DESC, r.id DESC LIMIT ${MAX_LISTED}`,
+      [since, ean]
     );
+    const host = workspaceHost(env);
     return Promise.all(
-      found.rows.map(async (row) => {
-        const stored = view(row);
-        if (!runner || !isActive(stored.state)) return stored;
-        try {
-          const run = await runner.run(Number(row.run_id));
-          if (run.state !== stored.state) {
-            await appkit.lakebase.query(
-              `UPDATE ${S}.enrichment_request
-               SET state = $2, finished_at = CASE WHEN $2 IN ('SUCCEEDED', 'FAILED') THEN NOW() END
-               WHERE id = $1`,
-              [row.id, run.state]
-            );
+      found.rows.map(async (row: Row): Promise<RequestView> => {
+        const hasItems = Number(row.total) > 0;
+        const jobRunId = hasItems ? row.job_run_id : row.run_id;
+        let state = String(row.state) as EnrichmentState;
+        let message: string | null = null;
+        let runUrl =
+          host && config.jobId !== null && jobRunId !== null && jobRunId !== undefined
+            ? `${host}/jobs/${config.jobId}/runs/${String(jobRunId)}`
+            : null;
+        // a request of the previous release has no items: its Jobs run is the source of truth, as it was
+        if (!hasItems && runner && row.run_id !== null && (state === 'QUEUED' || state === 'RUNNING')) {
+          try {
+            const live = await runner.run(Number(row.run_id));
+            if (live.state !== state) {
+              state = live.state;
+              await appkit.lakebase.query(
+                `UPDATE ${S}.enrichment_request
+                 SET state = $2, finished_at = CASE WHEN $2 IN ('SUCCEEDED', 'FAILED') THEN NOW() END WHERE id = $1`,
+                [row.id, live.state]
+              );
+            }
+            runUrl = live.url ?? runUrl;
+            message = live.message;
+          } catch (error) {
+            console.error('Could not read the enrichment run', row.run_id, (error as Error).message);
           }
-          return { ...stored, state: run.state, runUrl: run.url, message: run.message };
-        } catch (error) {
-          // the last known state stays: a Jobs API hiccup must not hide the request
-          console.error('Could not read the enrichment run', row.run_id, error);
-          return stored;
         }
+        return {
+          id: String(row.id),
+          runId: jobRunId === null || jobRunId === undefined ? null : String(jobRunId),
+          eans: hasItems
+            ? (row.item_eans as string[]).map(String)
+            : Array.isArray(row.product_eans)
+              ? row.product_eans.map(String)
+              : [],
+          requestedBy: text(row.requested_by) ?? '',
+          requestedAt: timestamp(row.requested_at),
+          state,
+          source: String(row.source),
+          counts: {
+            total: Number(row.total),
+            queued: Number(row.queued),
+            running: Number(row.running),
+            succeeded: Number(row.succeeded),
+            failed: Number(row.failed),
+            cancelled: Number(row.cancelled),
+          },
+          runUrl,
+          message,
+        };
       })
     );
-  }
+  };
 
-  const mayRequest = requireCapability('enrich.request');
   appkit.server.extend((app) => {
-    app.get('/api/enrichment/requests', async (req, res) => {
-      const ean = typeof req.query.ean === 'string' ? parseEnrichmentEans([req.query.ean], 1) : null;
-      if (ean && !ean.ok) {
-        sendError(res, 400, 'INVALID_EAN');
-        return;
-      }
+    app.get('/api/enrichment/requests', requireCapability('runs.read'), async (req, res) => {
+      const raw = typeof req.query.ean === 'string' ? parseEnrichmentEans([req.query.ean], 1) : null;
+      if (raw && !raw.ok) return sendError(res, 400, 'INVALID_EAN');
       try {
-        res.json({ requests: await recentRequests(ean?.ok ? ean.eans[0] : undefined) });
+        res.json({ requests: await listRows(raw?.ok ? raw.eans[0]! : null) });
       } catch (error) {
         console.error('Could not list the enrichment requests', error);
         sendError(res, 500, 'ENRICHMENT_LOAD_FAILED');
       }
     });
 
-    app.post('/api/enrichment/requests', mayRequest, async (req, res) => {
-      const user = reviewer(req);
-      if (!user) {
-        sendError(res, 401, 'UNIDENTIFIED_USER');
-        return;
-      }
-      if (!runner || config.jobId === null) {
-        sendError(res, 503, 'ENRICHMENT_DISABLED');
-        return;
-      }
-      const body = RequestBody.safeParse(req.body);
-      const parsed = body.success ? parseEnrichmentEans(body.data.eans, config.maxProducts) : null;
-      if (!parsed || !parsed.ok) {
-        sendError(
-          res,
-          400,
-          parsed?.code ?? 'INVALID_EAN',
-          parsed?.code === 'ENRICHMENT_TOO_MANY' ? `Select at most ${config.maxProducts} products.` : undefined
-        );
-        return;
-      }
-      const { eans } = parsed;
-      const jobId = config.jobId;
+    app.post('/api/enrichment/plan', requireCapability('enrich.request'), async (req, res) => {
+      const user = person(req);
+      if (!user) return sendError(res, 401, 'UNIDENTIFIED_USER');
       try {
-        const known = await appkit.lakebase.query(
-          `SELECT gtin::text AS ean FROM ${products} WHERE gtin::text = ANY($1::text[]) AND COALESCE(is_active, TRUE)`,
-          [eans]
-        );
-        if (known.rows.length !== eans.length) {
-          sendError(res, 404, 'NOT_FOUND', 'Some of these products are not in the catalog.');
-          return;
-        }
-        // One request at a time decides, so two people never start the same product twice.
-        const outcome = await withLock(appkit.lakebase.pool, `${S}.enrichment-request`, async (client) => {
-          const open = (await recentRequests()).filter((item) => isActive(item.state));
-          if (open.some((item) => item.eans.some((value) => eans.includes(value)))) return { conflict: true as const };
-          const runId = await runner.start(jobId, jobParameters(eans));
-          const inserted = await client.query(
-            `INSERT INTO ${S}.enrichment_request (run_id, product_eans, requested_by, requested_by_id)
-             VALUES ($1, $2::text[], $3, $4) RETURNING id, run_id, product_eans, requested_by, requested_at, state`,
-            [runId, eans, user.email, user.id]
-          );
-          await client.query(
-            `INSERT INTO ${S}.audit_event
-               (product_ean, event_type, field_key, before_value, after_value, reason, actor, actor_id)
-             SELECT ean, 'ENRICHMENT_REQUESTED', 'enrichment.run', NULL, $2, 'Enrichment requested in the app.', $3, $4
-             FROM unnest($1::text[]) AS ean`,
-            [eans, String(runId), user.email, user.id]
-          );
-          return { conflict: false as const, request: view(inserted.rows[0] as Row) };
-        });
-        if (outcome.conflict) {
-          sendError(res, 409, 'ENRICHMENT_IN_PROGRESS');
-          return;
-        }
-        res.status(202).json(outcome.request);
+        res.json(await queue.plan(user, parsePlanInput(req.body, config.maxProducts)));
       } catch (error) {
-        console.error('Could not start the enrichment job', error);
-        sendError(res, 502, 'ENRICHMENT_START_FAILED');
+        fail(res, error, 'ENRICHMENT_PLAN_FAILED');
+      }
+    });
+
+    app.post('/api/enrichment/requests', requireCapability('enrich.request'), async (req, res) => {
+      const user = person(req);
+      if (!user) return sendError(res, 401, 'UNIDENTIFIED_USER');
+      try {
+        const confirmation = await queue.confirm(user, req.body);
+        res.status(confirmation.status).json(confirmation.body);
+      } catch (error) {
+        fail(res, error, 'ENRICHMENT_QUEUE_FAILED');
       }
     });
   });
+
+  setupRunsRoutes(appkit, module, { authz, config });
+  return module;
 }
+
+export { isActive };

@@ -8,7 +8,11 @@ describe('startWorker', () => {
   afterEach(() => void vi.useRealTimers());
 
   const parts = () => {
-    const dispatcher = { tick: vi.fn(async () => ({ started: false, reason: 'NOTHING_QUEUED' as const })) };
+    const dispatcher = {
+      tick: vi.fn(
+        async (): Promise<{ started: boolean; reason: string }> => ({ started: false, reason: 'NOTHING_QUEUED' })
+      ),
+    };
     const reconciler = { reconcile: vi.fn(async () => ({ failedItems: 0, cancelledItems: 0, requests: 0 })) };
     return { dispatcher, reconciler };
   };
@@ -42,7 +46,7 @@ describe('startWorker', () => {
 
     let release: () => void = () => undefined;
     dispatcher.tick.mockImplementationOnce(
-      () => new Promise((resolve) => (release = () => resolve({ started: false, reason: 'OFF' as const })))
+      () => new Promise((resolve) => (release = () => resolve({ started: false, reason: 'OFF' })))
     );
     await vi.advanceTimersByTimeAsync(30_000); // starts the slow one
     await vi.advanceTimersByTimeAsync(60_000); // two more intervals while it is still running
