@@ -1,1 +1,315 @@
-{}
+{
+  "title": "Imagens",
+  "loading": "Carregando as imagens…",
+  "summary": {
+    "candidates_one": "{{count}} candidata",
+    "candidates_other": "{{count}} candidatas",
+    "selected": "{{count}} selecionadas",
+    "recommended": "recomendado de {{min}} a {{max}}",
+    "recommendedOne": "recomendado {{max}}",
+    "belowMin_one": "Adicione mais {{count}} imagem para um conjunto completo.",
+    "belowMin_other": "Adicione mais {{count}} imagens para um conjunto completo.",
+    "none": "Nenhuma imagem selecionada ainda."
+  },
+  "consistency": {
+    "title": "Consistência do conjunto",
+    "score": "{{score}} de 100",
+    "good": "Consistente",
+    "check": "Quase consistente",
+    "poor": "Inconsistente",
+    "notEnough": "Selecione duas ou mais imagens para compará-las.",
+    "outliers_one": "{{count}} fora do padrão",
+    "outliers_other": "{{count}} fora do padrão",
+    "outlier": "Imagem {{position}}: {{reason}}",
+    "reason": {
+      "BACKGROUND": "o fundo é diferente",
+      "FRAMING": "o enquadramento é diferente",
+      "LIGHTING": "a temperatura de cor é diferente",
+      "STYLE": "o estilo é diferente"
+    },
+    "explain": "Quanto as imagens selecionadas se parecem: corte, fundo e luz. As que fogem do padrão aparecem com o motivo, para você trocá-las."
+  },
+  "view": {
+    "label": "Imagem exibida",
+    "normalized": "Normalizada",
+    "original": "Original",
+    "claimNormalized": "Os pixels são os da fonte, recortados e colocados sobre branco. Nada é gerado.",
+    "claimOriginal": "A imagem como a fonte a publicou."
+  },
+  "confirm": {
+    "action": "Confirmar imagens",
+    "done": "Imagens confirmadas",
+    "confirming": "Confirmando…",
+    "needOne": "Selecione ao menos uma imagem para confirmar.",
+    "needRole": "Você precisa do papel de Revisor para alterar imagens."
+  },
+  "cover": {
+    "title": "Capa",
+    "tag": "Capa",
+    "noneTitle": "Ainda sem capa",
+    "none": "Selecione uma imagem: a primeira é a capa que o comprador vê em todo lugar.",
+    "facts": "{{size}} · {{treatment}}",
+    "notPicked": "Fora da ordem de publicação"
+  },
+  "order": {
+    "title": "Ordem de publicação",
+    "hint": "Arraste, use Alt+← e Alt+→, ou os botões Antes e Depois. A primeira imagem é a capa.",
+    "empty": "Nada selecionado. Adicione imagens das candidatas.",
+    "position": "{{position}} de {{total}}"
+  },
+  "candidates": {
+    "title": "Candidatas",
+    "hint": "Fora do conjunto. Pressione Espaço ou Enter, ou arraste uma para a ordem de publicação.",
+    "empty": "Sem outras candidatas.",
+    "count": "{{count}}"
+  },
+  "tile": {
+    "label": "Imagem {{position}}",
+    "labelCandidate": "Candidata {{index}}",
+    "positionChip": "{{position}}",
+    "lifted": "levantada",
+    "uploaded": "Adicionada por você",
+    "processing": "Processando…",
+    "failed": "Não foi possível carregar",
+    "failedUpload": "Não foi possível processar",
+    "retry": "Tentar de novo",
+    "outOf": "de {{total}}"
+  },
+  "verdict": {
+    "good": "Boa",
+    "check": "Conferir",
+    "poor": "Ruim"
+  },
+  "reason": {
+    "IMG_WATERMARK": "Marca d'água",
+    "IMG_WATERMARK_SUSPECTED": "Possível marca d'água",
+    "IMG_LOW_RESOLUTION": "Resolução baixa",
+    "IMG_TOO_SMALL": "Pequena demais",
+    "IMG_LOW_SHARPNESS": "Desfocada",
+    "IMG_FRAMING": "Enquadramento",
+    "IMG_ROLE_EXCLUDED": "Ângulo não desejado",
+    "IMG_BG_NOT_NORMALIZABLE": "Fundo carregado",
+    "IMG_COLOR_MISMATCH": "Cor diferente",
+    "IMG_DUPLICATE": "Duplicada",
+    "IMG_WRONG_PRODUCT": "Produto errado",
+    "IMG_MULTIPLE_PRODUCTS": "Vários produtos",
+    "IMG_IDENTITY_UNCLEAR": "Produto pouco claro",
+    "WATERMARK": "Marca d'água",
+    "LOW_RESOLUTION": "Resolução baixa",
+    "WRONG_PRODUCT": "Produto errado",
+    "POOR_BACKGROUND_OR_CROP": "Fundo ou corte ruim",
+    "DUPLICATE": "Duplicada",
+    "OTHER": "Outro",
+    "AGENT_REJECTED": "Rejeitada pelo BrickFill",
+    "BACKGROUND_OUTLIER": "Fundo diferente",
+    "outlier": {
+      "BACKGROUND": "Fundo diferente",
+      "FRAMING": "Enquadramento diferente",
+      "LIGHTING": "Luz diferente",
+      "STYLE": "Estilo diferente"
+    }
+  },
+  "details": {
+    "title": "Detalhes da imagem",
+    "none": "Selecione uma imagem para ver as verificações e a origem.",
+    "open": "Detalhes",
+    "close": "Fechar detalhes"
+  },
+  "quality": {
+    "title": "Qualidade",
+    "pass": "Aprovada",
+    "warn": "Conferir",
+    "fail": "Reprovada",
+    "notMeasured": "não medido",
+    "resolution": "Resolução",
+    "background": "Fundo",
+    "watermark": "Marca d'água",
+    "framing": "Enquadramento",
+    "angle": "Ângulo",
+    "sharpness": "Nitidez"
+  },
+  "checkValue": {
+    "UNIFORM": "limpo",
+    "BUSY": "carregado",
+    "front": "frente",
+    "back": "verso",
+    "side": "lateral",
+    "detail": "detalhe",
+    "in_use": "em uso",
+    "lifestyle": "em uso",
+    "packaging": "embalagem",
+    "other": "outro",
+    "watermarkLikely": "{{value}} de chance",
+    "fill": "{{value}} de preenchimento"
+  },
+  "treatment": {
+    "title": "Tratamento",
+    "none": "Sem alteração: a imagem da fonte como está.",
+    "crop": "recortada",
+    "square": "quadrada",
+    "background": "fundo trocado por branco",
+    "backgroundKept": "fundo mantido",
+    "rotate": "endireitada",
+    "flatten": "transparência achatada",
+    "color": "cores em sRGB"
+  },
+  "source": {
+    "title": "Fonte",
+    "uploaded": "Enviada",
+    "uploadedBy": "Enviada por {{by}}",
+    "tier": {
+      "1": "Fonte oficial",
+      "2": "Distribuidor autorizado",
+      "3": "Varejista reconhecido",
+      "4": "Outra fonte"
+    },
+    "page": "Abrir página",
+    "image": "Abrir imagem de origem",
+    "captured": "Capturada em {{date}}",
+    "none": "Nenhuma fonte registrada para esta imagem.",
+    "original": "Original {{size}} · {{format}}"
+  },
+  "rights": {
+    "title": "Direitos",
+    "NOT_CHECKED": "Não verificados",
+    "CLEARED": "Liberados",
+    "FLAGGED": "Sinalizados ao jurídico",
+    "by": "{{by}} · {{date}}",
+    "clear": "Marcar como liberado",
+    "flag": "Sinalizar ao jurídico",
+    "reset": "Marcar como não verificado",
+    "note": "Um aviso para sua equipe verificar os direitos da imagem. Não é aconselhamento jurídico."
+  },
+  "actions": {
+    "cover": "Definir como capa",
+    "earlier": "Antes",
+    "later": "Depois",
+    "reject": "Rejeitar…",
+    "add": "Adicionar ao conjunto",
+    "remove": "Tirar do conjunto",
+    "full": "O conjunto está cheio: tire uma antes."
+  },
+  "reject": {
+    "title": "Rejeitar esta imagem",
+    "description": "Por que ela não deve entrar no conjunto? O motivo fica registrado.",
+    "reasons": {
+      "WATERMARK": "Marca d'água ou sobreposição",
+      "LOW_RESOLUTION": "Resolução baixa",
+      "WRONG_PRODUCT": "Produto ou variante errada",
+      "POOR_BACKGROUND_OR_CROP": "Fundo ou corte ruim",
+      "DUPLICATE": "Duplicada",
+      "OTHER": "Outro (escreva uma nota)"
+    },
+    "note": "Nota",
+    "noteRequired": "Nota (obrigatória)",
+    "problem": {
+      "REASON": "Escolha um motivo.",
+      "NOTE": "Escreva uma nota para “Outro”."
+    },
+    "submit": "Rejeitar imagem",
+    "cancel": "Cancelar"
+  },
+  "rejected": {
+    "title": "Imagens rejeitadas",
+    "titleCount": "Imagens rejeitadas ({{count}})",
+    "byAgent": "Rejeitada pelo BrickFill: {{reason}}",
+    "byPerson": "Rejeitada por {{by}}: {{reason}}",
+    "restore": "Restaurar com motivo…",
+    "restoreTitle": "Restaurar esta imagem",
+    "restoreDescription": "Ela volta para as candidatas. Seu motivo fica registrado na auditoria.",
+    "restoreReason": "Motivo",
+    "restoreSubmit": "Restaurar imagem",
+    "none": "Nada foi rejeitado.",
+    "reasonRequired": "Diga por que ela pode ser usada."
+  },
+  "preview": {
+    "title": "Prévia da vitrine",
+    "description": "Como os compradores vão ver este conjunto.",
+    "mode": "Layout da prévia",
+    "card": "Card de resultado de busca",
+    "gallery": "Galeria da página do produto",
+    "compare": "Comparar com a categoria",
+    "thisProduct": "Este produto",
+    "noCover": "Selecione uma imagem para ver a prévia do conjunto.",
+    "compareNone": "Nenhum produto publicado desta categoria tem foto ainda.",
+    "compareLoading": "Carregando produtos publicados…",
+    "compareError": "Não foi possível carregar a categoria.",
+    "compareUnknown": "Este produto não tem categoria para comparar.",
+    "compareCount_one": "{{count}} produto publicado da mesma categoria",
+    "compareCount_other": "{{count}} produtos publicados da mesma categoria",
+    "same": "Mesmo corte, mesma moldura, mesmo fundo em todo o conjunto.",
+    "differs": "Mesma moldura para todas. Diferem: {{list}}.",
+    "differsItem": "imagem {{position}} ({{reason}})"
+  },
+  "upload": {
+    "action": "Adicionar imagens",
+    "drop": "Solte imagens aqui, cole uma ou escolha arquivos",
+    "hint": "PNG, JPEG ou WebP, até 10 MB. Elas são normalizadas como as outras.",
+    "choose": "Escolher arquivos",
+    "sending": "Enviando {{name}}…",
+    "sent": "{{name}} foi enviada. Ela aparece aqui quando estiver pronta.",
+    "tooBig": "{{name}} tem mais de 10 MB.",
+    "wrongType": "{{name}} não é uma imagem PNG, JPEG ou WebP.",
+    "failed": "Não foi possível enviar {{name}}.",
+    "noRole": "Você precisa do papel de Revisor para adicionar imagens."
+  },
+  "state": {
+    "processing": "Avaliando as imagens…",
+    "processingCount": "Avaliando as imagens… {{ready}} de {{total}} prontas",
+    "emptyTitle": "Nenhuma imagem utilizável encontrada",
+    "emptyDescription": "O BrickFill não achou imagem utilizável para este produto. Anexe as suas ou aprove sem imagens.",
+    "emptyRequired": "Esta categoria exige uma imagem antes da aprovação.",
+    "allRejectedTitle": "Todas as {{count}} candidatas foram rejeitadas",
+    "allRejectedDescription": "{{breakdown}}. Revise-as ou anexe as suas.",
+    "breakdownItem": "{{count}} {{reason}}",
+    "reviewRejected": "Rever rejeitadas",
+    "errorTitle": "Não foi possível carregar as imagens",
+    "retry": "Tentar de novo"
+  },
+  "save": {
+    "saving": "Salvando a ordem…",
+    "saved": "Salvo",
+    "failed": "A ordem não foi salva.",
+    "draft": "Sua ordem está guardada aqui, mas não foi salva: alguém alterou estas imagens antes.",
+    "review": "Ver a alteração",
+    "retry": "Tentar salvar de novo"
+  },
+  "error": {
+    "load": "Não foi possível carregar as imagens.",
+    "save": "Não foi possível salvar as imagens.",
+    "upload": "Não foi possível processar a imagem enviada. Tente de novo.",
+    "network": "A conexão falhou. Nada foi perdido nesta página."
+  },
+  "live": {
+    "lifted": "Imagem {{position}} levantada, posição {{position}} de {{total}}. Use as setas para mover, Espaço para soltar e Esc para cancelar.",
+    "moved": "Imagem {{from}} movida para a posição {{to}} de {{total}}",
+    "dropped": "Imagem {{from}} solta na posição {{to}} de {{total}}",
+    "cancelled": "Movimento cancelado. A imagem voltou à posição {{position}} de {{total}}.",
+    "edge": {
+      "first": "Já é a primeira: esta imagem é a capa.",
+      "last": "Já é a última."
+    },
+    "cover": "A imagem {{from}} agora é a capa, posição 1",
+    "added": "Imagem adicionada à ordem de publicação, posição {{position}} de {{total}}",
+    "removed_one": "Imagem tirada da ordem de publicação. Resta {{count}} imagem.",
+    "removed_other": "Imagem tirada da ordem de publicação. Restam {{count}} imagens.",
+    "full": "A ordem de publicação está cheia: no máximo {{max}} imagens.",
+    "rejected": "Imagem rejeitada. Restam {{total}} na ordem de publicação.",
+    "restored": "Imagem restaurada para as candidatas."
+  },
+  "gallery": {
+    "title": "Galeria",
+    "list": "Lista",
+    "toggle": "Visualização do catálogo",
+    "empty": "Nenhum produto nesta página.",
+    "noPhoto": "Sem foto ainda",
+    "open": "Revisar as imagens de {{title}}",
+    "issues_one": "{{count}} imagem para conferir",
+    "issues_other": "{{count}} imagens para conferir",
+    "issueBadge": "Imagens",
+    "images_one": "{{count}} imagem",
+    "images_other": "{{count}} imagens",
+    "select": "Selecionar {{title}}",
+    "busy": "Em enriquecimento: não selecionável"
+  }
+}

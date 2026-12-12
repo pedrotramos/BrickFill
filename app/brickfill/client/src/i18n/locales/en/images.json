@@ -1,1 +1,315 @@
-{}
+{
+  "title": "Images",
+  "loading": "Loading the images…",
+  "summary": {
+    "candidates_one": "{{count}} candidate",
+    "candidates_other": "{{count}} candidates",
+    "selected": "{{count}} selected",
+    "recommended": "recommended {{min}} to {{max}}",
+    "recommendedOne": "recommended {{max}}",
+    "belowMin_one": "Add {{count}} more image for a complete set.",
+    "belowMin_other": "Add {{count}} more images for a complete set.",
+    "none": "No image selected yet."
+  },
+  "consistency": {
+    "title": "Set consistency",
+    "score": "{{score}} out of 100",
+    "good": "Consistent",
+    "check": "Mostly consistent",
+    "poor": "Inconsistent",
+    "notEnough": "Select two or more images to compare them.",
+    "outliers_one": "{{count}} outlier",
+    "outliers_other": "{{count}} outliers",
+    "outlier": "Image {{position}}: {{reason}}",
+    "reason": {
+      "BACKGROUND": "background differs",
+      "FRAMING": "framing differs",
+      "LIGHTING": "color temperature differs",
+      "STYLE": "style differs"
+    },
+    "explain": "How alike the selected images look: crop, background and light. Outliers are named so you can swap them."
+  },
+  "view": {
+    "label": "Picture shown",
+    "normalized": "Normalized",
+    "original": "Original",
+    "claimNormalized": "Pixels are the source's pixels, cropped and placed on white. Nothing is generated.",
+    "claimOriginal": "The picture as the source published it."
+  },
+  "confirm": {
+    "action": "Confirm images",
+    "done": "Images confirmed",
+    "confirming": "Confirming…",
+    "needOne": "Select at least one image to confirm.",
+    "needRole": "You need the Reviewer role to change images."
+  },
+  "cover": {
+    "title": "Cover",
+    "tag": "Cover",
+    "noneTitle": "No cover yet",
+    "none": "Select an image: the first one is the cover shoppers see everywhere.",
+    "facts": "{{size}} · {{treatment}}",
+    "notPicked": "Not in the publishing order"
+  },
+  "order": {
+    "title": "Publishing order",
+    "hint": "Drag, or use Alt+← and Alt+→, or the Earlier and Later buttons. The first image is the cover.",
+    "empty": "Nothing selected. Add images from the candidates.",
+    "position": "{{position}} of {{total}}"
+  },
+  "candidates": {
+    "title": "Candidates",
+    "hint": "Not in the set. Press Space or Enter, or drag one into the publishing order.",
+    "empty": "No other candidates.",
+    "count": "{{count}}"
+  },
+  "tile": {
+    "label": "Image {{position}}",
+    "labelCandidate": "Candidate {{index}}",
+    "positionChip": "{{position}}",
+    "lifted": "lifted",
+    "uploaded": "Added by you",
+    "processing": "Processing…",
+    "failed": "Could not load",
+    "failedUpload": "Could not process",
+    "retry": "Retry",
+    "outOf": "out of {{total}}"
+  },
+  "verdict": {
+    "good": "Good",
+    "check": "Check",
+    "poor": "Poor"
+  },
+  "reason": {
+    "IMG_WATERMARK": "Watermark",
+    "IMG_WATERMARK_SUSPECTED": "Possible watermark",
+    "IMG_LOW_RESOLUTION": "Low resolution",
+    "IMG_TOO_SMALL": "Too small",
+    "IMG_LOW_SHARPNESS": "Blurry",
+    "IMG_FRAMING": "Framing",
+    "IMG_ROLE_EXCLUDED": "Angle not wanted",
+    "IMG_BG_NOT_NORMALIZABLE": "Busy background",
+    "IMG_COLOR_MISMATCH": "Color differs",
+    "IMG_DUPLICATE": "Duplicate",
+    "IMG_WRONG_PRODUCT": "Wrong product",
+    "IMG_MULTIPLE_PRODUCTS": "Several products",
+    "IMG_IDENTITY_UNCLEAR": "Product unclear",
+    "WATERMARK": "Watermark",
+    "LOW_RESOLUTION": "Low resolution",
+    "WRONG_PRODUCT": "Wrong product",
+    "POOR_BACKGROUND_OR_CROP": "Poor background or crop",
+    "DUPLICATE": "Duplicate",
+    "OTHER": "Other",
+    "AGENT_REJECTED": "Rejected by BrickFill",
+    "BACKGROUND_OUTLIER": "Background differs",
+    "outlier": {
+      "BACKGROUND": "Background differs",
+      "FRAMING": "Framing differs",
+      "LIGHTING": "Lighting differs",
+      "STYLE": "Style differs"
+    }
+  },
+  "details": {
+    "title": "Image details",
+    "none": "Select an image to see its checks and where it comes from.",
+    "open": "Details",
+    "close": "Close details"
+  },
+  "quality": {
+    "title": "Quality",
+    "pass": "Passed",
+    "warn": "Check",
+    "fail": "Failed",
+    "notMeasured": "not measured",
+    "resolution": "Resolution",
+    "background": "Background",
+    "watermark": "Watermark",
+    "framing": "Framing",
+    "angle": "Angle",
+    "sharpness": "Sharpness"
+  },
+  "checkValue": {
+    "UNIFORM": "clean",
+    "BUSY": "busy",
+    "front": "front",
+    "back": "back",
+    "side": "side",
+    "detail": "detail",
+    "in_use": "in use",
+    "lifestyle": "in use",
+    "packaging": "packaging",
+    "other": "other",
+    "watermarkLikely": "{{value}} likely",
+    "fill": "{{value}} fill"
+  },
+  "treatment": {
+    "title": "Treatment",
+    "none": "No change: the source picture as it is.",
+    "crop": "cropped",
+    "square": "square",
+    "background": "background set to white",
+    "backgroundKept": "background kept",
+    "rotate": "turned upright",
+    "flatten": "transparency flattened",
+    "color": "colors set to sRGB"
+  },
+  "source": {
+    "title": "Source",
+    "uploaded": "Uploaded",
+    "uploadedBy": "Uploaded by {{by}}",
+    "tier": {
+      "1": "Official source",
+      "2": "Authorized distributor",
+      "3": "Recognized retailer",
+      "4": "Other source"
+    },
+    "page": "Open page",
+    "image": "Open source image",
+    "captured": "Captured {{date}}",
+    "none": "No source recorded for this image.",
+    "original": "Original {{size}} · {{format}}"
+  },
+  "rights": {
+    "title": "Rights",
+    "NOT_CHECKED": "Not checked",
+    "CLEARED": "Cleared",
+    "FLAGGED": "Flagged for legal",
+    "by": "{{by}} · {{date}}",
+    "clear": "Mark cleared",
+    "flag": "Flag for legal",
+    "reset": "Mark not checked",
+    "note": "A flag for your team to check the image rights. It is not legal advice."
+  },
+  "actions": {
+    "cover": "Set as cover",
+    "earlier": "Earlier",
+    "later": "Later",
+    "reject": "Reject…",
+    "add": "Add to set",
+    "remove": "Remove from set",
+    "full": "The set is full: remove one first."
+  },
+  "reject": {
+    "title": "Reject this image",
+    "description": "Why does it not belong in the set? The reason is saved.",
+    "reasons": {
+      "WATERMARK": "Watermark or overlay",
+      "LOW_RESOLUTION": "Low resolution",
+      "WRONG_PRODUCT": "Wrong product or variant",
+      "POOR_BACKGROUND_OR_CROP": "Poor background or crop",
+      "DUPLICATE": "Duplicate",
+      "OTHER": "Other (add a note)"
+    },
+    "note": "Note",
+    "noteRequired": "Note (required)",
+    "problem": {
+      "REASON": "Choose a reason.",
+      "NOTE": "Add a note for “Other”."
+    },
+    "submit": "Reject image",
+    "cancel": "Cancel"
+  },
+  "rejected": {
+    "title": "Rejected images",
+    "titleCount": "Rejected images ({{count}})",
+    "byAgent": "Rejected by BrickFill: {{reason}}",
+    "byPerson": "Rejected by {{by}}: {{reason}}",
+    "restore": "Restore with reason…",
+    "restoreTitle": "Restore this image",
+    "restoreDescription": "It goes back to the candidates. Your reason is saved in the audit.",
+    "restoreReason": "Reason",
+    "restoreSubmit": "Restore image",
+    "none": "Nothing was rejected.",
+    "reasonRequired": "Say why it is fine to use."
+  },
+  "preview": {
+    "title": "Storefront preview",
+    "description": "How shoppers will see this set.",
+    "mode": "Preview layout",
+    "card": "Search result card",
+    "gallery": "Product page gallery",
+    "compare": "Compare with category",
+    "thisProduct": "This product",
+    "noCover": "Select an image to preview the set.",
+    "compareNone": "No published product in this category has a photo yet.",
+    "compareLoading": "Loading published products…",
+    "compareError": "Could not load the category.",
+    "compareUnknown": "This product has no category to compare with.",
+    "compareCount_one": "{{count}} published product of the same category",
+    "compareCount_other": "{{count}} published products of the same category",
+    "same": "Same crop, same frame, same background across the set.",
+    "differs": "Same frame for all. Differs: {{list}}.",
+    "differsItem": "image {{position}} ({{reason}})"
+  },
+  "upload": {
+    "action": "Add images",
+    "drop": "Drop pictures here, paste one, or choose files",
+    "hint": "PNG, JPEG or WebP, up to 10 MB. They are normalized like the others.",
+    "choose": "Choose files",
+    "sending": "Sending {{name}}…",
+    "sent": "{{name}} was sent. It will appear here when it is ready.",
+    "tooBig": "{{name}} is larger than 10 MB.",
+    "wrongType": "{{name}} is not a PNG, JPEG or WebP picture.",
+    "failed": "Could not send {{name}}.",
+    "noRole": "You need the Reviewer role to add images."
+  },
+  "state": {
+    "processing": "Scoring images…",
+    "processingCount": "Scoring images… {{ready}} of {{total}} ready",
+    "emptyTitle": "No usable images found",
+    "emptyDescription": "BrickFill found no usable picture for this product. Attach your own, or approve without images.",
+    "emptyRequired": "This category requires an image before approval.",
+    "allRejectedTitle": "All {{count}} candidates were rejected",
+    "allRejectedDescription": "{{breakdown}}. Review them, or attach your own.",
+    "breakdownItem": "{{count}} {{reason}}",
+    "reviewRejected": "Review rejected",
+    "errorTitle": "The images could not be loaded",
+    "retry": "Try again"
+  },
+  "save": {
+    "saving": "Saving the order…",
+    "saved": "Saved",
+    "failed": "The order was not saved.",
+    "draft": "Your order is kept here but not saved: someone changed these images first.",
+    "review": "Review the change",
+    "retry": "Try saving again"
+  },
+  "error": {
+    "load": "Could not load the images.",
+    "save": "Could not save the images.",
+    "upload": "Could not process the uploaded image. Try again.",
+    "network": "The connection failed. Nothing was lost on this page."
+  },
+  "live": {
+    "lifted": "Image {{position}} lifted, position {{position}} of {{total}}. Use the arrow keys to move it, Space to drop, Escape to cancel.",
+    "moved": "Image {{from}} moved to position {{to}} of {{total}}",
+    "dropped": "Image {{from}} dropped at position {{to}} of {{total}}",
+    "cancelled": "Move cancelled. The image is back at position {{position}} of {{total}}.",
+    "edge": {
+      "first": "Already first: this image is the cover.",
+      "last": "Already last."
+    },
+    "cover": "Image {{from}} is now the cover, position 1",
+    "added": "Image added to the publishing order, position {{position}} of {{total}}",
+    "removed_one": "Image removed from the publishing order. {{count}} image left.",
+    "removed_other": "Image removed from the publishing order. {{count}} images left.",
+    "full": "The publishing order is full: {{max}} images at most.",
+    "rejected": "Image rejected. {{total}} left in the publishing order.",
+    "restored": "Image restored to the candidates."
+  },
+  "gallery": {
+    "title": "Gallery",
+    "list": "List",
+    "toggle": "Catalog view",
+    "empty": "No products on this page.",
+    "noPhoto": "No photo yet",
+    "open": "Review images of {{title}}",
+    "issues_one": "{{count}} image to check",
+    "issues_other": "{{count}} images to check",
+    "issueBadge": "Images",
+    "images_one": "{{count}} image",
+    "images_other": "{{count}} images",
+    "select": "Select {{title}}",
+    "busy": "Enriching: not selectable"
+  }
+}
