@@ -18,16 +18,6 @@ const SMARTPHONES = 'S-SMART';
 test.use({ extraHTTPHeaders: { 'X-Dev-User': USERS.requester } });
 const asAdmin = { extraHTTPHeaders: { 'X-Dev-User': USERS.admin } };
 
-// Fixture mode counts reads (300 a minute, refilled 5 a second) per address, so every spec shares one bucket, and this
-// file reads a lot. Without this pause the specs that follow flaked on 429 in 3 of 3 full runs. 60 s is a full refill
-// (300 reads at 5 a second); 30 s stopped being enough once the suite grew. QA-2 will give fixture mode a per-user
-// bucket: delete this then.
-const COOL_DOWN_MS = 60_000;
-test.afterAll(async () => {
-  test.setTimeout(COOL_DOWN_MS + 15_000);
-  await new Promise((resolve) => setTimeout(resolve, COOL_DOWN_MS));
-});
-
 async function openRules(page: Page, id: string, section = 'title') {
   await page.goto(`/rules/${id}?section=${section}`);
   await waitForScreen(page, 'rules-category');

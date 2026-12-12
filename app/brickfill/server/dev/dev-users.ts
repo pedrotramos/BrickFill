@@ -1,4 +1,5 @@
 import type { Application, NextFunction, Request, Response } from 'express';
+import { overrideLimiterKey } from '../security/rate-limit';
 
 /**
  * Identity in fixture mode. There is no Apps proxy locally, so the person behind a request comes from the
@@ -83,12 +84,33 @@ export function devIdentityMiddleware(env: NodeJS.ProcessEnv = process.env) {
   };
 }
 
+/**
+ * The rate-limit key in development: the fixture user the X-Dev-User header names, so every user has a bucket of their own
+ * (the limiter runs before the identity is read; without this every spec shares the bucket of one address). A missing,
+ * unknown or over-long header gives undefined: the limiter then uses the address. Only NODE_ENV exactly 'development'
+ * installs it.
+ */
+export function devLimiterKey(req: Pick<Request, 'header'>): string | undefined {
+  const header = req.header('x-dev-user');
+  if (header === undefined) return undefined;
+  const resolved = resolveDevUser(header);
+  return 'user' in resolved ? `dev:${resolved.user.alias}` : undefined;
+}
+
+/** Installs {@link devLimiterKey} in development; any other NODE_ENV leaves the limiter as it is. */
+export function installDevLimiterKey(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.NODE_ENV !== 'development') return false;
+  overrideLimiterKey(devLimiterKey);
+  return true;
+}
+
 interface AppKitWithServer {
   server: { extend(fn: (app: Application) => void): void };
 }
 
 /** Registers the identity switch (fixture mode only; before every other route). */
 export function setupDevRoutes(appkit: AppKitWithServer, env: NodeJS.ProcessEnv = process.env) {
+  installDevLimiterKey(env);
   appkit.server.extend((app) => {
     app.use(devIdentityMiddleware(env));
   });
