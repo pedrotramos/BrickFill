@@ -4,7 +4,7 @@ export const COLOR = { code: 'color', name: 'Color', original: 'White' } as cons
 
 /**
  * Waits for a screen to be on the page. If the server answered "too many requests" instead (reads are limited to 300 a
- * minute per person and, in fixture mode, per address), waits a moment and presses "Try again" only if that button is
+ * minute per person, in fixture mode per X-Dev-User), waits a moment and presses "Try again" only if that button is
  * still there; every wait is bounded. That is the limiter working, not a defect.
  */
 export async function waitForScreen(page: Page, testId: string): Promise<void> {

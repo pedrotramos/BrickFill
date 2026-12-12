@@ -38,9 +38,10 @@ const text = (value: unknown) => (typeof value === 'string' ? value : null);
  */
 async function readRuleConflict(db: Queryable, S: string, objectId: string): Promise<Conflict> {
   const events = await db.query(
-    `SELECT id::text AS id, actor, created_at, field_key, before_value, after_value FROM ${S}.audit_event
-     WHERE event_type = 'CRITICALITY_OVERRIDE_SET' AND object_kind = 'ATTRIBUTE' AND object_id = $1
-     ORDER BY id DESC LIMIT ${MAX_CHANGES}`,
+    `SELECT e.id::text AS id, e.actor, e.created_at, e.field_key, e.before_value, e.after_value
+     FROM ${S}.audit_event e
+     WHERE e.event_type = 'CRITICALITY_OVERRIDE_SET' AND e.object_kind = 'ATTRIBUTE' AND e.object_id = $1
+     ORDER BY e.id DESC LIMIT ${MAX_CHANGES}`, // e.id: the number, not the output column of the same name (text)
     [objectId]
   );
   const latest = events.rows[0];
