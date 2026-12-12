@@ -18,6 +18,11 @@
   },
   "faq": {"enabled": true, "min": 5, "max": 8, "official_sources_only": true},
   "images": {"required": true, "min_width": 1000, "min_height": 1000, "check_white_background": true},
+  "criticality": {
+    "critical_roles": ["size", "model"],
+    "standard_roles": ["color", "brand", "manufacturer", "supplier", "taxonomy", "other"],
+    "critical_when_unit": true
+  },
   "units": "metric",
   "forbid_emojis": true,
   "brand_must_appear_in_source_title": false,

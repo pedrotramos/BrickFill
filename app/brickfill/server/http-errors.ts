@@ -13,6 +13,13 @@ export const ERROR_MESSAGES = {
   REVIEW_STALE: 'This product changed since you opened it (a new enrichment, an edit or an evidence). Check it again.',
   NOTHING_TO_APPROVE:
     'The enrichment of this product failed: there is no content to approve. Reject it or enrich it again.',
+  REASON_REQUIRED: 'Choose why the product is rejected (and write a note when the reason is Other).',
+  BLOCKED: 'This product cannot be approved yet. Resolve what is listed.',
+  REASON_OR_SOURCE_REQUIRED: 'Add a source, or a reason of at least 10 characters, for this edit.',
+  EDITORIAL_RULE_FAILED: 'The text breaks an editorial rule (length, emojis or links).',
+  INVALID_CHECK: 'Invalid attribute check.',
+  INVALID_CRITICALITY: 'Invalid criticality.',
+  RULE_CONFLICT: 'Someone else changed this rule. Reload and try again.',
   INVALID_ATTRIBUTE_OVERRIDE: 'Invalid attribute edit.',
   INVALID_SCREENSHOT: 'Invalid screenshot; upload the image again.',
   OVERRIDE_CONFLICT: 'Another edit of this attribute was saved at the same time. Reload the product.',

@@ -44,6 +44,8 @@ const EXPECTED: Record<string, string> = {
   'POST /api/products/:ean/attributes/:attributeCode/evidence-files': 'review.act',
   'POST /api/products/:ean/attributes/:attributeCode/evidence': 'review.act',
   'DELETE /api/products/:ean/attributes/:attributeCode/evidence/:evidenceId': 'review.act',
+  'PUT /api/products/:ean/attributes/:attributeCode/check': 'review.act',
+  'PUT /api/criticality/:subcategoryId/:attributeId': 'rules.edit',
   'PUT /api/settings': 'rules.edit',
   'PUT /api/settings/:scope/:scopeId': 'rules.edit',
   'DELETE /api/settings/:scope/:scopeId': 'rules.edit',
