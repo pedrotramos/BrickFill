@@ -1,1 +1,165 @@
-{}
+{
+  "title": "Runs",
+  "subtitle": "What BrickFill is enriching now, and what happened in the last batches.",
+  "refresh": "Refresh",
+  "loading": "Loading the runs…",
+  "loadFailed": "The runs could not be loaded.",
+  "retry": "Try again",
+  "empty": {
+    "title": "No runs yet",
+    "description": "Select products in the catalog and choose Enrich.",
+    "action": "Open the catalog"
+  },
+  "inProgress": "In progress",
+  "history": "History (last 24 hours)",
+  "none": "No finished runs in the last 24 hours.",
+  "loadOlder": "Load older runs",
+  "olderTitle": "Older runs",
+  "run": "Run {{id}}",
+  "requestedBy": "Requested by {{who}}",
+  "at": "at {{time}}",
+  "products_one": "{{count}} product",
+  "products_other": "{{count}} products",
+  "source": {
+    "USER": "Requested in the app",
+    "DAILY_BATCH": "Daily batch"
+  },
+  "phase": {
+    "QUEUED": "Waiting to start",
+    "RUNNING": "Running",
+    "DONE": "Done",
+    "DONE_WITH_FAILURES": "Done, {{count}} failed",
+    "FAILED": "Failed",
+    "CANCELLED": "Cancelled",
+    "UNKNOWN": "Unknown"
+  },
+  "table": {
+    "label": "Run history",
+    "run": "Run",
+    "requestedBy": "Requested by",
+    "source": "Source",
+    "products": "Products",
+    "state": "State",
+    "credits": "Credits est. / actual",
+    "duration": "Duration",
+    "start": "Start"
+  },
+  "stage": {
+    "SEARCH": "Research",
+    "CAPTURE": "Capture",
+    "WRITE": "Writing",
+    "VERIFY": "Verification"
+  },
+  "tracker": {
+    "label": "Run progress",
+    "step": "Stage {{current}} of {{total}}: {{name}}",
+    "waiting": "Waiting to start",
+    "stageDone": "done",
+    "stageCurrent": "in progress",
+    "stageUpcoming": "not started",
+    "images_one": "Collecting images for {{count}} product",
+    "images_other": "Collecting images for {{count}} products",
+    "credits": "Credits {{actual}} of about {{estimated}} estimated",
+    "creditsUnknown": "About {{estimated}} credits estimated",
+    "counts": "{{done}} of {{total}} products finished",
+    "since": "Started {{time}}"
+  },
+  "cancel": {
+    "button": "Cancel run",
+    "title": "Cancel this run?",
+    "body": "Products that have not started are dropped. Credits already spent are not refunded.",
+    "keep": "Keep running",
+    "confirm": "Cancel run",
+    "working": "Cancelling…",
+    "done": "Cancelled {{cancelled}}, stopping {{stopping}}.",
+    "failed": "The run could not be cancelled."
+  },
+  "receipt": {
+    "title": "Receipt",
+    "estimated": "Estimated",
+    "actual": "Actual",
+    "difference": "Difference",
+    "cheaper": "{{count}} credits less than estimated",
+    "dearer": "{{count}} credits more than estimated",
+    "same": "As estimated",
+    "pending": "The actual cost is not known yet.",
+    "showProducts": "Show per product",
+    "hideProducts": "Hide per product",
+    "product": "Product",
+    "stage": "Stage",
+    "state": "State",
+    "duration": "Time",
+    "attempt": "Try"
+  },
+  "item": {
+    "state": {
+      "QUEUED": "Waiting",
+      "CLAIMED": "Starting",
+      "RUNNING": "Running",
+      "SUCCEEDED": "Done",
+      "FAILED": "Failed",
+      "CANCELLED": "Cancelled",
+      "SKIPPED": "Skipped"
+    },
+    "stalled": "No news for a while. It may just be slow; do not retry yet.",
+    "openJob": "Open in Jobs"
+  },
+  "exceptions": {
+    "title": "Exceptions by reason",
+    "none": "Nothing failed.",
+    "products_one": "{{count}} product",
+    "products_other": "{{count}} products",
+    "retry": "Retry {{count}} · {{credits}}",
+    "retryNoCost": "Retry {{count}}",
+    "attach": "Attach evidence",
+    "admin": "Ask an admin",
+    "noAction": "Nothing to do here.",
+    "retryHint": "Retrying shows the cost first. Nothing is spent until you confirm.",
+    "show": "Show the products",
+    "hide": "Hide the products"
+  },
+  "code": {
+    "BLANK_SCREENSHOT": "The page opened blank",
+    "NO_REFERENCE": "No reference page to compare with",
+    "SOURCE_BLOCKED": "The source site blocked the visit",
+    "NO_SOURCES_FOUND": "No sources were found for this product",
+    "PAGE_TIMEOUT": "The page took too long to load",
+    "EDITORIAL_RULE_FAILED": "The text broke an editorial rule",
+    "CREDITS_EXHAUSTED": "The search credits ran out",
+    "BUDGET_EXHAUSTED": "The monthly budget ran out",
+    "MODEL_UNAVAILABLE": "The language model was not available",
+    "MODEL_INCOMPATIBLE": "The language model is not compatible with this run",
+    "RUN_CANCELLED": "The run was cancelled",
+    "JOB_FAILED": "The job stopped before it finished",
+    "IMG_FETCH_BLOCKED": "An image could not be downloaded: the site blocked it",
+    "IMG_FETCH_FAILED": "An image could not be downloaded",
+    "IMG_TOO_LARGE": "An image was too large",
+    "IMG_NOT_IMAGE": "A link was not an image",
+    "IMG_DECODE_FAILED": "An image could not be read",
+    "IMG_TOO_SMALL": "An image was too small",
+    "IMG_DUPLICATE": "An image was a duplicate",
+    "IMG_WATERMARK": "An image had a watermark",
+    "IMG_WRONG_PRODUCT": "An image showed another product",
+    "IMG_ROLE_EXCLUDED": "An image was left out by the image rules",
+    "IMG_BG_NOT_NORMALIZABLE": "An image background could not be cleaned",
+    "IMG_VISION_FAILED": "An image could not be checked",
+    "IMG_NO_CANDIDATES": "No image candidates were found",
+    "UNKNOWN": "The product failed for a reason the app does not know"
+  },
+  "planner": {
+    "hidden": "The batch planner is not available in this deployment."
+  },
+  "notice": {
+    "finished": "Run {{id}} finished.",
+    "finishedFailures": "Run {{id}} finished with {{count}} failed.",
+    "failed": "Run {{id}} failed.",
+    "cancelled": "Run {{id}} was cancelled."
+  },
+  "detail": {
+    "back": "All runs",
+    "notFound": "This run was not found.",
+    "products": "Products"
+  },
+  "credits_one": "{{count}} credit",
+  "credits_other": "{{count}} credits"
+}
