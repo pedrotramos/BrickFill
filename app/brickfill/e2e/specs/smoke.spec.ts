@@ -38,6 +38,23 @@ test('edit an attribute with evidence, then approve the product', async ({ page,
   const { ean } = PRODUCTS.editAndApprove;
   await openProduct(page, ean);
 
+  // This product has image candidates (the fixture's images layer), so its set must be confirmed before an approval:
+  // the blocker is visible, in the bundle and on the screen, and Approve waits for it.
+  const bundle = (await (await request.get(`/api/products/${ean}/review`)).json()) as { blockers: { code: string }[] };
+  expect(bundle.blockers.map((blocker) => blocker.code)).toContain('IMAGES_NOT_CONFIRMED');
+  await expect(page.getByTestId('blocker-IMAGES_NOT_CONFIRMED')).toBeVisible();
+  await expect(page.getByTestId('decision-approve')).toBeDisabled();
+
+  // the reviewer confirms the proposed set, through the real API (the gallery screen is a later task)
+  const gallery = (await (await request.get(`/api/products/${ean}/images`)).json()) as {
+    set: { lastEventId: string | null };
+  };
+  const confirmed = await request.put(`/api/products/${ean}/images/set`, {
+    data: { items: [], confirm: true, expectedEventId: gallery.set.lastEventId },
+  });
+  expect(confirmed.status()).toBe(200);
+  await openProduct(page, ean); // the page shows the product as it is now
+
   await editAttributeWithEvidence(page, COLOR.code, {
     value: 'Black',
     reason: 'The manufacturer page lists the black finish.',

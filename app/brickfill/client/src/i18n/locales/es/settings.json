@@ -95,6 +95,78 @@
     "image_min_height": {
       "label": "Imagen: alto mínimo",
       "help": "Píxeles."
+    },
+    "images_enabled": {
+      "label": "Imágenes: recopilar",
+      "help": "Busca fotos del producto al enriquecerlo."
+    },
+    "images_required": {
+      "label": "Imágenes: obligatorias",
+      "help": "El producto necesita fotos para poder aprobarse."
+    },
+    "images_min_images": {
+      "label": "Imágenes: mínimo",
+      "help": "Menor número de fotos en el conjunto (si son obligatorias)."
+    },
+    "images_max_images": {
+      "label": "Imágenes: máximo",
+      "help": "Mayor número de fotos en el conjunto."
+    },
+    "images_recommended_min": {
+      "label": "Imágenes: mínimo recomendado",
+      "help": "Menor número de fotos que recomienda la pantalla."
+    },
+    "images_max_candidates": {
+      "label": "Imágenes: candidatas a evaluar",
+      "help": "Máximo de fotos descargadas y evaluadas por producto."
+    },
+    "images_reject_below": {
+      "label": "Imágenes: rechazar por debajo de",
+      "help": "Píxeles del lado menor; las fotos menores se rechazan."
+    },
+    "images_min_side": {
+      "label": "Imágenes: lado mínimo",
+      "help": "Píxeles del lado menor; las fotos menores requieren revisión."
+    },
+    "images_min_sharpness": {
+      "label": "Imágenes: nitidez mínima",
+      "help": "Las fotos más borrosas requieren revisión."
+    },
+    "images_canvas": {
+      "label": "Imágenes: tamaño del lienzo",
+      "help": "Lado de la foto cuadrada publicada, en píxeles."
+    },
+    "images_aspect": {
+      "label": "Imágenes: proporción",
+      "help": "Forma de la foto publicada."
+    },
+    "images_background": {
+      "label": "Imágenes: color de fondo",
+      "help": "Color liso detrás del producto."
+    },
+    "images_fill_percent": {
+      "label": "Imágenes: tamaño del producto",
+      "help": "Porcentaje del lienzo que ocupa el producto."
+    },
+    "images_format": {
+      "label": "Imágenes: formato de archivo",
+      "help": "Formato de la foto publicada."
+    },
+    "images_allow_non_white": {
+      "label": "Imágenes: permitir otros fondos",
+      "help": "Conserva fotos cuyo fondo no se puede dejar blanco."
+    },
+    "images_allowed_roles": {
+      "label": "Imágenes: vistas permitidas",
+      "help": "Tipos de foto que pueden entrar en el conjunto."
+    },
+    "images_min_consistency": {
+      "label": "Imágenes: consistencia mínima",
+      "help": "De 0 a 100; cuán parecidas deben ser las fotos del conjunto."
+    },
+    "images_require_rights_cleared": {
+      "label": "Imágenes: derechos liberados",
+      "help": "Toda foto del conjunto necesita derechos liberados para aprobar."
     }
   },
   "categories": {

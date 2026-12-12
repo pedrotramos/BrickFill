@@ -1,6 +1,8 @@
 import type { StartOptions } from '../app';
 import { fixtureWorkspaceClient, type FixtureConfig } from './fixture-mode';
 import { migrationStep } from '../db/migrate';
+import { overrideImageFiles } from '../images/deps';
+import { fixtureImageFilesFromEnv } from './fixture-image-files';
 import { seedAfterMigrations, setupFixtureMode } from './setup';
 
 /**
@@ -14,6 +16,8 @@ export function fixtureStartOptions(config: FixtureConfig, env: NodeJS.ProcessEn
     host: config.serverHost,
     lakebase: { pool: config.pool },
     beforeRoutes: async (appkit) => {
+      // the seeded gallery shows the pictures scripts/dev-fixtures/generate_images.py draws (there is no Volume)
+      overrideImageFiles(fixtureImageFilesFromEnv(env));
       // there is a database now: the registry's migration step runs (it skips in plain development)
       process.env.BRICKFILL_MIGRATE_ON_START = '1';
       await setupFixtureMode(appkit as never, config, env);
