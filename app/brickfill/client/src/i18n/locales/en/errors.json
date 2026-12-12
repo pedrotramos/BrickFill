@@ -111,5 +111,9 @@
   "BATCH_LOCKED": "The batch cannot be released yet: judge the whole sample, with defects within the limit.",
   "BATCH_CHANGED": "The products changed since you looked at the batch. Review the list and confirm again.",
   "SAMPLE_TOO_SMALL": "Too many products left the batch: the sample no longer covers it. Draw a new batch.",
-  "BATCH_FAILED": "Could not complete the batch operation."
+  "BATCH_FAILED": "Could not complete the batch operation.",
+  "INVALID_AUDIT_QUERY": "Those audit filters are not valid. Clear them and try again.",
+  "AUDIT_LOAD_FAILED": "The audit log could not be loaded. Try again.",
+  "AUDIT_EXPORT_FORBIDDEN": "Only an administrator can export the audit log.",
+  "AUDIT_EXPORT_FAILED": "The audit log could not be exported. Try again."
 }

@@ -111,5 +111,9 @@
   "BATCH_LOCKED": "El lote aún no se puede liberar: revisa toda la muestra, con defectos dentro del límite.",
   "BATCH_CHANGED": "Los productos cambiaron desde que viste el lote. Revisa la lista y confirma de nuevo.",
   "SAMPLE_TOO_SMALL": "Demasiados productos salieron del lote: la muestra ya no lo cubre. Genera un lote nuevo.",
-  "BATCH_FAILED": "No se pudo completar la operación del lote."
+  "BATCH_FAILED": "No se pudo completar la operación del lote.",
+  "INVALID_AUDIT_QUERY": "Esos filtros de la auditoría no son válidos. Bórralos e inténtalo de nuevo.",
+  "AUDIT_LOAD_FAILED": "No se pudo cargar la auditoría. Inténtalo de nuevo.",
+  "AUDIT_EXPORT_FORBIDDEN": "Solo un administrador puede exportar la auditoría.",
+  "AUDIT_EXPORT_FAILED": "No se pudo exportar la auditoría. Inténtalo de nuevo."
 }
