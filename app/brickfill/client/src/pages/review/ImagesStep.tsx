@@ -1,4 +1,8 @@
-/** Stub created by FE-1; FE-5 owns this file (ui-spec §4.6). Mounted by the workstation's Images step. */
+import { useParams } from 'react-router';
+import { ImageGallery } from '../../components/images/ImageGallery';
+
+/** The Images step of the review workstation (ui-spec §4.6): the photo tour of the product in the address. */
 export function ImagesStep() {
-  return null;
+  const { ean = '' } = useParams();
+  return ean ? <ImageGallery ean={ean} key={ean} /> : null;
 }
