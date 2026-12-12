@@ -189,13 +189,22 @@ export function useGallery(ean: string) {
     schedule();
   }, [schedule]);
 
-  const keepMine = useCallback(() => {
-    const latest = conflictRef.current?.latestEventId ?? null;
+  /**
+   * "Keep mine": the person's order is saved over what changed. It is saved against the gallery's own newest event (read
+   * again here), not the id the 409 body names: the save compares the gallery's id, and the two are not always the same.
+   */
+  const keepMine = useCallback(async () => {
     blockedRef.current = false;
     setConflict(null);
     setDraftBlocked(false);
-    void flush({ expectedEventId: latest });
-  }, [flush]);
+    try {
+      adopt(await loadGallery(ean), true);
+    } catch (error) {
+      setSaveError(errorText(error, 'images:error.load'));
+      return;
+    }
+    await flush();
+  }, [adopt, ean, flush]);
 
   const takeTheirs = useCallback(() => {
     blockedRef.current = false;

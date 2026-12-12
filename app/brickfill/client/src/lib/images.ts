@@ -339,6 +339,30 @@ export function classifySaveFailure(error: unknown): SaveFailure {
   return { kind: 'error', message: errorText(error, 'images:error.save'), code: null };
 }
 
+/**
+ * The change the server reports for a set save lists two comma-separated runs of 32-character ids: unreadable in a
+ * dialog. Each id becomes its first four characters (the same short name a candidate carries), and the field gets a
+ * name a person understands. Other changes pass through.
+ */
+export function readableConflict(conflict: ConflictInfo, fieldLabel: string, empty: string): ConflictInfo {
+  const short = (value: string | null) =>
+    value === null
+      ? null
+      : value
+          .split(',')
+          .filter(Boolean)
+          .map((id) => id.trim().slice(0, 4))
+          .join(' › ') || empty;
+  return {
+    ...conflict,
+    changes: conflict.changes.map((change) =>
+      change.field === 'images.set'
+        ? { ...change, label: fieldLabel, before: short(change.before), after: short(change.after) }
+        : change
+    ),
+  };
+}
+
 /* ---- calls ---- */
 
 const GalleryResponse = z.unknown().transform(parseGallery);

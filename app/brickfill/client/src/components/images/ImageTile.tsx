@@ -57,11 +57,11 @@ export function ImageTile({
     position === null
       ? t('images:tile.labelCandidate', { index: image.id.slice(0, 4) })
       : t('images:tile.label', { position });
+  // the name of the option is its own content (what is written on it, then this): WCAG 2.5.3, label in name
   const description = [
     name,
     position !== null ? t('images:order.position', { position, total }) : null,
     cover ? t('images:cover.tag') : null,
-    waiting ? t('images:tile.processing') : broken ? t('images:tile.failedUpload') : label,
     image.origin === 'UPLOADED' ? t('images:tile.uploaded') : null,
     lifted ? t('images:tile.lifted') : null,
   ]
@@ -69,10 +69,9 @@ export function ImageTile({
     .join(', ');
   return (
     <div
-      aria-label={description}
       aria-selected={active}
       className={`group/tile relative aspect-square shrink-0 snap-start overflow-hidden rounded-xl border bg-white outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
-        size === 'sm' ? 'w-24' : 'w-28 sm:w-32'
+        size === 'sm' ? 'w-24' : 'w-32 sm:w-36'
       } ${active ? 'border-primary ring-2 ring-primary/40' : 'border-border hover:border-foreground/30'} ${
         lifted ? 'z-10 scale-[1.04] shadow-lg ring-2 ring-primary' : ''
       } ${dropBefore ? 'before:absolute before:inset-y-1 before:left-0 before:z-20 before:w-1 before:rounded-full before:bg-primary' : ''}`}
@@ -119,9 +118,16 @@ export function ImageTile({
           <Upload aria-hidden className="size-3" />
         </span>
       ) : null}
+      <span className="sr-only">{description}</span>
       {!waiting && !broken ? (
-        <span className="absolute inset-x-1.5 bottom-1.5 flex" data-testid="tile-verdict">
-          <QualityBadge verdict={tone}>{label}</QualityBadge>
+        <span
+          className="absolute inset-x-1.5 bottom-1.5 flex [&>*]:max-w-full [&>*]:overflow-hidden [&_[data-testid=quality-badge]]:gap-1 [&_[data-testid=quality-badge]]:px-1.5 [&_[data-testid=quality-badge]]:text-[11px]"
+          data-testid="tile-verdict"
+          title={label}
+        >
+          <QualityBadge verdict={tone}>
+            <span className="truncate">{label}</span>
+          </QualityBadge>
         </span>
       ) : null}
     </div>

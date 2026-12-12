@@ -9,6 +9,7 @@ import {
   galleryStatus,
   outlierSummary,
   parseGallery,
+  readableConflict,
   rejectProblem,
   restoreProblem,
   setRequestBody,
@@ -328,5 +329,41 @@ describe('saving the order', () => {
       code: 'IMAGE_SET_INVALID',
     });
     expect(classifySaveFailure(new TypeError('Failed to fetch')).kind).toBe('error');
+  });
+});
+
+describe('the conflict dialog of a set save', () => {
+  it('shows ids by their first four characters and names the field, instead of two walls of 32-character ids', () => {
+    const a = 'a1b2c3d4'.repeat(4);
+    const b = 'e5f6a7b8'.repeat(4);
+    const conflict = {
+      by: 'ana',
+      at: null,
+      latestEventId: '9',
+      changes: [{ field: 'images.set', label: null, before: `${a},${b}`, after: b }],
+    };
+    const shown = readableConflict(conflict, 'Publishing order', 'nothing selected');
+    expect(shown.changes[0]).toEqual({
+      field: 'images.set',
+      label: 'Publishing order',
+      before: 'a1b2 › e5f6',
+      after: 'e5f6',
+    });
+    expect(shown.latestEventId).toBe('9');
+  });
+  it('says so when the order was empty, and leaves other changes alone', () => {
+    const other = { field: 'attribute:color', label: 'Color', before: 'A', after: 'B' };
+    const shown = readableConflict(
+      {
+        by: null,
+        at: null,
+        latestEventId: null,
+        changes: [{ field: 'images.set', label: null, before: null, after: '' }, other],
+      },
+      'Publishing order',
+      'nothing selected'
+    );
+    expect(shown.changes[0]).toMatchObject({ before: null, after: 'nothing selected' });
+    expect(shown.changes[1]).toBe(other);
   });
 });

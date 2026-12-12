@@ -160,7 +160,7 @@ export function CatalogGallery({
             >
               <div className="relative aspect-square w-full overflow-hidden rounded-xl border bg-white">
                 <Photo url={product.images.primaryThumbUrl} />
-                <span className="absolute top-0 left-0">
+                <span className="absolute top-0 left-0 z-10">
                   <SelectToggle
                     checked={picked.has(product.ean)}
                     disabled={running || atCap}

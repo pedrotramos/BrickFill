@@ -33,7 +33,7 @@ import {
   type Announcement,
   type Lift,
 } from '../../lib/image-order';
-import { galleryStatus, shelves, variantUrl, type GalleryImage } from '../../lib/images';
+import { galleryStatus, readableConflict, shelves, variantUrl, type GalleryImage } from '../../lib/images';
 import { useShortcuts, useSingleKeysEnabled } from '../../lib/shortcuts';
 import { ConflictDialog } from '../ConflictDialog';
 import { useMediaQuery } from '../review/use-media-query';
@@ -840,9 +840,9 @@ export function ImageGallery({ ean }: { ean: string }) {
       ) : null}
 
       <ConflictDialog
-        conflict={g.conflict}
+        conflict={g.conflict ? readableConflict(g.conflict, t('images:order.title'), t('images:order.empty')) : null}
         onDismiss={g.dismissConflict}
-        onKeepMine={g.keepMine}
+        onKeepMine={() => void g.keepMine()}
         onTakeTheirs={g.takeTheirs}
       />
     </section>
