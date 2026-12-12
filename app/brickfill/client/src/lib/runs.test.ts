@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   RunDetailSchema,
   RunListSchema,
+  failuresAcrossRuns,
   finishedRuns,
+  formatDuration,
+  runDurationMs,
   groupExceptions,
   hasOpenRun,
   receipt,
@@ -202,5 +205,33 @@ describe('schemas', () => {
 
   it('refuses a run without an id', () => {
     expect(RunListSchema.safeParse({ runs: [{ ...run(), id: undefined }] }).success).toBe(false);
+  });
+});
+
+describe('durations', () => {
+  it('writes hours and minutes, or "under a minute", and nothing while unknown', () => {
+    expect(formatDuration(null)).toBeNull();
+    expect(formatDuration(-5)).toBeNull();
+    expect(formatDuration(30_000)).toMatch(/^< 1\s?min$/);
+    expect(formatDuration(14 * 60_000)).toMatch(/^14\s?min$/);
+    expect(formatDuration((3 * 60 + 12) * 60_000)).toMatch(/^3\s?hr 12\s?min$/);
+  });
+
+  it('measures a finished run start to finish and an open one start to now', () => {
+    const now = new Date('2026-12-12T10:30:00Z');
+    expect(runDurationMs({ startedAt: '2026-12-12T09:00:00Z', finishedAt: '2026-12-12T09:20:00Z' }, now)).toBe(
+      20 * 60_000
+    );
+    expect(runDurationMs({ startedAt: '2026-12-12T09:00:00Z', finishedAt: null }, now)).toBe(90 * 60_000);
+    expect(runDurationMs({ startedAt: null, finishedAt: null }, now)).toBeNull();
+  });
+});
+
+describe('failuresAcrossRuns', () => {
+  it('lists a failed product once, and not at all when a newer run took it again', () => {
+    const failed = (ean: string) => item(ean, { state: 'FAILED', errorCode: 'BLANK_SCREENSHOT' });
+    const older = { id: '1', requestedAt: '2026-12-10T09:00:00Z', items: [failed('a'), failed('b')] };
+    const newer = { id: '2', requestedAt: '2026-12-11T09:00:00Z', items: [item('a'), failed('c')] };
+    expect(failuresAcrossRuns([older, newer]).map((i) => i.ean)).toEqual(['c', 'b']);
   });
 });

@@ -4,10 +4,11 @@ import { CheckCircle2, ExternalLink, Sparkles } from 'lucide-react';
 import { useTranslation } from '../i18n/react';
 import { useAppConfig } from '../lib/app-config';
 import { isOpen, useEnrichmentRequests } from '../lib/enrichment';
-import { EnrichDialog } from './EnrichDialog';
+import { safeUrl } from '../lib/safe-url';
+import { EnrichConfirmDialog } from './EnrichConfirmDialog';
 
 /**
- * The product page's "Enrich" action: starts the enrichment job for this product and follows the run. When it
+ * The product page's "Enrich" action: opens the confirmation (plan, cost, limits) for this product and follows the run. When it
  * finishes, `onFinished` reloads the page so the new content, evidence and issues show up.
  */
 export function EnrichProductButton({
@@ -26,6 +27,7 @@ export function EnrichProductButton({
   if (!enrichment.enabled) return null;
   const latest = requests[0];
   const running = latest !== undefined && isOpen(latest);
+  const runHref = safeUrl(latest?.runUrl);
 
   return (
     <>
@@ -33,10 +35,10 @@ export function EnrichProductButton({
         <span aria-live="polite" className="inline-flex items-center gap-2 text-sm text-muted-foreground" role="status">
           <Spinner className="h-4 w-4" />
           {t(`enrichment:status.${latest.state}`)}
-          {latest.runUrl ? (
+          {runHref ? (
             <a
               className="inline-flex items-center gap-1 text-foreground underline-offset-4 hover:underline"
-              href={latest.runUrl}
+              href={runHref}
               rel="noreferrer"
               target="_blank"
             >
@@ -59,7 +61,7 @@ export function EnrichProductButton({
           </Button>
         </>
       )}
-      <EnrichDialog eans={confirming ? [ean] : []} onClose={() => setConfirming(false)} onStarted={started} />
+      <EnrichConfirmDialog eans={confirming ? [ean] : []} onClose={() => setConfirming(false)} onStarted={started} />
     </>
   );
 }
