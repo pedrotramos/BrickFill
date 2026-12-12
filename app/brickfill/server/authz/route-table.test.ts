@@ -65,6 +65,13 @@ const EXPECTED: Record<string, string> = {
   'GET /api/catalog/products': 'catalog.read',
   'GET /api/catalog/overview': 'catalog.read',
   'POST /api/catalog/select-all': 'catalog.read',
+  // BE-7: the enrichment plan, the queue and the runs
+  'POST /api/enrichment/plan': 'enrich.request',
+  'GET /api/enrichment/requests': 'runs.read',
+  'GET /api/runs': 'runs.read',
+  'GET /api/runs/:id': 'runs.read',
+  'POST /api/runs/:id/cancel': 'enrich.request',
+  'POST /api/runs/retry': 'enrich.request',
 };
 
 describe('route table', () => {

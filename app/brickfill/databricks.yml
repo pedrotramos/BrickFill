@@ -116,6 +116,15 @@ variables:
   enrichment_max_products:
     description: Most products one request from the app may enrich (each spends model tokens and Firecrawl credits)
     default: "50"
+  enrichment_dispatch:
+    description: on = the app starts the queue run for the requests it accepts; off = requests are accepted and stay queued (an operator pause). none counts as on
+    default: "on"
+  enrichment_concurrency:
+    description: Products the enrichment job works at the same time (its concurrency parameter); only used to estimate minutes in the plan. none = 2
+    default: "2"
+  enrichment_stale_after_minutes:
+    description: Minutes without a stage change after which an item of an open run is flagged Stalled in Runs (never failed automatically). none = 45
+    default: "45"
 
   # --- UI and co-branding ---
   ui_default_language:
@@ -186,6 +195,12 @@ resources:
             value: ${var.enrichment_job_id}
           - name: ENRICHMENT_MAX_PRODUCTS
             value: ${var.enrichment_max_products}
+          - name: ENRICHMENT_DISPATCH
+            value: ${var.enrichment_dispatch}
+          - name: ENRICHMENT_CONCURRENCY
+            value: ${var.enrichment_concurrency}
+          - name: ENRICHMENT_STALE_AFTER_MINUTES
+            value: ${var.enrichment_stale_after_minutes}
           - name: UI_DEFAULT_LANGUAGE
             value: ${var.ui_default_language}
           - name: BRAND_CUSTOMER_NAME
