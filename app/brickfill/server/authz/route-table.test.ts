@@ -58,6 +58,10 @@ const EXPECTED: Record<string, string> = {
   'GET /api/team/members': 'team.manage',
   'GET /api/team/budget': 'budget.manage',
   'GET /api/audit/export': 'audit.export',
+  // BE-5: the catalog list API
+  'GET /api/catalog/products': 'catalog.read',
+  'GET /api/catalog/overview': 'catalog.read',
+  'POST /api/catalog/select-all': 'catalog.read',
 };
 
 describe('route table', () => {
