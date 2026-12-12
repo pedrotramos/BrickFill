@@ -11,6 +11,7 @@ export function ImagePicture({
   size,
   eager = false,
   retry = false,
+  alt = '',
   className = '',
   fit = 'contain',
 }: {
@@ -19,6 +20,8 @@ export function ImagePicture({
   size: number;
   eager?: boolean;
   retry?: boolean;
+  /** What the picture shows. Empty only where the same words are written next to it (the page names it already). */
+  alt?: string;
   className?: string;
   fit?: 'contain' | 'cover';
 }) {
@@ -52,7 +55,7 @@ export function ImagePicture({
   }
   return (
     <img
-      alt=""
+      alt={alt}
       className={`size-full bg-white ${fit === 'cover' ? 'object-cover' : 'object-contain'} ${className}`}
       decoding="async"
       draggable={false}

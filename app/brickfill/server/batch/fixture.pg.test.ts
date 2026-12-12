@@ -115,6 +115,12 @@ describe.skipIf(!enabled)('guarded batch approval over the fixture catalog', () 
     );
     await setupBatchRoutes(appkit as never);
     routes = recorded;
+    // this catalog has no pictures, and the default rules ask for one before approval: these tests are about the batch
+    await pool.query(
+      `INSERT INTO ${A}.app_settings (id, content_language, overrides, updated_by, updated_by_id)
+       VALUES (1, 'en', '{"images_required": false}'::jsonb, 't', 't')
+       ON CONFLICT (id) DO UPDATE SET overrides = ${A}.app_settings.overrides || EXCLUDED.overrides`
+    );
   });
   afterAll(async () => {
     for (const [variable, value] of [

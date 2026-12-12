@@ -69,7 +69,7 @@ function SelectToggle({
   );
 }
 
-function Photo({ url }: { url: string | null }) {
+function Photo({ url, title }: { url: string | null; title: string }) {
   const { t } = useTranslation();
   const [failed, setFailed] = useState(false);
   if (!url || failed) {
@@ -85,7 +85,7 @@ function Photo({ url }: { url: string | null }) {
   }
   return (
     <img
-      alt=""
+      alt={title}
       className="size-full bg-white object-contain"
       data-testid="gallery-photo"
       decoding="async"
@@ -159,7 +159,7 @@ export function CatalogGallery({
               key={product.ean}
             >
               <div className="relative aspect-square w-full overflow-hidden rounded-xl border bg-white">
-                <Photo url={product.images.primaryThumbUrl} />
+                <Photo title={product.title} url={product.images.primaryThumbUrl} />
                 <span className="absolute top-0 left-0 z-10">
                   <SelectToggle
                     checked={picked.has(product.ean)}

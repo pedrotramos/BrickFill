@@ -3,6 +3,7 @@ import { useTranslation } from '../../i18n/react';
 import { errorText } from '../../lib/api-errors';
 import { loadCategorySamples, outlierSummary, variantUrl, type GalleryImage } from '../../lib/images';
 import { ChoiceRows } from './ChoiceRows';
+import { altText } from './alt-text';
 import { ImagePicture } from './ImagePicture';
 
 type Mode = 'card' | 'gallery' | 'compare';
@@ -31,7 +32,13 @@ export function StorefrontPreview({
   category: string | null;
   selected: readonly GalleryImage[];
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const alt = (image: GalleryImage, position: number) =>
+    altText(t, (key) => i18n.exists(key), {
+      title,
+      role: typeof image.checks.angle.value === 'string' ? image.checks.angle.value : null,
+      position,
+    });
   const [mode, setMode] = useState<Mode>('card');
   const cover = selected[0] ?? null;
   const outliers = outlierSummary(selected);
@@ -116,14 +123,14 @@ export function StorefrontPreview({
             {selected.map((image, index) => (
               <li className="w-14 shrink-0 sm:w-16" key={image.id}>
                 <Frame testId={`preview-thumb-${index + 1}`}>
-                  <ImagePicture size={128} src={variantUrl(ean, image.id, 'thumb')} />
+                  <ImagePicture alt={alt(image, index + 1)} size={128} src={variantUrl(ean, image.id, 'thumb')} />
                 </Frame>
               </li>
             ))}
           </ul>
           <div className="order-1 sm:order-2">
             <Frame>
-              <ImagePicture size={768} src={variantUrl(ean, cover.id, 'preview')} />
+              <ImagePicture alt={alt(cover, 1)} size={768} src={variantUrl(ean, cover.id, 'preview')} />
             </Frame>
           </div>
         </div>

@@ -53,13 +53,13 @@
   },
   "order": {
     "title": "Ordem de publicação",
-    "hint": "Arraste, use Alt+← e Alt+→, ou os botões Antes e Depois. A primeira imagem é a capa.",
+    "hint": "Pressione Espaço ou Enter para levantar uma imagem, as setas para movê-la, Espaço ou Enter para soltá-la e Esc para cancelar. Ou arraste, use Alt+← ou Alt+→, ou os botões Antes e Depois. A primeira imagem é a capa.",
     "empty": "Nada selecionado. Adicione imagens das candidatas.",
     "position": "{{position}} de {{total}}"
   },
   "candidates": {
     "title": "Candidatas",
-    "hint": "Fora do conjunto. Pressione Espaço ou Enter, ou arraste uma para a ordem de publicação.",
+    "hint": "Fora do conjunto. Pressione Espaço ou Enter para adicionar uma à ordem de publicação, ou arraste-a até lá. Pressione X para rejeitá-la.",
     "empty": "Sem outras candidatas.",
     "count": "{{count}}"
   },
@@ -73,7 +73,8 @@
     "failed": "Não foi possível carregar",
     "failedUpload": "Não foi possível processar",
     "retry": "Tentar de novo",
-    "outOf": "de {{total}}"
+    "outOf": "de {{total}}",
+    "source": "Abrir origem"
   },
   "verdict": {
     "good": "Boa",
@@ -167,7 +168,12 @@
     "image": "Abrir imagem de origem",
     "captured": "Capturada em {{date}}",
     "none": "Nenhuma fonte registrada para esta imagem.",
-    "original": "Original {{size}} · {{format}}"
+    "original": "Original {{size}} · {{format}}",
+    "capture": {
+      "link": "Captura da página inteira",
+      "copy": "Copiar ID da captura",
+      "copied": "ID da captura copiado"
+    }
   },
   "rights": {
     "title": "Direitos",
@@ -257,7 +263,7 @@
     "processing": "Avaliando as imagens…",
     "processingCount": "Avaliando as imagens… {{ready}} de {{total}} prontas",
     "emptyTitle": "Nenhuma imagem utilizável encontrada",
-    "emptyDescription": "O BrickFill não achou imagem utilizável para este produto. Anexe as suas ou aprove sem imagens.",
+    "emptyDescription": "O BrickFill não encontrou nenhuma imagem utilizável para este produto. Anexe a sua.",
     "emptyRequired": "Esta categoria exige uma imagem antes da aprovação.",
     "allRejectedTitle": "Todas as {{count}} candidatas foram rejeitadas",
     "allRejectedDescription": "{{breakdown}}. Revise-as ou anexe as suas.",
@@ -265,7 +271,8 @@
     "reviewRejected": "Rever rejeitadas",
     "errorTitle": "Não foi possível carregar as imagens",
     "retry": "Tentar de novo",
-    "slow": "Está demorando mais que o normal. As imagens continuam sendo processadas; confira de novo em instantes."
+    "slow": "Está demorando mais que o normal. As imagens continuam sendo processadas; confira de novo em instantes.",
+    "emptyOptional": "Você também pode aprovar sem imagens."
   },
   "save": {
     "saving": "Salvando a ordem…",
@@ -312,5 +319,22 @@
     "images_other": "{{count}} imagens",
     "select": "Selecionar {{title}}",
     "busy": "Em enriquecimento: não selecionável"
+  },
+  "alt": {
+    "cover": "capa",
+    "position": "imagem {{position}}",
+    "candidate": "candidata, fora do conjunto",
+    "role": {
+      "FRONT": "vista frontal",
+      "BACK": "vista traseira",
+      "SIDE": "vista lateral",
+      "ANGLE": "vista em ângulo",
+      "DETAIL": "vista de detalhe",
+      "IN_USE": "em uso"
+    }
+  },
+  "failed": {
+    "title": "Não foi possível processar",
+    "hint": "Estas não puderam ser processadas. Tente de novo ou abra a origem."
   }
 }

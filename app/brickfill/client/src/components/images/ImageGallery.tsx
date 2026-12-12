@@ -40,6 +40,8 @@ import { useMediaQuery } from '../review/use-media-query';
 import { ChoiceRows } from './ChoiceRows';
 import { ConsistencyMeter } from './ConsistencyMeter';
 import { ImageActions } from './ImageActions';
+import { altText } from './alt-text';
+import { FailedImages } from './FailedImages';
 import { ImageDetails } from './ImageDetails';
 import { treatmentText } from './treatment-text';
 import { ImagePicture } from './ImagePicture';
@@ -111,9 +113,13 @@ export function ImageGallery({ ean }: { ean: string }) {
   const byId = useMemo(() => new Map(images.map((image) => [image.id, image])), [images]);
   const max = g.gallery?.set.recommendedMax ?? 5;
   const order = held ? held.order : g.order.filter((id) => byId.has(id));
-  const selected = order.map((id) => byId.get(id)).filter((image): image is GalleryImage => image !== undefined);
+  // a picture that could not be processed can be neither picked nor ordered: it has its own card with what to do
+  const failed = images.filter((image) => image.status === 'FAILED' && !image.rejected);
+  const selected = order
+    .map((id) => byId.get(id))
+    .filter((image): image is GalleryImage => image !== undefined && image.status !== 'FAILED');
   const inOrder = new Set(order);
-  const candidates = images.filter((image) => !image.rejected && !inOrder.has(image.id));
+  const candidates = images.filter((image) => !image.rejected && image.status !== 'FAILED' && !inOrder.has(image.id));
   const rejected = shelves(images).rejected;
   const status = g.gallery ? galleryStatus(g.gallery) : null;
   // open by itself when every image was rejected (that is what there is to look at), otherwise as the person left it
@@ -487,7 +493,7 @@ export function ImageGallery({ ean }: { ean: string }) {
         <div className="min-w-0 space-y-1">
           <h2 className="text-base font-semibold">{t('images:title')}</h2>
           <p className="text-sm text-muted-foreground" data-testid="images-summary">
-            {t('images:summary.candidates', { count: selected.length + candidates.length })} ·{' '}
+            {t('images:summary.candidates', { count: images.length })} ·{' '}
             {t('images:summary.selected', { count: selected.length })} ({recommended})
           </p>
           {missing > 0 && selected.length > 0 ? (
@@ -577,7 +583,9 @@ export function ImageGallery({ ean }: { ean: string }) {
             </EmptyTitle>
             <EmptyDescription>
               {empty ? t('images:state.emptyDescription') : t('images:state.allRejectedDescription', { breakdown })}
-              {empty && g.gallery.set.required ? ` ${t('images:state.emptyRequired')}` : ''}
+              {empty
+                ? ` ${g.gallery.set.required ? t('images:state.emptyRequired') : t('images:state.emptyOptional')}`
+                : ''}
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent className="w-full max-w-md">
@@ -625,6 +633,11 @@ export function ImageGallery({ ean }: { ean: string }) {
                   <ImagePicture
                     eager
                     fit="contain"
+                    alt={altText(t, (key) => i18n.exists(key), {
+                      title,
+                      role: typeof active.checks.angle.value === 'string' ? active.checks.angle.value : null,
+                      position,
+                    })}
                     key={`${active.id}-${view}`}
                     retry
                     size={view === 'original' ? 1600 : 1000}
@@ -674,7 +687,9 @@ export function ImageGallery({ ean }: { ean: string }) {
                   <h3 className="text-sm font-semibold" id="images-order-title">
                     {t('images:order.title')}
                   </h3>
-                  <p className="text-xs text-muted-foreground">{t('images:order.hint')}</p>
+                  <p className="text-xs text-muted-foreground" id="images-order-hint">
+                    {t('images:order.hint')}
+                  </p>
                 </div>
                 <div
                   className={`rounded-xl border bg-muted/30 p-2 ${dragId ? 'ring-2 ring-primary/30' : ''}`}
@@ -683,6 +698,7 @@ export function ImageGallery({ ean }: { ean: string }) {
                 >
                   {selected.length ? (
                     <div
+                      aria-describedby="images-order-hint"
                       aria-labelledby="images-order-title"
                       aria-orientation="horizontal"
                       className={`gap-2 p-1 ${wide ? 'flex flex-wrap' : 'flex snap-x snap-mandatory overflow-x-auto'}`}
@@ -709,7 +725,9 @@ export function ImageGallery({ ean }: { ean: string }) {
                     {t('images:candidates.title')}{' '}
                     <span className="text-muted-foreground tabular-nums">{candidates.length}</span>
                   </h3>
-                  <p className="text-xs text-muted-foreground">{t('images:candidates.hint')}</p>
+                  <p className="text-xs text-muted-foreground" id="images-candidates-hint">
+                    {t('images:candidates.hint')}
+                  </p>
                 </div>
                 <div
                   className="rounded-xl border p-2"
@@ -718,6 +736,7 @@ export function ImageGallery({ ean }: { ean: string }) {
                 >
                   {candidates.length ? (
                     <div
+                      aria-describedby="images-candidates-hint"
                       aria-labelledby="images-candidates-title"
                       aria-orientation="horizontal"
                       className={`gap-2 p-1 ${wide ? 'flex flex-wrap' : 'flex snap-x overflow-x-auto'}`}
@@ -732,6 +751,7 @@ export function ImageGallery({ ean }: { ean: string }) {
                 </div>
                 {upload}
               </div>
+              <FailedImages images={failed} onRetry={() => void g.reload()} />
             </div>
           </div>
 

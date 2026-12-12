@@ -53,13 +53,13 @@
   },
   "order": {
     "title": "Orden de publicación",
-    "hint": "Arrastra, usa Alt+← y Alt+→, o los botones Antes y Después. La primera imagen es la portada.",
+    "hint": "Pulsa Espacio o Enter para levantar una imagen, las flechas para moverla, Espacio o Enter para soltarla y Esc para cancelar. O arrástrala, usa Alt+← o Alt+→, o los botones Antes y Después. La primera imagen es la portada.",
     "empty": "Nada seleccionado. Agrega imágenes de las candidatas.",
     "position": "{{position}} de {{total}}"
   },
   "candidates": {
     "title": "Candidatas",
-    "hint": "Fuera del conjunto. Pulsa Espacio o Enter, o arrastra una al orden de publicación.",
+    "hint": "Fuera del conjunto. Pulsa Espacio o Enter para añadir una al orden de publicación, o arrástrala hasta allí. Pulsa X para rechazarla.",
     "empty": "No hay más candidatas.",
     "count": "{{count}}"
   },
@@ -73,7 +73,8 @@
     "failed": "No se pudo cargar",
     "failedUpload": "No se pudo procesar",
     "retry": "Reintentar",
-    "outOf": "de {{total}}"
+    "outOf": "de {{total}}",
+    "source": "Abrir origen"
   },
   "verdict": {
     "good": "Buena",
@@ -167,7 +168,12 @@
     "image": "Abrir imagen de origen",
     "captured": "Capturada el {{date}}",
     "none": "No hay fuente registrada para esta imagen.",
-    "original": "Original {{size}} · {{format}}"
+    "original": "Original {{size}} · {{format}}",
+    "capture": {
+      "link": "Captura de la página completa",
+      "copy": "Copiar ID de la captura",
+      "copied": "ID de la captura copiado"
+    }
   },
   "rights": {
     "title": "Derechos",
@@ -257,7 +263,7 @@
     "processing": "Evaluando las imágenes…",
     "processingCount": "Evaluando las imágenes… {{ready}} de {{total}} listas",
     "emptyTitle": "No se encontraron imágenes utilizables",
-    "emptyDescription": "BrickFill no encontró imágenes utilizables para este producto. Adjunta las tuyas o aprueba sin imágenes.",
+    "emptyDescription": "BrickFill no encontró ninguna imagen utilizable para este producto. Adjunta la tuya.",
     "emptyRequired": "Esta categoría exige una imagen antes de la aprobación.",
     "allRejectedTitle": "Las {{count}} candidatas fueron rechazadas",
     "allRejectedDescription": "{{breakdown}}. Revísalas o adjunta las tuyas.",
@@ -265,7 +271,8 @@
     "reviewRejected": "Revisar rechazadas",
     "errorTitle": "No se pudieron cargar las imágenes",
     "retry": "Reintentar",
-    "slow": "Está tardando más de lo normal. Las imágenes siguen procesándose; revisa de nuevo en un momento."
+    "slow": "Está tardando más de lo normal. Las imágenes siguen procesándose; revisa de nuevo en un momento.",
+    "emptyOptional": "También puedes aprobar sin imágenes."
   },
   "save": {
     "saving": "Guardando el orden…",
@@ -312,5 +319,22 @@
     "images_other": "{{count}} imágenes",
     "select": "Seleccionar {{title}}",
     "busy": "En enriquecimiento: no seleccionable"
+  },
+  "alt": {
+    "cover": "portada",
+    "position": "imagen {{position}}",
+    "candidate": "candidata, fuera del conjunto",
+    "role": {
+      "FRONT": "vista frontal",
+      "BACK": "vista trasera",
+      "SIDE": "vista lateral",
+      "ANGLE": "vista en ángulo",
+      "DETAIL": "vista de detalle",
+      "IN_USE": "en uso"
+    }
+  },
+  "failed": {
+    "title": "No se pudo procesar",
+    "hint": "Estas no se pudieron procesar. Inténtalo de nuevo o abre el origen."
   }
 }

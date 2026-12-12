@@ -1,4 +1,5 @@
-import { ExternalLink } from 'lucide-react';
+import { useState } from 'react';
+import { Check, Copy, ExternalLink } from 'lucide-react';
 import { useTranslation } from '../../i18n/react';
 import type { GalleryImage } from '../../lib/images';
 import { safeUrl } from '../../lib/safe-url';
@@ -18,6 +19,45 @@ function LinkOut({ href, children, testId }: { href: string; children: string; t
       {children}
       <ExternalLink aria-hidden className="size-3.5" />
     </a>
+  );
+}
+
+/**
+ * The stored full-page capture of the source page. No file route serves a capture to the browser, so it is a link when the
+ * reference is a web address, and otherwise its identifier, which can be copied to look it up where captures are kept.
+ */
+function CaptureEvidence({ reference }: { reference: string }) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+  const link = safeUrl(reference);
+  if (link) {
+    return (
+      <LinkOut href={link} testId="source-capture">
+        {t('images:source.capture.link')}
+      </LinkOut>
+    );
+  }
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2 text-sm" data-testid="source-capture">
+      <code className="max-w-full rounded bg-muted px-1.5 py-0.5 text-xs break-all">{reference}</code>
+      <button
+        className={`${TOUCH} inline-flex min-h-9 items-center gap-1 rounded-md border px-3 text-sm hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none`}
+        data-testid="source-capture-copy"
+        type="button"
+        onClick={() => {
+          void navigator.clipboard
+            ?.writeText(reference)
+            .then(() => setCopied(true))
+            .catch(() => undefined);
+        }}
+      >
+        {copied ? <Check aria-hidden className="size-3.5" /> : <Copy aria-hidden className="size-3.5" />}
+        {t('images:source.capture.copy')}
+      </button>
+      <span aria-live="polite" className="sr-only" role="status">
+        {copied ? t('images:source.capture.copied') : ''}
+      </span>
+    </span>
   );
 }
 
@@ -56,7 +96,7 @@ export function ImageSourceEvidence({ image }: { image: GalleryImage }) {
       <h4 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
         {t('images:source.title')}
       </h4>
-      {source.host || page || file ? (
+      {source.host || page || file || source.captureRef ? (
         <>
           <p className="text-sm">
             <span className="font-medium break-all">{source.host ?? '—'}</span>
@@ -84,6 +124,7 @@ export function ImageSourceEvidence({ image }: { image: GalleryImage }) {
                 {t('images:source.image')}
               </LinkOut>
             ) : null}
+            {source.captureRef ? <CaptureEvidence reference={source.captureRef} /> : null}
           </div>
         </>
       ) : (

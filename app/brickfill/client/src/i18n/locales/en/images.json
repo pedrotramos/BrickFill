@@ -53,13 +53,13 @@
   },
   "order": {
     "title": "Publishing order",
-    "hint": "Drag, or use Alt+← and Alt+→, or the Earlier and Later buttons. The first image is the cover.",
+    "hint": "Press Space or Enter to lift an image, the arrow keys to move it, Space or Enter to drop it, Esc to cancel. Or drag it, press Alt+← or Alt+→, or use the Earlier and Later buttons. The first image is the cover.",
     "empty": "Nothing selected. Add images from the candidates.",
     "position": "{{position}} of {{total}}"
   },
   "candidates": {
     "title": "Candidates",
-    "hint": "Not in the set. Press Space or Enter, or drag one into the publishing order.",
+    "hint": "Not in the set. Press Space or Enter to add one to the publishing order, or drag it there. Press X to reject it.",
     "empty": "No other candidates.",
     "count": "{{count}}"
   },
@@ -73,7 +73,8 @@
     "failed": "Could not load",
     "failedUpload": "Could not process",
     "retry": "Retry",
-    "outOf": "out of {{total}}"
+    "outOf": "out of {{total}}",
+    "source": "Open source"
   },
   "verdict": {
     "good": "Good",
@@ -167,7 +168,12 @@
     "image": "Open source image",
     "captured": "Captured {{date}}",
     "none": "No source recorded for this image.",
-    "original": "Original {{size}} · {{format}}"
+    "original": "Original {{size}} · {{format}}",
+    "capture": {
+      "link": "Full-page capture",
+      "copy": "Copy capture ID",
+      "copied": "Capture ID copied"
+    }
   },
   "rights": {
     "title": "Rights",
@@ -257,7 +263,7 @@
     "processing": "Scoring images…",
     "processingCount": "Scoring images… {{ready}} of {{total}} ready",
     "emptyTitle": "No usable images found",
-    "emptyDescription": "BrickFill found no usable picture for this product. Attach your own, or approve without images.",
+    "emptyDescription": "BrickFill found no usable picture for this product. Attach your own.",
     "emptyRequired": "This category requires an image before approval.",
     "allRejectedTitle": "All {{count}} candidates were rejected",
     "allRejectedDescription": "{{breakdown}}. Review them, or attach your own.",
@@ -265,7 +271,8 @@
     "reviewRejected": "Review rejected",
     "errorTitle": "The images could not be loaded",
     "retry": "Try again",
-    "slow": "This is taking longer than usual. The images keep processing; check again in a moment."
+    "slow": "This is taking longer than usual. The images keep processing; check again in a moment.",
+    "emptyOptional": "You can also approve without images."
   },
   "save": {
     "saving": "Saving the order…",
@@ -312,5 +319,22 @@
     "images_other": "{{count}} images",
     "select": "Select {{title}}",
     "busy": "Enriching: not selectable"
+  },
+  "alt": {
+    "cover": "cover",
+    "position": "image {{position}}",
+    "candidate": "candidate, not in the set",
+    "role": {
+      "FRONT": "front view",
+      "BACK": "back view",
+      "SIDE": "side view",
+      "ANGLE": "angled view",
+      "DETAIL": "detail view",
+      "IN_USE": "in use"
+    }
+  },
+  "failed": {
+    "title": "Could not process",
+    "hint": "These could not be processed. Try again, or open the source."
   }
 }
