@@ -182,6 +182,20 @@ describe('role x route matrix (403 / pass)', () => {
     });
   }
 
+  it('nobody signed in (no identity headers): 401 UNIDENTIFIED_USER on every protected route, the handler never runs', async () => {
+    const protectedRoutes = (await recordAll()).filter((r) => capabilityOf(r));
+    // the routes of BE-7 are in the matrix, so a new one cannot skip this
+    for (const name of Object.keys(EXPECTED).filter((n) => /\/api\/(enrichment|runs)/.test(n))) {
+      expect(protectedRoutes.map(key), name).toContain(name);
+    }
+    for (const route of protectedRoutes) {
+      const reply = await runChain(route.handlers, { headers: {} }, { upTo: 1 });
+      expect(reply.status, key(route)).toBe(401);
+      expect(reply.body, key(route)).toMatchObject({ code: 'UNIDENTIFIED_USER' });
+      expect(reply.passed, key(route)).toBe(false);
+    }
+  });
+
   it('a deactivated ADMIN passes nothing', async () => {
     for (const route of (await recordAll()).filter((r) => capabilityOf(r))) {
       expect((await guardFor(route, ['ADMIN'], { active: false })).status, key(route)).toBe(403);

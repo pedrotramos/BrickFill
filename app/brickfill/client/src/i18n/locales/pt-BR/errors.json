@@ -62,7 +62,7 @@
   "NOTHING_TO_RUN": "Não há nada para enriquecer neste plano.",
   "USER_LIMIT": "Você atingiu seu limite diário de produtos. Ele é renovado à meia-noite.",
   "BUDGET_EXCEEDED": "O orçamento mensal de créditos acabou. Peça a um administrador para aumentá-lo.",
-  "IDEMPOTENCY_KEY_REUSED": "Esta solicitação já foi enviada por outra pessoa. Confira o plano de novo.",
+  "IDEMPOTENCY_KEY_REUSED": "Esta chave de solicitação já foi usada em outra solicitação diferente. Confira o plano e envie de novo.",
   "INVALID_RUN": "Esta execução não é válida.",
   "RUN_NOT_FOUND": "Execução não encontrada.",
   "RUN_NOT_CANCELLABLE": "Esta execução não tem mais nada para cancelar.",

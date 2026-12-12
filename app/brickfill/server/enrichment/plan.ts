@@ -182,17 +182,53 @@ export function buckets(plan: PlanBody): Map<string, string> {
   return found;
 }
 
+/** What the plan was made under besides the products: the rules and settings, the images default, the request. */
+export interface FingerprintInputs {
+  /** The GTINs the plan stands for, in any order. */
+  eans: string[];
+  /** Whether images are collected unless the person says otherwise. */
+  collectDefault: boolean;
+  /** The rules the receipt shows: the instruction version and the templates of the planned products. */
+  rules: {
+    instructionsVersion: number | null;
+    templates: { templateId: string; templateRevision: number; products: number }[];
+  };
+  /** The revisions of the settings, category settings and requirement and criticality overrides (`rulesStamp`). */
+  stamp: string;
+}
+
 /**
- * What makes a plan stale: which product went where, and what a product reserves. Not the titles, the order or the
- * usage numbers (they move whenever anybody asks for anything).
+ * What makes a plan stale: everything the receipt shows or the job will use. Which product went where, what a
+ * product reserves, the limits and the estimate (credits, minutes), the images default, the set of products, and the
+ * rules (instruction version, templates and their revisions, settings, overrides). Not the titles, the order or how
+ * much anybody used so far (those move whenever anybody asks for anything).
  */
-export function fingerprint(plan: PlanBody): string {
+export function fingerprint(plan: PlanBody, inputs?: FingerprintInputs): string {
   const entries = [...buckets(plan)]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([ean, bucket]) => `${ean}:${bucket}`);
-  return createHash('sha256')
-    .update(`${plan.reservation}|${entries.join(',')}`)
-    .digest('hex');
+  const parts: unknown[] = [
+    plan.reservation,
+    entries,
+    plan.limits.userLimit,
+    plan.limits.workspaceBudget,
+    plan.estimate.perProduct,
+    plan.estimate.basis,
+    plan.estimate.sampleSize,
+    plan.estimate.minutes,
+  ];
+  if (inputs) {
+    parts.push(
+      [...inputs.eans].sort(),
+      inputs.collectDefault,
+      inputs.rules.instructionsVersion,
+      [...inputs.rules.templates]
+        .sort((a, b) => (a.templateId < b.templateId ? -1 : a.templateId > b.templateId ? 1 : 0))
+        .map((t) => [t.templateId, t.templateRevision, t.products]),
+      inputs.stamp
+    );
+  }
+  return createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 }
 
 export interface PlanChange {

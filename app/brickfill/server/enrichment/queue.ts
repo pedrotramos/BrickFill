@@ -1,11 +1,19 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Authz } from '../authz';
 import { type EnrichmentConfig, parseEnrichmentEans } from '../enrichment-job';
 import { withLock, type LockingPool, type Queryable } from '../lakebase-lock';
 import type { Row } from '../settings-events';
 import { EnrichmentError } from './errors';
-import { loadProductFacts, loadRules, resolveScope, type RulesSummary, type Schemas, type ScopeKind } from './facts';
+import {
+  loadProductFacts,
+  loadRules,
+  resolveScope,
+  rulesStamp,
+  type RulesSummary,
+  type Schemas,
+  type ScopeKind,
+} from './facts';
 import {
   buildPlan,
   diffPlans,
@@ -122,6 +130,12 @@ export interface Confirmation {
   body: RequestView & { replayed?: true };
 }
 
+/** The payload a key stands for: the plan, its GTINs in a fixed order, and whether images are collected. */
+const payloadHash = (planId: string, eans: string[], collectImages: boolean) =>
+  createHash('sha256')
+    .update(JSON.stringify({ planId: planId.toLowerCase(), eans: [...eans].sort(), collectImages }))
+    .digest('hex');
+
 const bad23505 = (error: unknown) => (error as { code?: string }).code === '23505';
 
 export function createQueue(deps: QueueDeps) {
@@ -155,7 +169,12 @@ export function createQueue(deps: QueueDeps) {
     };
     const plan = buildPlan(input);
     const planned = [...plan.willRun, ...plan.reopens].map((item) => facts.places.get(item.ean) ?? {});
-    return { plan, rules: await loadRules(reader, S, planned), fingerprint: fingerprint(plan) };
+    const [rules, stamp] = await Promise.all([loadRules(reader, S, planned), rulesStamp(reader, S)]);
+    return {
+      plan,
+      rules,
+      fingerprint: fingerprint(plan, { eans, collectDefault: deps.collectDefault, rules, stamp }),
+    };
   }
 
   /** The GTINs a plan input stands for (a scope is resolved once, when the plan is made). */
@@ -217,20 +236,43 @@ export function createQueue(deps: QueueDeps) {
     };
   }
 
-  async function existing(reader: Queryable, key: string): Promise<{ id: string; owner: string } | null> {
+  /**
+   * The request a key already made, when this confirmation is the same one: the same person, the same plan, the same
+   * GTINs and the same `collectImages` (compared by the hash stored with the request). Anything else under that key is
+   * 409 IDEMPOTENCY_KEY_REUSED. When the plan has expired since (it is not in memory) the key's own plan id is compared,
+   * which stands for the GTINs because a plan never changes.
+   */
+  async function replay(
+    reader: Queryable,
+    key: string,
+    person: Person,
+    probe: { planId: string; collectImages: boolean | undefined; stored: StoredPlan | undefined }
+  ): Promise<Confirmation | null> {
     const found = await reader.query(
-      `SELECT id, lower(requested_by) AS owner FROM ${S}.enrichment_request WHERE idempotency_key = $1`,
+      `SELECT id, lower(requested_by) AS owner, plan_id::text AS plan_id, collect_images, payload_hash
+       FROM ${S}.enrichment_request WHERE idempotency_key = $1`,
       [key]
     );
     const row = found.rows[0];
-    return row ? { id: String(row.id), owner: String(row.owner) } : null;
-  }
-
-  async function replay(reader: Queryable, key: string, person: Person): Promise<Confirmation | null> {
-    const found = await existing(reader, key);
-    if (!found) return null;
-    if (found.owner !== person.email) throw new EnrichmentError(409, 'IDEMPOTENCY_KEY_REUSED');
-    const request = await view(reader, found.id);
+    if (!row) return null;
+    const reused = () => new EnrichmentError(409, 'IDEMPOTENCY_KEY_REUSED');
+    if (String(row.owner) !== person.email) throw reused();
+    const { stored } = probe;
+    if (stored) {
+      const hash = payloadHash(probe.planId, stored.eans, probe.collectImages ?? stored.collectDefault);
+      const same =
+        row.payload_hash !== null && row.payload_hash !== undefined
+          ? String(row.payload_hash) === hash
+          : String(row.plan_id).toLowerCase() === probe.planId.toLowerCase() &&
+            row.collect_images === (probe.collectImages ?? stored.collectDefault);
+      if (!same) throw reused();
+    } else if (
+      String(row.plan_id ?? '').toLowerCase() !== probe.planId.toLowerCase() ||
+      (probe.collectImages !== undefined && row.collect_images !== probe.collectImages)
+    ) {
+      throw reused();
+    }
+    const request = await view(reader, String(row.id));
     return request ? { status: 200, body: { ...request, replayed: true } } : null;
   }
 
@@ -270,11 +312,13 @@ export function createQueue(deps: QueueDeps) {
     const { planId, idempotencyKey } = parsed.data;
     if (config.jobId === null) throw new EnrichmentError(503, 'ENRICHMENT_DISABLED');
 
-    // a key that was used already answers with the request it made, even when the plan has expired since
-    const replayed = await replay(db, idempotencyKey, person);
+    const stored = deps.plans.get(planId, person.email, deps.now().getTime());
+    const probe = { planId, collectImages: parsed.data.collectImages, stored };
+    // a key that was used already answers with the request it made, even when the plan has expired since; the same
+    // key with another payload is refused before anything else
+    const replayed = await replay(db, idempotencyKey, person, probe);
     if (replayed) return replayed;
 
-    const stored = deps.plans.get(planId, person.email, deps.now().getTime());
     if (!stored) throw await stale(null, []);
     const collectImages = parsed.data.collectImages ?? stored.collectDefault;
 
@@ -287,7 +331,7 @@ export function createQueue(deps: QueueDeps) {
     let outcome: Outcome;
     try {
       outcome = await withLock(db.pool, `${S}.enrichment-request`, async (client): Promise<Outcome> => {
-        const again = await replay(client, idempotencyKey, person);
+        const again = await replay(client, idempotencyKey, person, probe);
         if (again) return { kind: 'replay', confirmation: again };
         const fresh = await context(client, person, stored.eans, { retry: stored.retryOf !== null });
         if (fresh.fingerprint !== stored.fingerprint) {
@@ -301,8 +345,8 @@ export function createQueue(deps: QueueDeps) {
         const inserted = await client.query(
           `INSERT INTO ${S}.enrichment_request
              (run_id, product_eans, requested_by, requested_by_id, requested_at, state, idempotency_key, plan_id, source,
-              collect_images, priority)
-           VALUES (NULL, $1::text[], $2, $3, $4::timestamptz, 'QUEUED', $5, $6::uuid, 'USER', $7, $8) RETURNING id`,
+              collect_images, priority, payload_hash)
+           VALUES (NULL, $1::text[], $2, $3, $4::timestamptz, 'QUEUED', $5, $6::uuid, 'USER', $7, $8, $9) RETURNING id`,
           [
             items.map((item) => item.ean),
             person.email,
@@ -312,6 +356,7 @@ export function createQueue(deps: QueueDeps) {
             planId,
             collectImages,
             Math.max(...items.map((item) => item.priority)),
+            payloadHash(planId, stored.eans, collectImages),
           ]
         );
         const id = String(inserted.rows[0]!.id);
@@ -344,7 +389,7 @@ export function createQueue(deps: QueueDeps) {
         throw await stale(stored, diffPlans(stored.body, fresh.plan));
       }
       if (bad23505(error)) {
-        const raced = await replay(db, idempotencyKey, person);
+        const raced = await replay(db, idempotencyKey, person, probe);
         if (raced) return raced;
       }
       throw error;

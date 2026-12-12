@@ -62,7 +62,7 @@
   "NOTHING_TO_RUN": "There is nothing to enrich in this plan.",
   "USER_LIMIT": "You reached your daily limit of products. It resets at midnight.",
   "BUDGET_EXCEEDED": "The monthly credit budget is used up. Ask an admin to raise it.",
-  "IDEMPOTENCY_KEY_REUSED": "This request was already sent by someone else. Review the plan again.",
+  "IDEMPOTENCY_KEY_REUSED": "This request key was already used for a different request. Review the plan and send it again.",
   "INVALID_RUN": "This run is not valid.",
   "RUN_NOT_FOUND": "Run not found.",
   "RUN_NOT_CANCELLABLE": "This run has nothing left to cancel.",

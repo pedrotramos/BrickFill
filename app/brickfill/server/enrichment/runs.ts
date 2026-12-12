@@ -179,23 +179,31 @@ export function createRuns(deps: RunsDeps) {
     }
     const at = deps.now().toISOString();
     const result = await withLock(db.pool, `${S}.enrichment-request`, async (client) => {
-      const open = await client.query(
-        `SELECT count(*)::int AS n FROM ${S}.work_item WHERE request_id = $1::bigint AND state IN ('QUEUED', 'CLAIMED', 'RUNNING')`,
-        [id]
-      );
-      if (Number(open.rows[0]?.n) === 0) throw new EnrichmentError(409, 'RUN_NOT_CANCELLABLE');
-      const asked = await client.query(
-        `UPDATE ${S}.work_item SET cancel_requested = TRUE
-         WHERE request_id = $1::bigint AND state IN ('CLAIMED', 'RUNNING') RETURNING job_run_id`,
-        [id]
-      );
-      const cancelled = await client.query(
-        `UPDATE ${S}.work_item
-         SET state = 'CANCELLED', reserved_credits = 0, error_code = 'RUN_CANCELLED',
-             error_params = jsonb_build_object('cancelledBy', $2::text), finished_at = $3::timestamptz, stage_at = $3::timestamptz
-         WHERE request_id = $1::bigint AND state = 'QUEUED' RETURNING id`,
+      // One statement: it locks the open rows of the run (FOR UPDATE), then decides each by the state it holds the lock
+      // on: queued -> CANCELLED, claimed or running -> cancel_requested. The job claims with FOR UPDATE SKIP LOCKED
+      // and `NOT cancel_requested`, so a row is either claimed before (and then flagged here) or skipped while locked
+      // and cancelled here: no claim can slip between two statements and end up neither cancelled nor flagged.
+      const changed = await client.query(
+        `WITH locked AS (
+           SELECT id, state AS was FROM ${S}.work_item
+           WHERE request_id = $1::bigint AND state IN ('QUEUED', 'CLAIMED', 'RUNNING')
+           ORDER BY id FOR UPDATE
+         )
+         UPDATE ${S}.work_item w SET
+           cancel_requested = CASE WHEN locked.was = 'QUEUED' THEN w.cancel_requested ELSE TRUE END,
+           state = CASE WHEN locked.was = 'QUEUED' THEN 'CANCELLED' ELSE w.state END,
+           reserved_credits = CASE WHEN locked.was = 'QUEUED' THEN 0 ELSE w.reserved_credits END,
+           error_code = CASE WHEN locked.was = 'QUEUED' THEN 'RUN_CANCELLED' ELSE w.error_code END,
+           error_params = CASE WHEN locked.was = 'QUEUED' THEN jsonb_build_object('cancelledBy', $2::text) ELSE w.error_params END,
+           finished_at = CASE WHEN locked.was = 'QUEUED' THEN $3::timestamptz ELSE w.finished_at END,
+           stage_at = CASE WHEN locked.was = 'QUEUED' THEN $3::timestamptz ELSE w.stage_at END
+         FROM locked WHERE w.id = locked.id
+         RETURNING locked.was AS was, w.job_run_id`,
         [id, person.email, at]
       );
+      if (changed.rows.length === 0) throw new EnrichmentError(409, 'RUN_NOT_CANCELLABLE');
+      const cancelled = { rows: changed.rows.filter((row) => row.was === 'QUEUED') };
+      const asked = { rows: changed.rows.filter((row) => row.was !== 'QUEUED') };
       // written with the cancel, so the trail and the rows can never disagree: who, which run, why
       await client.query(
         `INSERT INTO ${S}.audit_event

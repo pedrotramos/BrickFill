@@ -233,3 +233,39 @@ export async function loadRules(db: Queryable, S: string, places: Place[]): Prom
     templates: list,
   };
 }
+
+/**
+ * The revisions of everything besides the templates and the instructions that decides what the job will do: the
+ * workspace settings, the settings of each category and the requirement and criticality overrides. A change to any of
+ * them bumps a revision or adds a row, so the stamp differs; two reads with no change in between are equal.
+ */
+export async function rulesStamp(db: Queryable, S: string): Promise<string> {
+  const read = async (name: string, text: string) => {
+    try {
+      const found = await db.query(text);
+      return `${name}:${String(found.rows[0]?.stamp ?? '')}`;
+    } catch (error) {
+      if (isMissingTable(error)) return `${name}:`;
+      throw error;
+    }
+  };
+  const parts = await Promise.all([
+    read('settings', `SELECT string_agg(id || '.' || version, ',') AS stamp FROM ${S}.app_settings`),
+    read(
+      'category',
+      `SELECT string_agg(scope || '/' || scope_id || '.' || version || '.' || active, ',' ORDER BY scope, scope_id) AS stamp
+       FROM ${S}.category_settings`
+    ),
+    read(
+      'requirements',
+      `SELECT string_agg(subcategory_id || '/' || attribute_id || '.' || revision, ',' ORDER BY subcategory_id, attribute_id) AS stamp
+       FROM ${S}.attribute_requirement_override`
+    ),
+    read(
+      'criticality',
+      `SELECT string_agg(subcategory_id || '/' || attribute_id || '.' || revision, ',' ORDER BY subcategory_id, attribute_id) AS stamp
+       FROM ${S}.attribute_criticality_override`
+    ),
+  ]);
+  return parts.join('|');
+}

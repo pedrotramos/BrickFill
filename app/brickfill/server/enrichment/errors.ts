@@ -11,7 +11,7 @@ export const ENRICHMENT_ERRORS = {
   NOTHING_TO_RUN: 'There is nothing to enrich in this plan.',
   USER_LIMIT: 'You reached your daily product limit.',
   BUDGET_EXCEEDED: 'The monthly credit budget is used up.',
-  IDEMPOTENCY_KEY_REUSED: 'This request key was already used by someone else.',
+  IDEMPOTENCY_KEY_REUSED: 'This request key was already used for a different request.',
   INVALID_RUN: 'Invalid run.',
   RUN_NOT_FOUND: 'Run not found.',
   RUN_NOT_CANCELLABLE: 'This run has nothing left to cancel.',
