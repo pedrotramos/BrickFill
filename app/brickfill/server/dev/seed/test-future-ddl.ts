@@ -5,7 +5,9 @@ import type { SeedContext } from './layers';
  * shape design.md gives them (sections 4.1, 4.9, 4.10), so
  * seed.pg.test.ts can prove each extension layer writes valid rows. The seed itself never creates these tables: when
  * a task's real migration lands, its owner enables the layer and runs this test against the real DDL. The runs layer
- * is enabled: `work_item` comes from migration 030_runs (BE-6), which the test applies before this DDL.
+ * is enabled: `work_item` comes from migration 030_runs (BE-6), which the test applies before this DDL. The images layer
+ * is enabled too: `product_image` and `product_image_set` are created by the load step (lakebase_load_images.py), whose
+ * DDL the fixture baseline (scripts/dev-fixtures/sql/results_baseline.sql) carries.
  */
 export function FUTURE_TABLES_DDL({ app, results }: SeedContext['schemas']): string {
   return `
@@ -13,19 +15,6 @@ ALTER TABLE ${app.sql}.product_review ADD COLUMN IF NOT EXISTS ever_approved_at 
 CREATE TABLE ${results.sql}.publication (
   ean TEXT PRIMARY KEY, run_id TEXT NOT NULL, decision_updated_at TIMESTAMPTZ NOT NULL,
   published_at TIMESTAMPTZ NOT NULL, publish_job_run_id BIGINT);
-CREATE TABLE ${results.sql}.product_image (
-  ean TEXT, image_id TEXT, origin TEXT CHECK (origin IN ('SCRAPED','UPLOADED')), last_seen_run_id TEXT,
-  source_url TEXT, source_host TEXT, page_url TEXT, page_title TEXT, source_tier INT, capture_id TEXT,
-  captured_at TIMESTAMPTZ, discovery TEXT, alt TEXT,
-  status TEXT CHECK (status IN ('CANDIDATE','FETCH_FAILED','AUTO_REJECTED','SCORED','NORMALIZED','FAILED')),
-  error_code TEXT, auto_reject_reason TEXT, duplicate_of TEXT, width INT, height INT, bytes INT, format TEXT,
-  sha256 TEXT, dhash BIGINT, metrics JSONB, vision JSONB, verdict TEXT CHECK (verdict IN ('GOOD','CHECK','POOR')),
-  verdict_reasons TEXT[], outlier_reason TEXT, proposed_selected BOOLEAN, proposed_position INT, treatments TEXT[],
-  original_path TEXT, normalized_path TEXT, preview_path TEXT, thumb_path TEXT, pipeline_version TEXT,
-  PRIMARY KEY (ean, image_id));
-CREATE TABLE ${results.sql}.product_image_set (
-  ean TEXT PRIMARY KEY, run_id TEXT, consistency_score SMALLINT, selected_count INT, outliers JSONB, rules JSONB,
-  pipeline_version TEXT, created_at TIMESTAMPTZ);
 CREATE TABLE ${results.sql}.product_signal (
   product_id TEXT, ean TEXT, impact_pct SMALLINT, metric TEXT, signal_date DATE);
 `;

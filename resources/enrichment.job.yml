@@ -104,6 +104,14 @@ resources:
           default: ${var.lakebase_schema}
         - name: app_service_principal
           default: ${var.app_service_principal}
+        # Product images (design 4.10): extracted from the pages already captured (free) and downloaded, scored with one
+        # vision call per product and normalized by the images task. false = no candidates, and the task ends at once.
+        # The images task never uses Firecrawl: it spends model tokens only, never credits.
+        - name: collect_images
+          default: "true"
+        # Vision-capable endpoint of the images task; empty = the enrichment model.
+        - name: images_model_endpoint
+          default: ${var.model_endpoint}
 
       tasks:
         - task_key: prepare
@@ -158,15 +166,49 @@ resources:
               catalog_language: "{{job.parameters.catalog_language}}"
               content_profile: "{{job.parameters.content_profile}}"
               market: "{{job.parameters.market}}"
+              collect_images: "{{job.parameters.collect_images}}"
+          environment_key: default
+
+        # Downloads, measures, scores and normalizes the image candidates of this run. A failure here must not stop the
+        # load: load_lakebase runs when at least one of enrich and images succeeded (run_if), and enrich failing makes
+        # both fail. Idempotent, so a retry only does what is missing. No Firecrawl call, no credit.
+        - task_key: images
+          max_retries: 1
+          min_retry_interval_millis: 60000
+          retry_on_timeout: false
+          timeout_seconds: 14400
+          description: Product images - fetch, measure, score with one vision call per product, select a consistent set and normalize. Exits at once when collect_images is false.
+          depends_on:
+            - task_key: enrich
+          notebook_task:
+            notebook_path: ../notebooks/13_images.py
+            base_parameters:
+              mode: run
+              collect_images: "{{job.parameters.collect_images}}"
+              run_id: "{{tasks.enrich.values.run_id}}"
+              catalog: "{{job.parameters.catalog}}"
+              schema: "{{job.parameters.schema}}"
+              model_endpoint: "{{job.parameters.images_model_endpoint}}"
+              evidence_volume: "{{job.parameters.evidence_volume}}"
+              lakebase_endpoint: "{{job.parameters.lakebase_endpoint}}"
+              lakebase_database: "{{job.parameters.lakebase_database}}"
+              lakebase_schema: "{{job.parameters.lakebase_schema}}"
+              lakebase_results_schema: "{{job.parameters.lakebase_results_schema}}"
+              content_language: "{{job.parameters.content_language}}"
+              catalog_language: "{{job.parameters.catalog_language}}"
+              content_profile: "{{job.parameters.content_profile}}"
+              market: "{{job.parameters.market}}"
           environment_key: default
 
         - task_key: load_lakebase
           max_retries: 2
           min_retry_interval_millis: 300000
           retry_on_timeout: false
-          description: Copy the products enriched by this run to Lakebase so the app reads them with Postgres latency.
+          description: Copy the products enriched by this run to Lakebase so the app reads them with Postgres latency. Runs when enrich or images succeeded, so an images failure never keeps the enrichment from the app.
           depends_on:
             - task_key: enrich
+            - task_key: images
+          run_if: AT_LEAST_ONE_SUCCESS
           notebook_task:
             notebook_path: ../notebooks/12_load_lakebase.py
             base_parameters:
