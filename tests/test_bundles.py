@@ -128,7 +128,7 @@ APP_BUNDLE = ROOT / "app" / "brickfill" / "databricks.yml"
 def _app_env() -> dict[str, str]:
     app = yaml.safe_load(APP_BUNDLE.read_text())["resources"]["apps"]
     (definition,) = app.values()
-    return {entry["name"]: entry["value"] for entry in definition["config"]["env"]}
+    return {entry["name"]: entry.get("value") for entry in definition["config"]["env"]}
 
 
 def test_app_bundle_wires_the_team_bootstrap_variables():

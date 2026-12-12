@@ -225,6 +225,21 @@ export function setupTeamRoutes(appkit: AppKitWithLakebase, authz: Authz, option
           const current = (await client.query(`SELECT * FROM ${S}.app_limit WHERE id = 1 FOR UPDATE`)).rows[0];
           if (!current || Number(current.version) !== next.expectedVersion) throw new VersionConflict();
           const defaultRoles = normalizeRoles(next.defaultRoles);
+          const view = (source: Row) => ({
+            defaultDailyProductLimit: source.default_daily_product_limit,
+            monthlyCreditBudget: source.monthly_credit_budget,
+            alertPercent: Number(source.alert_percent),
+            defaultRoles: normalizeRoles(source.default_roles),
+          });
+          const before = view(current);
+          const wanted = {
+            defaultDailyProductLimit: next.defaultDailyProductLimit,
+            monthlyCreditBudget: next.monthlyCreditBudget,
+            alertPercent: next.alertPercent,
+            defaultRoles,
+          };
+          // nothing changes: no new version, no author, no event (the member writes do the same)
+          if (JSON.stringify(before) === JSON.stringify(wanted)) return;
           const row = (
             await client.query(
               `UPDATE ${S}.app_limit SET default_daily_product_limit = $1, monthly_credit_budget = $2,
@@ -233,15 +248,9 @@ export function setupTeamRoutes(appkit: AppKitWithLakebase, authz: Authz, option
               [next.defaultDailyProductLimit, next.monthlyCreditBudget, next.alertPercent, defaultRoles, user.email]
             )
           ).rows[0]!;
-          const view = (source: Row) => ({
-            defaultDailyProductLimit: source.default_daily_product_limit,
-            monthlyCreditBudget: source.monthly_credit_budget,
-            alertPercent: Number(source.alert_percent),
-            defaultRoles: normalizeRoles(source.default_roles),
-          });
           await auditLimits(client, S, {
             id: 'workspace',
-            before: view(current),
+            before,
             after: view(row),
             reason: next.reason,
             user,
