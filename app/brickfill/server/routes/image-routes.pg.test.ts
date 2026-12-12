@@ -241,7 +241,7 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
     call('put', '/api/products/:ean/images/:id/rights', { ean, id }, { headers, body });
   const upload = (ean: string, bytes: Buffer, headers = RITA) =>
     call('post', '/api/products/:ean/images/uploads', { ean }, { headers, bytes });
-  const file = (ean: string, id: string, variant: string, headers: Record<string, string> = RITA) =>
+  const file_ = (ean: string, id: string, variant: string, headers: Record<string, string> = RITA) =>
     call('get', '/api/products/:ean/images/:id/file/:variant', { ean, id, variant }, { headers });
   const events = (ean: string, type: string) =>
     rows(`SELECT * FROM ${A}.audit_event WHERE product_ean = $1 AND event_type = $2 ORDER BY id`, [ean, type]);
@@ -811,6 +811,46 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
       ).toBe(200);
     });
 
+    it('a rights-only change does not bypass the required restore reason for an agent-rejected image', async () => {
+      const ean = await product();
+      const [a, , , poor] = await gallery(ean);
+      const reply = await rights(ean, poor!, { state: 'CLEARED', note: 'the supplier cleared it' });
+      expect(reply.status).toBe(200);
+      expect(byId(reply, poor!)).toMatchObject({
+        decision: 'REJECTED',
+        rejectedBy: 'AGENT',
+        selected: false,
+        position: null,
+        rights: { state: 'CLEARED', by: 'rita@x.com' },
+      });
+      const select = await putSet(ean, [{ id: poor!, selected: true, position: 3 }]);
+      expect(select.status).toBe(400);
+      expect(select.body).toMatchObject({ code: 'IMAGE_SET_INVALID', problem: 'NOT_SELECTABLE' });
+      // the restore endpoint, with its reason, is the only way back
+      expect((await restore(ean, poor!, { reason: 'the crop is fine after all' })).status).toBe(200);
+      const ok = await putSet(ean, [
+        { id: a!, selected: true, position: 1 },
+        { id: poor!, selected: true, position: 3 },
+      ]);
+      expect(ok.body).toMatchObject({ code: 'IMAGE_SET_INVALID', problem: 'POSITIONS_NOT_CONTIGUOUS' });
+      expect((await putSet(ean, [{ id: poor!, selected: true, position: 3 }])).status).toBe(200);
+      expect(byId(await list(ean), poor!).rights).toMatchObject({ state: 'CLEARED' }); // the rights survived
+    });
+
+    it('a rights-only change leaves every other image exactly as it was (selection, order, rejection)', async () => {
+      const ean = await product();
+      const ids = await gallery(ean);
+      const snapshot = async () =>
+        (await list(ean)).body?.images?.map((i) => [i.id, i.selected, i.position, i.decision, i.rejectedBy]);
+      const before = await snapshot();
+      for (const id of ids) await rights(ean, id, { state: 'FLAGGED' });
+      const after = await snapshot();
+      // only the images the agent had proposed move from AUTO to PICKED; nothing else about them changes
+      expect(after?.map(([id, selected, position, , rejectedBy]) => [id, selected, position, rejectedBy])).toEqual(
+        before?.map(([id, selected, position, , rejectedBy]) => [id, selected, position, rejectedBy])
+      );
+    });
+
     it('refuses a state outside the list and a note that is too long', async () => {
       const ean = await product();
       const [a] = await gallery(ean);
@@ -975,7 +1015,7 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
     it('streams the stored file with a fixed content type, nosniff, sandbox, immutable cache and an ETag', async () => {
       const ean = await product();
       const [a] = await gallery(ean);
-      const reply = await file(ean, a!, 'thumb');
+      const reply = await file_(ean, a!, 'thumb');
       expect(reply.status).toBe(200);
       expect(reply.bytes).toEqual(Buffer.from(`${ean}/1/thumb.jpg`));
       expect(reply.headers).toMatchObject({
@@ -990,7 +1030,7 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
     it('answers 304 to a matching If-None-Match', async () => {
       const ean = await product();
       const [a] = await gallery(ean);
-      const first = await file(ean, a!, 'preview');
+      const first = await file_(ean, a!, 'preview');
       const route = routes.find((r) => r.method === 'get' && r.path === '/api/products/:ean/images/:id/file/:variant')!;
       const again = await callImageRoute(route.handlers, {
         headers: { ...RITA, 'if-none-match': first.headers.ETag! },
@@ -1002,9 +1042,9 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
     it('serves the original only to people who may act on the review', async () => {
       const ean = await product();
       const [a] = await gallery(ean);
-      expect((await file(ean, a!, 'original', REQ)).status).toBe(403);
-      expect((await file(ean, a!, 'thumb', REQ)).status).toBe(200);
-      expect((await file(ean, a!, 'original', BIA)).status).toBe(200);
+      expect((await file_(ean, a!, 'original', REQ)).status).toBe(403);
+      expect((await file_(ean, a!, 'thumb', REQ)).status).toBe(200);
+      expect((await file_(ean, a!, 'original', BIA)).status).toBe(200);
     });
 
     it("is 404 for another product's image id, an unknown id, a variant outside the list and a file that is gone", async () => {
@@ -1012,15 +1052,42 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
       const other = await product();
       const [a] = await gallery(ean);
       const [foreign] = await gallery(other, true, 10);
-      expect((await file(ean, foreign!, 'thumb')).status).toBe(404);
-      expect((await file(ean, imageId(55), 'thumb')).status).toBe(404);
+      expect((await file_(ean, foreign!, 'thumb')).status).toBe(404);
+      expect((await file_(ean, imageId(55), 'thumb')).status).toBe(404);
       for (const variant of ['raw', '../thumb', 'THUMB', 'thumb.jpg', '']) {
-        expect((await file(ean, a!, variant)).status, variant).toBe(404);
+        expect((await file_(ean, a!, variant)).status, variant).toBe(404);
       }
       volume.delete(`images/${ean}/${a}/thumb.jpg`);
-      expect((await file(ean, a!, 'thumb')).status).toBe(404);
+      expect((await file_(ean, a!, 'thumb')).status).toBe(404);
       for (const id of ['../x', 'a/b', 'a'.repeat(33), 'G'.repeat(32)]) {
-        expect([400, 404], id).toContain((await file(ean, id, 'thumb')).status);
+        expect([400, 404], id).toContain((await file_(ean, id, 'thumb')).status);
+      }
+    });
+
+    it("does not serve another product's file when a row is poisoned with a valid job-layout path", async () => {
+      const ean = await product();
+      const other = await product();
+      const [a] = await gallery(ean);
+      const [foreign] = await gallery(other, true, 10);
+      for (const [variant, column, file] of [
+        ['thumb', 'thumb_path', 'thumb.jpg'],
+        ['preview', 'preview_path', 'preview.jpg'],
+        ['normalized', 'normalized_path', 'normalized.jpg'],
+        ['original', 'original_path', 'original.jpg'],
+      ] as const) {
+        await pool.query(`UPDATE ${R}.product_image SET ${column} = $3 WHERE ean = $1 AND image_id = $2`, [
+          ean,
+          a,
+          `images/${other}/${foreign}/${file}`,
+        ]);
+        expect((await file_(ean, a!, variant)).status, variant).toBe(404);
+        // the right product with another image id is refused as well
+        await pool.query(`UPDATE ${R}.product_image SET ${column} = $3 WHERE ean = $1 AND image_id = $2`, [
+          ean,
+          a,
+          `images/${ean}/${imageId(2)}/${file}`,
+        ]);
+        expect((await file_(ean, a!, variant)).status, variant).toBe(404);
       }
     });
 
@@ -1032,7 +1099,7 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
         [ean, a]
       );
       volume.set('../../etc/passwd', Buffer.from('root:x'));
-      expect((await file(ean, a!, 'thumb')).status).toBe(404);
+      expect((await file_(ean, a!, 'thumb')).status).toBe(404);
     });
 
     it('serves the original of the stored format', async () => {
@@ -1044,7 +1111,7 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
         `images/${ean}/${id}/original.png`,
       ]);
       volume.set(`images/${ean}/${id}/original.png`, PNG);
-      const reply = await file(ean, id, 'original');
+      const reply = await file_(ean, id, 'original');
       expect(reply.headers['Content-Type']).toBe('image/png');
     });
   });

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { imageFileHeaders, resolveVariant, type VariantRow } from './files';
+import { imageFileHeaders, resolveVariant as resolveBound, type VariantRow } from './files';
 
 const EAN = '7891234567895';
 const ID = 'a'.repeat(32);
 const base = `images/${EAN}/${ID}`;
+const resolveVariant = (r: VariantRow, variant: string, binding = { ean: EAN, imageId: ID }) =>
+  resolveBound(r, variant, binding);
 const row: VariantRow = {
   format: 'PNG',
   sha256: 'b'.repeat(64),
@@ -58,11 +60,59 @@ describe('resolveVariant: the path comes from the row, the content type from wha
     }
   });
   it('accepts the manual upload layout for an original that is still where the app put it', () => {
-    const manual = `manual/${EAN}/images/${'c'.repeat(64)}.png`;
+    const manual = `manual/${EAN}/images/${ID}${'c'.repeat(32)}.png`;
     expect(resolveVariant({ ...row, original_path: manual }, 'original')).toEqual({
       path: manual,
       contentType: 'image/png',
     });
+  });
+});
+
+describe('resolveVariant is bound to the product and image that were asked for', () => {
+  const OTHER_EAN = '4006381333931';
+  const OTHER_ID = 'b'.repeat(32);
+  const variants = [
+    ['thumb', 'thumb_path', 'thumb.jpg'],
+    ['preview', 'preview_path', 'preview.jpg'],
+    ['normalized', 'normalized_path', 'normalized.jpg'],
+    ['original', 'original_path', 'original.png'],
+  ] as const;
+
+  it.each(variants)('a poisoned %s path of another product serves nothing', (variant, column, file) => {
+    const poisoned = { ...row, [column]: `images/${OTHER_EAN}/${ID}/${file}` };
+    expect(resolveVariant(poisoned, variant)).toBeNull();
+  });
+
+  it.each(variants)('a %s path with the right product and another image id serves nothing', (variant, column, file) => {
+    const poisoned = { ...row, [column]: `images/${EAN}/${OTHER_ID}/${file}` };
+    expect(resolveVariant(poisoned, variant)).toBeNull();
+  });
+
+  it('a valid job-layout path of another product and image is refused even when both segments differ', () => {
+    expect(resolveVariant({ ...row, thumb_path: `images/${OTHER_EAN}/${OTHER_ID}/thumb.jpg` }, 'thumb')).toBeNull();
+  });
+
+  it('serves when the segments are exactly the requested ones, and refuses when the request names other ones', () => {
+    expect(resolveVariant(row, 'thumb')?.path).toBe(`${base}/thumb.jpg`);
+    expect(resolveVariant(row, 'thumb', { ean: OTHER_EAN, imageId: ID })).toBeNull();
+    expect(resolveVariant(row, 'thumb', { ean: EAN, imageId: OTHER_ID })).toBeNull();
+  });
+
+  it('refuses encoded or case-changed segments and a manual original of another image', () => {
+    for (const path of [
+      `images/${EAN}/${ID.toUpperCase()}/thumb.jpg`,
+      `images/%37${EAN.slice(1)}/${ID}/thumb.jpg`,
+      `images/${EAN}/${ID.slice(0, 31)}%61/thumb.jpg`,
+      `images/${EAN}%2f${ID}/thumb.jpg`,
+    ]) {
+      expect(resolveVariant({ ...row, thumb_path: path }, 'thumb'), path).toBeNull();
+    }
+    expect(
+      resolveVariant({ ...row, original_path: `manual/${EAN}/images/${OTHER_ID}${'c'.repeat(32)}.png` }, 'original')
+    ).toBeNull();
+    expect(
+      resolveVariant({ ...row, original_path: `manual/${OTHER_EAN}/images/${ID}${'c'.repeat(32)}.png` }, 'original')
+    ).toBeNull();
   });
 });
 
