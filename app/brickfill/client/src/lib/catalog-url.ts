@@ -198,3 +198,19 @@ export function viewForState(state: string): Pick<CatalogView, 'tab' | 'sub'> | 
       return null;
   }
 }
+
+/**
+ * Whether a horizontal scroller still hides content past its right edge (the fade of the phone state tabs). Browsers
+ * report fractional scroll positions, so the last pixel counts as the end.
+ */
+export function hasMoreToTheRight({
+  scrollLeft,
+  clientWidth,
+  scrollWidth,
+}: {
+  scrollLeft: number;
+  clientWidth: number;
+  scrollWidth: number;
+}): boolean {
+  return Math.ceil(scrollLeft + clientWidth) < scrollWidth - 1;
+}

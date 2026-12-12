@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
   Button,
   Input,
@@ -24,6 +24,7 @@ import {
   CATALOG_SUBS,
   CATALOG_TABS,
   activeFilters,
+  hasMoreToTheRight,
   normalizeSearch,
   withoutFilter,
   type CatalogSort,
@@ -34,10 +35,37 @@ import {
 } from '../../lib/catalog-url';
 import { formatNumber } from '../../lib/formatters';
 
-const FADE_MASK = {
-  maskImage: 'linear-gradient(to right, #000 calc(100% - 40px), transparent)',
-  WebkitMaskImage: 'linear-gradient(to right, #000 calc(100% - 40px), transparent)',
+/*
+ * The phone state tabs scroll inside the TabsList itself (index.css makes `[data-slot=tabs-list]` the scroller and gives
+ * it a static fade). The fade here follows the scroll position instead: shown while tabs are hidden past the right edge,
+ * gone at the end. Inline styles win over that stylesheet rule; from md up, nothing is hidden and nothing fades.
+ */
+const FADE: CSSProperties = {
+  maskImage: 'linear-gradient(to right, #000 calc(100% - 2.5rem), transparent)',
+  WebkitMaskImage: 'linear-gradient(to right, #000 calc(100% - 2.5rem), transparent)',
 };
+const NO_FADE: CSSProperties = { maskImage: 'none', WebkitMaskImage: 'none' };
+
+/** Tracks whether the scroller hides tabs to the right, on scroll and on resize (rotation, a longer locale). */
+function useRightOverflow<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const measure = () => setMore(hasMoreToTheRight(node));
+    measure();
+    node.addEventListener('scroll', measure, { passive: true });
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    for (const child of Array.from(node.children)) observer.observe(child);
+    return () => {
+      node.removeEventListener('scroll', measure);
+      observer.disconnect();
+    };
+  }, []);
+  return { ref, more };
+}
 
 /** How long after the last keystroke the search is put in the URL (Enter or leaving the box does it at once). */
 const SEARCH_DEBOUNCE_MS = 300;
@@ -135,7 +163,7 @@ export function CatalogToolbar({
 }) {
   const { t } = useTranslation();
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [tabsFade, setTabsFade] = useState(true);
+  const { ref: tabsRef, more: tabsHideMore } = useRightOverflow<HTMLDivElement>();
   const chips = activeFilters(view);
   // the tab and its chip are already on screen as the selected ones; only the search and the category need a chip
   const removable = chips.filter((chip) => chip.key === 'q' || chip.key === 'category');
@@ -161,16 +189,13 @@ export function CatalogToolbar({
       onValueChange={(tab) => onChange({ ...view, tab: tab as CatalogTab, sub: null })}
     >
       {/* seven tabs do not fit a phone: they scroll, and the right edge fades while more are hidden */}
-      <div
-        className="overflow-x-auto md:[mask-image:none] md:[-webkit-mask-image:none]"
-        data-testid="catalog-tabs"
-        style={tabsFade ? FADE_MASK : undefined}
-        onScroll={(event) => {
-          const node = event.currentTarget;
-          setTabsFade(node.scrollLeft + node.clientWidth < node.scrollWidth - 4);
-        }}
-      >
-        <TabsList aria-label={t('catalog:tabs.label')} className="w-max min-w-full">
+      <div data-testid="catalog-tabs">
+        <TabsList
+          aria-label={t('catalog:tabs.label')}
+          data-overflow={tabsHideMore ? 'more' : 'end'}
+          ref={tabsRef}
+          style={tabsHideMore ? FADE : NO_FADE}
+        >
           {CATALOG_TABS.map((tab) => (
             <TabsTrigger
               className="shrink-0 gap-1.5 [@media(pointer:coarse)]:min-w-11"
