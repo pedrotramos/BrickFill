@@ -49,6 +49,8 @@ export interface ImageRow {
     thumb_path: string | null;
   };
   decision: null | {
+    /** False for a row that only carries rights: the agent's proposal still stands for selection and rejection. */
+    decided: boolean;
     selected: boolean;
     position: number | null;
     rejectReason: string | null;
@@ -79,7 +81,7 @@ export async function loadImageRows(db: Queryable, { S, results }: Schemas, ean:
             i.source_url, i.source_host, i.page_url, i.page_title, i.source_tier, i.capture_id, i.captured_at,
             i.width, i.height, i.bytes, i.format, i.sha256, i.metrics, i.vision, i.treatments,
             i.proposed_selected, i.proposed_position, i.original_path, i.normalized_path, i.preview_path, i.thumb_path,
-            d.product_ean IS NOT NULL AS has_decision, d.selected AS d_selected, d.position AS d_position,
+            d.product_ean IS NOT NULL AS has_decision, d.decided AS d_decided, d.selected AS d_selected, d.position AS d_position,
             d.reject_reason, d.reject_note, d.restored_reason, d.updated_by AS d_by, d.rights_state, d.rights_by,
             d.rights_at, d.rights_note, u.created_by AS added_by
      FROM ${results}.product_image i
@@ -124,6 +126,7 @@ export async function loadImageRows(db: Queryable, { S, results }: Schemas, ean:
       decision:
         row.has_decision === true
           ? {
+              decided: row.d_decided !== false,
               selected: row.d_selected === true,
               position: num(row.d_position),
               rejectReason: text(row.reject_reason),
@@ -150,7 +153,8 @@ export const agentRejected = (row: ImageRow) => row.status === 'AUTO_REJECTED' |
 
 /** What an image is in the set now: the person's decision wins; without one, the agent's proposal stands. */
 export function effectiveOf(row: ImageRow): EffectiveImage & { humanRejected: boolean } {
-  const decision = row.decision;
+  // a rights-only row is not a decision about the set
+  const decision = row.decision?.decided ? row.decision : null;
   const humanRejected = Boolean(decision?.rejectReason);
   const rejected = humanRejected || (decision === null && agentRejected(row));
   const selected = decision ? decision.selected : row.proposedSelected && !rejected;
@@ -160,7 +164,7 @@ export function effectiveOf(row: ImageRow): EffectiveImage & { humanRejected: bo
     position: selected ? (decision ? decision.position : row.proposedPosition) : null,
     ready: row.paths.normalized_path !== null && !FAILED_STATUSES.has(row.status),
     rejected,
-    rights: decision?.rights.state ?? 'NOT_CHECKED',
+    rights: row.decision?.rights.state ?? 'NOT_CHECKED',
     humanRejected,
   };
 }

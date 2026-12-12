@@ -8,6 +8,9 @@ CREATE TABLE IF NOT EXISTS {{app}}.image_decision (
   product_ean TEXT NOT NULL,
   image_id TEXT NOT NULL,
   selected BOOLEAN NOT NULL,
+  -- FALSE: the row only carries rights (a rights change on an image the agent rejected); selection and rejection still
+  -- come from the agent's proposal until a person decides (select, reject or restore), which sets it TRUE.
+  decided BOOLEAN NOT NULL DEFAULT TRUE,
   position INT CHECK (position IS NULL OR position >= 1),
   reject_reason TEXT CHECK (reject_reason IS NULL OR reject_reason IN (
     'WATERMARK', 'LOW_RESOLUTION', 'WRONG_PRODUCT', 'POOR_BACKGROUND_OR_CROP', 'DUPLICATE', 'OTHER')),

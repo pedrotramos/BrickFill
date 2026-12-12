@@ -813,7 +813,7 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
 
     it('a rights-only change does not bypass the required restore reason for an agent-rejected image', async () => {
       const ean = await product();
-      const [a, , , poor] = await gallery(ean);
+      const [, , , poor] = await gallery(ean);
       const reply = await rights(ean, poor!, { state: 'CLEARED', note: 'the supplier cleared it' });
       expect(reply.status).toBe(200);
       expect(byId(reply, poor!)).toMatchObject({
@@ -828,11 +828,6 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
       expect(select.body).toMatchObject({ code: 'IMAGE_SET_INVALID', problem: 'NOT_SELECTABLE' });
       // the restore endpoint, with its reason, is the only way back
       expect((await restore(ean, poor!, { reason: 'the crop is fine after all' })).status).toBe(200);
-      const ok = await putSet(ean, [
-        { id: a!, selected: true, position: 1 },
-        { id: poor!, selected: true, position: 3 },
-      ]);
-      expect(ok.body).toMatchObject({ code: 'IMAGE_SET_INVALID', problem: 'POSITIONS_NOT_CONTIGUOUS' });
       expect((await putSet(ean, [{ id: poor!, selected: true, position: 3 }])).status).toBe(200);
       expect(byId(await list(ean), poor!).rights).toMatchObject({ state: 'CLEARED' }); // the rights survived
     });

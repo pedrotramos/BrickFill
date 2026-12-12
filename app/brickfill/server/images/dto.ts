@@ -93,14 +93,14 @@ const obj = (value: unknown): Record<string, unknown> =>
 
 export function imageDto(row: ImageRow, rules: ImageRules): ImageDto {
   const e = effectiveOf(row);
-  const decision = row.decision;
+  const decision = row.decision?.decided ? row.decision : null;
   const agent = !decision && e.rejected;
   const reasons = [
     ...row.verdictReasons,
     ...(row.autoRejectReason && !row.verdictReasons.includes(row.autoRejectReason) ? [row.autoRejectReason] : []),
   ];
   const outlier = OUTLIERS.find((reason) => reason === row.outlierReason);
-  const rights = decision?.rights;
+  const rights = row.decision?.rights;
   return {
     id: row.id,
     position: e.position,

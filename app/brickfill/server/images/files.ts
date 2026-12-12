@@ -31,27 +31,48 @@ const COLUMN: Record<Variant, keyof VariantRow> = {
   original: 'original_path',
 };
 
-/** What the images job writes (images/<ean>/<image id>/<file>) and the upload route puts on the manual Volume. */
-const JOB_LAYOUT = {
-  thumb: /^images\/\d{8,14}\/[0-9a-f]{32}\/thumb\.(jpg|webp)$/,
-  preview: /^images\/\d{8,14}\/[0-9a-f]{32}\/preview\.(jpg|webp)$/,
-  normalized: /^images\/\d{8,14}\/[0-9a-f]{32}\/normalized\.(jpg|webp)$/,
-  original: /^images\/\d{8,14}\/[0-9a-f]{32}\/original\.(jpg|png|webp)$/,
-} as const;
-const MANUAL_ORIGINAL = /^manual\/\d{8,14}\/images\/[0-9a-f]{64}\.(jpg|png|webp)$/;
+/** The product and the image the request asked for: a stored path must name exactly these. */
+export interface VariantBinding {
+  ean: string;
+  imageId: string;
+}
+
+const FILE: Record<Variant, RegExp> = {
+  thumb: /^thumb\.(jpg|webp)$/,
+  preview: /^preview\.(jpg|webp)$/,
+  normalized: /^normalized\.(jpg|webp)$/,
+  original: /^original\.(jpg|png|webp)$/,
+};
+const MANUAL_FILE = /^([0-9a-f]{64})\.(jpg|png|webp)$/;
+const EAN = /^\d{8,14}$/;
+const IMAGE_ID = /^[0-9a-f]{32}$/;
 
 /**
- * The file of a variant, from the row alone: the variant name must be in the closed list, the stored path must be
- * exactly the layout the job (or the upload route) writes for that variant, and the content type is fixed by the file's
- * extension (and, for the original, by the stored format). A path that is not that layout serves nothing.
+ * The file of a variant, from the row alone. The stored path must be exactly what the images job writes for THIS product
+ * and THIS image (`images/<ean>/<image id>/<file of the variant>`, or for an original still where an upload put it
+ * `manual/<ean>/images/<sha256 starting with the image id>.<ext>`): a row whose path names another product or another image
+ * serves nothing. The variant name must be in the closed list; the content type is fixed by the file's extension (and, for
+ * the original, by the stored format).
  */
-export function resolveVariant(row: VariantRow, variant: string): ResolvedFile | null {
-  if (!isVariant(variant)) return null;
+export function resolveVariant(row: VariantRow, variant: string, binding: VariantBinding): ResolvedFile | null {
+  if (!isVariant(variant) || !EAN.test(binding.ean) || !IMAGE_ID.test(binding.imageId)) return null;
   const path = row[COLUMN[variant]];
   if (typeof path !== 'string') return null;
-  const match = JOB_LAYOUT[variant].exec(path) ?? (variant === 'original' ? MANUAL_ORIGINAL.exec(path) : null);
-  if (!match) return null;
-  const extension = match[1] as Extension;
+  const parts = path.split('/');
+  let extension: Extension | undefined;
+  if (parts.length === 4 && parts[0] === 'images' && parts[1] === binding.ean && parts[2] === binding.imageId) {
+    extension = FILE[variant].exec(parts[3]!)?.[1] as Extension | undefined;
+  } else if (
+    variant === 'original' &&
+    parts.length === 4 &&
+    parts[0] === 'manual' &&
+    parts[1] === binding.ean &&
+    parts[2] === 'images'
+  ) {
+    const manual = MANUAL_FILE.exec(parts[3]!);
+    if (manual && manual[1]!.startsWith(binding.imageId)) extension = manual[2] as Extension;
+  }
+  if (!extension) return null;
   if (variant === 'original') {
     const format = (row.format ?? '').toUpperCase().replace('JPG', 'JPEG');
     if (format !== FORMAT_OF[extension]) return null;

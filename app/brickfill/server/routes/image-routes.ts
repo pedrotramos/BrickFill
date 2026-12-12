@@ -125,7 +125,7 @@ export async function setupImageRoutes(appkit: AppKitWithLakebase, deps: ImageRo
          (product_ean, image_id, selected, position, reject_reason, reject_note, restored_reason, updated_by, updated_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
        ON CONFLICT (product_ean, image_id) DO UPDATE SET
-         selected = EXCLUDED.selected, position = EXCLUDED.position,
+         decided = TRUE, selected = EXCLUDED.selected, position = EXCLUDED.position,
          reject_reason = CASE WHEN $9::boolean OR $5::text IS NOT NULL THEN EXCLUDED.reject_reason ELSE ${S}.image_decision.reject_reason END,
          reject_note = CASE WHEN $9::boolean OR $5::text IS NOT NULL THEN EXCLUDED.reject_note ELSE ${S}.image_decision.reject_note END,
          restored_reason = COALESCE(EXCLUDED.restored_reason, ${S}.image_decision.restored_reason),
@@ -360,11 +360,13 @@ export async function setupImageRoutes(appkit: AppKitWithLakebase, deps: ImageRo
       if (!parsed.ok) return void sendImageError(res, 400, 'IMAGE_SET_INVALID', { problem: 'MALFORMED' });
       await decide(req, res, async (client, { ean, id, user, run, row }) => {
         const e = effectiveOf(row);
-        // an image that had only the agent's proposal keeps it: the decision row freezes what the page showed
+        // An image the agent proposed keeps what the page showed (the row freezes it: it reads PICKED). An image the agent
+        // rejected keeps its rejection: the row carries only the rights (decided = FALSE), and the restore endpoint, with
+        // its reason, stays the only way back.
         await client.query(
           `INSERT INTO ${S}.image_decision
-             (product_ean, image_id, selected, position, rights_state, rights_by, rights_at, rights_note, updated_by)
-           VALUES ($1, $2, $3, $4, $5, $6, NOW(), $7, $6)
+             (product_ean, image_id, selected, decided, position, rights_state, rights_by, rights_at, rights_note, updated_by)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), $8, $7)
            ON CONFLICT (product_ean, image_id) DO UPDATE SET
              rights_state = EXCLUDED.rights_state, rights_by = EXCLUDED.rights_by, rights_at = NOW(),
              rights_note = EXCLUDED.rights_note, updated_by = EXCLUDED.updated_by, updated_at = NOW()`,
@@ -372,6 +374,7 @@ export async function setupImageRoutes(appkit: AppKitWithLakebase, deps: ImageRo
             ean,
             id,
             e.selected,
+            !e.rejected,
             e.selected ? e.position : null,
             parsed.state satisfies RightsState,
             user.email,
@@ -481,7 +484,12 @@ export async function setupImageRoutes(appkit: AppKitWithLakebase, deps: ImageRo
       try {
         const run = await currentRun(db, results, ean.data);
         const row = (await loadImageRows(db, schemas, ean.data, run)).find((item) => item.id === id.data);
-        const file = row ? resolveVariant({ format: row.format, sha256: row.sha256, ...row.paths }, variant) : null;
+        const file = row
+          ? resolveVariant({ format: row.format, sha256: row.sha256, ...row.paths }, variant, {
+              ean: ean.data,
+              imageId: row.id,
+            })
+          : null;
         if (!row || !file || !row.sha256) return void sendImageError(res, 404, 'IMAGE_NOT_FOUND');
         const bytes = await deps.files.read(file.path);
         if (!bytes) return void sendImageError(res, 404, 'IMAGE_NOT_FOUND');
