@@ -353,6 +353,27 @@ describe.skipIf(!enabled)('review domain on Postgres', () => {
       const stale = await setCriticality('color', 'EDITORIAL', 0);
       expect([stale.status, stale.body?.code]).toEqual([409, 'RULE_CONFLICT']);
       expect(stale.body?.currentRevision).toBe(1);
+      const [latest] = await rows(
+        `SELECT id::text AS id, created_at FROM ${A}.audit_event
+         WHERE event_type = 'CRITICALITY_OVERRIDE_SET' AND object_id = 'sub-1/color' ORDER BY id DESC LIMIT 1`
+      );
+      expect(stale.body?.conflict).toEqual({
+        latestEventId: latest!.id,
+        by: 'ana@x.com',
+        at: (latest!.created_at as Date).toISOString(),
+        changes: [{ field: 'criticality', label: null, before: null, after: 'CRITICAL' }],
+      });
+      // nothing was written by the refused save
+      expect(
+        (
+          await rows(
+            `SELECT criticality, revision FROM ${A}.attribute_criticality_override WHERE attribute_id = 'color'`
+          )
+        )[0]
+      ).toEqual({
+        criticality: 'CRITICAL',
+        revision: 1,
+      });
     });
 
     it('clears an override with null and goes back to the default', async () => {
@@ -429,16 +450,27 @@ describe.skipIf(!enabled)('review domain on Postgres', () => {
       expect(refused.body?.code).toBe('EVIDENCE_MISSING');
     });
 
-    it('answers 409 with conflict.latestEventId when a concurrent edit loses', async () => {
+    it('serializes two simultaneous edits of one attribute: both succeed, the later replaces the earlier', async () => {
+      // The edit endpoint has no expected-version field: both writers take the product's advisory lock in turn, so
+      // neither sees a conflict (the OVERRIDE_CONFLICT 409 is only reachable by a writer outside that lock).
       const ean = await product({ attributes: [{ code: 'material' }] });
       const replies = await Promise.all([
         override(ean, 'material', { value: 'a' }),
         override(ean, 'material', { value: 'b' }),
       ]);
-      for (const reply of replies.filter((r) => r.status === 409)) {
-        expect(reply.body?.code).toBe('OVERRIDE_CONFLICT');
-        expect(reply.body?.conflict?.latestEventId).toMatch(/^\d+$/);
-      }
+      expect(replies.map((reply) => reply.status)).toEqual([201, 201]);
+      const active = await rows(`SELECT value FROM ${A}.attribute_override WHERE product_ean = $1 AND active`, [ean]);
+      expect(active).toHaveLength(1);
+      const trail = await rows(
+        `SELECT before_value, after_value FROM ${A}.audit_event
+         WHERE product_ean = $1 AND event_type = 'ATTRIBUTE_OVERRIDDEN' ORDER BY id`,
+        [ean]
+      );
+      // the second writer saw the first one's value as the one it replaced, and the survivor is the last written
+      expect(trail).toHaveLength(2);
+      expect(trail[0]!.before_value).toBeNull(); // no earlier edit: before is the previous edit, not the AI value
+      expect(trail[1]!.before_value).toBe(trail[0]!.after_value);
+      expect(active[0]!.value).toBe(trail[1]!.after_value);
     });
   });
 
@@ -672,6 +704,44 @@ describe.skipIf(!enabled)('review domain on Postgres', () => {
     });
   });
 
+  describe('CLEARED and the verified-by-rule threshold (QA regression)', () => {
+    const critical = (confidence: number) => ({
+      attributes: [{ code: 'weight', value: '1 kg', confidence, evidence: ['https://e.example/w'] }],
+    });
+
+    it('blocks the approval of a CRITICAL attribute whose check was cleared, in the bundle and the approval alike', async () => {
+      const ean = await product(critical(0.2));
+      await check(ean, 'weight', { state: 'ACCEPTED', expectedEventId: null });
+      await check(ean, 'weight', { state: 'CLEARED', expectedEventId: await lastEvent(ean) });
+      const shown = await bundle(ean);
+      expect(attrOf(shown, 'weight').checkState).toBe('CLEARED');
+      expect(shown.body?.blockers?.map((b) => `${b.code}:${b.target.key}`)).toEqual(['ATTRIBUTE_TO_CHECK:weight']);
+      const refused = await decide(ean, 'APPROVED');
+      expect([refused.status, refused.body?.code]).toEqual([409, 'BLOCKED']);
+      expect(refused.body?.blockers?.map((b) => b.code)).toEqual(['ATTRIBUTE_TO_CHECK']);
+      expect(await statusOf(ean)).toBeUndefined();
+      await check(ean, 'weight', { state: 'ACCEPTED', expectedEventId: await lastEvent(ean) });
+      expect((await decide(ean, 'APPROVED')).status).toBe(200);
+    });
+
+    it('a CLEARED check blocks even when the confidence alone would verify the value', async () => {
+      const ean = await product(critical(0.95));
+      await check(ean, 'weight', { state: 'CLEARED', expectedEventId: null });
+      expect((await decide(ean, 'APPROVED')).body?.code).toBe('BLOCKED');
+    });
+
+    it('0.69 is below the threshold (to check, blocked); 0.70 is verified by rule (approvable)', async () => {
+      const below = await product(critical(0.69));
+      expect(attrOf(await bundle(below), 'weight').checkState).toBe('TO_CHECK');
+      expect((await decide(below, 'APPROVED')).body?.blockers?.map((b) => b.code)).toEqual(['ATTRIBUTE_TO_CHECK']);
+      const at = await product(critical(0.7));
+      const shown = await bundle(at);
+      expect(attrOf(shown, 'weight').checkState).toBe('VERIFIED_BY_RULE');
+      expect(shown.body?.blockers).toEqual([]);
+      expect((await decide(at, 'APPROVED')).status).toBe(200);
+    });
+  });
+
   describe('GET /api/products/:ean/review (the bundle)', () => {
     it('answers 400 for a malformed GTIN', async () => {
       expect((await bundle('12ab')).body?.code).toBe('INVALID_EAN');
@@ -816,6 +886,31 @@ describe.skipIf(!enabled)('review domain on Postgres', () => {
       expect(resumed.body?.resume).toMatchObject({ ean: b, position: 2, total: 2 });
       // someone else resumes at the first of the queue, not at B
       expect((await summary(BIA)).body?.resume).toMatchObject({ ean: a });
+    });
+
+    it('resumes at the only product when exactly one is pending', async () => {
+      await pool.query(`TRUNCATE ${V}.products, ${R}.product_enrichment, ${R}.product_attribute`);
+      const only = await product({ title: 'Only product', attributes: [{ code: 'material' }] });
+      const reply = await summary();
+      expect(reply.body).toEqual({ total: 1, resume: { ean: only, title: 'Only product', position: 1, total: 1 } });
+    });
+
+    it('counts more than two pending products and keeps the catalog position of the one resumed', async () => {
+      await pool.query(`TRUNCATE ${V}.products, ${R}.product_enrichment, ${R}.product_attribute`);
+      const plain = [{ code: 'material' }];
+      const d = await product({ title: 'D product', attributes: plain });
+      const a = await product({ title: 'A product', attributes: plain });
+      await product({ title: 'C product', attributes: plain });
+      await product({ title: 'B product', attributes: plain });
+      expect((await summary(BIA)).body).toEqual({
+        total: 4,
+        resume: { ean: a, title: 'A product', position: 1, total: 4 },
+      });
+      await override(d, 'material', { value: 'steel' });
+      expect((await summary()).body).toEqual({
+        total: 4,
+        resume: { ean: d, title: 'D product', position: 4, total: 4 },
+      });
     });
 
     it('answers an empty queue with total 0 and no resume', async () => {

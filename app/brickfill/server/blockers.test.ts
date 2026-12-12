@@ -43,6 +43,13 @@ describe('blockersOf (what stops an approval, one pure function over the facts)'
     });
   });
 
+  it('treats a CLEARED check of a CRITICAL attribute as unchecked: it still blocks', () => {
+    const cleared = attribute({ criticality: 'CRITICAL', checkState: 'CLEARED' });
+    expect(blockersOf(facts({ attributes: [cleared] })).map((b) => `${b.code}:${b.target.key}`)).toEqual([
+      'ATTRIBUTE_TO_CHECK:weight',
+    ]);
+  });
+
   it('does not block a CRITICAL attribute a person accepted or edited, nor a STANDARD one left unchecked', () => {
     const accepted = attribute({ criticality: 'CRITICAL', checkState: 'ACCEPTED' });
     const edited = attribute({ code: 'w2', criticality: 'CRITICAL', checkState: 'EDITED' });
