@@ -1,0 +1,67 @@
+import type { Application } from 'express';
+import { readAppSchema, readTimezone } from '../app-config';
+import type { Authz } from '../authz';
+import { budgetView, productsToday, recordBudgetAlert } from '../authz/usage';
+import { sendError } from '../http-errors';
+import { reviewer } from '../identity';
+import type { LockingPool, Queryable } from '../lakebase-lock';
+
+interface AppKitWithLakebase {
+  lakebase: Queryable & { pool: LockingPool };
+  server: { extend(fn: (app: Application) => void): void };
+}
+
+export interface MeOptions {
+  env?: NodeJS.ProcessEnv;
+  now?: () => Date;
+}
+
+/**
+ * GET /api/me (design 4.13): who the signed-in person is to the app: roles, capabilities, their daily limit and what
+ * they used today, the monthly budget and `setup.rulesEditingClosed` (true while nobody can edit rules, so the screens
+ * can say how to set `app_admins`). Any signed-in person, including a deactivated one (roles are then empty).
+ */
+export function setupMeRoutes(appkit: AppKitWithLakebase, authz: Authz, options: MeOptions = {}): void {
+  const env = options.env ?? process.env;
+  const now = options.now ?? (() => new Date());
+  const S = readAppSchema(env).sql;
+  const timezone = readTimezone(env);
+
+  appkit.server.extend((app) => {
+    app.get('/api/me', async (req, res) => {
+      const user = reviewer(req, env);
+      if (!user) return sendError(res, 401, 'UNIDENTIFIED_USER');
+      try {
+        const [access, limits, closed] = await Promise.all([
+          authz.access(user.email),
+          authz.limits(),
+          authz.rulesEditingClosed(),
+        ]);
+        const when = now();
+        const [usedToday, budget] = await Promise.all([
+          productsToday(appkit.lakebase, S, user.email, timezone, when),
+          budgetView(appkit.lakebase, S, limits, timezone, when),
+        ]);
+        await recordBudgetAlert(appkit.lakebase.pool, S, budget).catch((error) =>
+          console.error('[me] budget alert failed', (error as Error).message)
+        );
+        res.json({
+          email: user.email,
+          roles: access.roles,
+          capabilities: access.capabilities,
+          limits: { dailyProducts: access.dailyProductLimit ?? limits.defaultDailyProductLimit, usedToday },
+          budget: {
+            monthly: budget.monthly,
+            used: budget.used,
+            alertPercent: budget.alertPercent,
+            alert: budget.alert,
+          },
+          setup: { rulesEditingClosed: closed },
+        });
+      } catch (error) {
+        console.error('[me] failed', (error as Error).message);
+        sendError(res, 500, 'ME_LOAD_FAILED');
+      }
+    });
+  });
+}

@@ -94,8 +94,14 @@ variables:
     description: Optional market pack (BR, ES, MX, US); none = no market-specific rules
     default: none
   settings_editors:
-    description: Comma-separated e-mails allowed to change Settings; none = every app user (changes are always audited)
+    description: Comma-separated e-mails that become Rules editors (who may change Settings) on the first start; none = nobody, and nobody can edit rules until an administrator is configured (app_admins). Changes are always audited
     default: none
+  app_admins:
+    description: Comma-separated e-mails that become administrators (team, limits, budget, audit export) on the first start; none = nobody. Needed to edit rules in a new deployment; afterwards manage the team in the app
+    default: none
+  timezone_id:
+    description: Time zone (IANA name) of the app's "today" and month for the daily product limit and the monthly credit budget
+    default: UTC
   agent_instructions_editors:
     description: Comma-separated e-mails allowed to change the agent instructions; none = settings_editors (and nobody when both are none)
     default: none
@@ -168,6 +174,10 @@ resources:
             value: ${var.market}
           - name: SETTINGS_EDITORS
             value: ${var.settings_editors}
+          - name: APP_ADMINS
+            value: ${var.app_admins}
+          - name: TIMEZONE_ID
+            value: ${var.timezone_id}
           - name: AGENT_INSTRUCTIONS_EDITORS
             value: ${var.agent_instructions_editors}
           - name: CATEGORY_TEMPLATES_SEED
@@ -252,4 +262,5 @@ targets:
       # content_language: en
       # market: US
       # settings_editors: catalog-lead@example.com
+      # app_admins: catalog-admin@example.com
       # brand_customer_name: <customer>

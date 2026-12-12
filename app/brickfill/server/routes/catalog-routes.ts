@@ -2,6 +2,7 @@ import type { Application, Request } from 'express';
 import { z } from 'zod';
 import { readAppSchema } from '../app-config';
 import { ERROR_MESSAGES, isErrorCode, sendError } from '../http-errors';
+import { requireCapability } from '../authz';
 import { reviewer } from '../identity';
 import { type LockingPool, type Queryable, withLock } from '../lakebase-lock';
 import { readResultsSchema } from '../lakebase-queries';
@@ -272,6 +273,8 @@ export async function setupCatalogRoutes(appkit: AppKitWithLakebase, manualEvide
     }
   }
 
+  const mayAct = requireCapability('review.act');
+  const mayDecide = requireCapability('review.decide');
   appkit.server.extend((app) => {
     app.get('/api/products/:ean/review-state', async (req, res) => {
       const ean = ProductEan.safeParse(req.params.ean);
@@ -335,7 +338,7 @@ export async function setupCatalogRoutes(appkit: AppKitWithLakebase, manualEvide
       }
     });
 
-    app.put('/api/products/:ean/review', async (req, res) => {
+    app.put('/api/products/:ean/review', mayDecide, async (req, res) => {
       const ean = ProductEan.safeParse(req.params.ean);
       const body = ReviewBody.safeParse(req.body);
       if (!ean.success || !body.success) {
@@ -388,7 +391,7 @@ export async function setupCatalogRoutes(appkit: AppKitWithLakebase, manualEvide
       }
     });
 
-    app.post('/api/products/:ean/attribute-overrides', async (req, res) => {
+    app.post('/api/products/:ean/attribute-overrides', mayAct, async (req, res) => {
       const ean = ProductEan.safeParse(req.params.ean);
       const body = AttributeOverrideBody.safeParse(req.body);
       if (!ean.success || !body.success) {
@@ -465,7 +468,7 @@ export async function setupCatalogRoutes(appkit: AppKitWithLakebase, manualEvide
       }
     });
 
-    app.delete('/api/products/:ean/attribute-overrides/:attributeCode', async (req, res) => {
+    app.delete('/api/products/:ean/attribute-overrides/:attributeCode', mayAct, async (req, res) => {
       const ean = ProductEan.safeParse(req.params.ean);
       const attributeCode = AttributeCode.safeParse(req.params.attributeCode);
       if (!ean.success || !attributeCode.success) {
@@ -517,7 +520,7 @@ export async function setupCatalogRoutes(appkit: AppKitWithLakebase, manualEvide
 
     // Step 1 of attaching a screenshot: the raw image is validated by its bytes and stored at a server-generated,
     // content-addressed path. The returned path is then referenced by an evidence or an edit.
-    app.post('/api/products/:ean/attributes/:attributeCode/evidence-files', async (req, res) => {
+    app.post('/api/products/:ean/attributes/:attributeCode/evidence-files', mayAct, async (req, res) => {
       const ean = ProductEan.safeParse(req.params.ean);
       const attributeCode = AttributeCode.safeParse(req.params.attributeCode);
       if (!ean.success || !attributeCode.success || !manualEvidenceRoot) {
@@ -555,7 +558,7 @@ export async function setupCatalogRoutes(appkit: AppKitWithLakebase, manualEvide
     });
 
     // Attach manual evidence to the current value of an attribute (the active edit, or the AI value).
-    app.post('/api/products/:ean/attributes/:attributeCode/evidence', async (req, res) => {
+    app.post('/api/products/:ean/attributes/:attributeCode/evidence', mayAct, async (req, res) => {
       const ean = ProductEan.safeParse(req.params.ean);
       const attributeCode = AttributeCode.safeParse(req.params.attributeCode);
       const body = AttributeEvidenceBody.safeParse(req.body);
@@ -643,7 +646,7 @@ export async function setupCatalogRoutes(appkit: AppKitWithLakebase, manualEvide
     });
 
     // Remove (deactivate) manual evidence; the file and the row stay for the audit trail.
-    app.delete('/api/products/:ean/attributes/:attributeCode/evidence/:evidenceId', async (req, res) => {
+    app.delete('/api/products/:ean/attributes/:attributeCode/evidence/:evidenceId', mayAct, async (req, res) => {
       const ean = ProductEan.safeParse(req.params.ean);
       const attributeCode = AttributeCode.safeParse(req.params.attributeCode);
       const evidenceId = EvidenceId.safeParse(req.params.evidenceId);

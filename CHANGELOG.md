@@ -7,6 +7,13 @@ versions the canonical data contract separately.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking: rules editing is closed until an administrator is configured.** Roles (reviewer, requester, rules
+  editor, administrator) now decide who may do what. An empty `settings_editors` no longer means every app user: set
+  the new bundle variable `app_admins` (and `settings_editors` / `agent_instructions_editors` for rules editors),
+  which seed the team on the first start; people not in the team keep reviewing and requesting enrichment.
+
 ## [0.4.1] - 2026-12-10
 
 ### Fixed

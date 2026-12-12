@@ -57,5 +57,14 @@
   "ENRICHMENT_IN_PROGRESS": "Um destes produtos já está sendo enriquecido. Aguarde essa execução terminar.",
   "ENRICHMENT_START_FAILED": "Não foi possível iniciar o job de enriquecimento. Verifique se o app pode executá-lo (bundle run grant_access) e tente de novo.",
   "ENRICHMENT_LOAD_FAILED": "Não foi possível carregar as solicitações de enriquecimento.",
-  "INVALID_RESPONSE": "O servidor enviou uma resposta que o app não consegue ler. Recarregue a página; se continuar, o app pode estar sendo atualizado."
+  "INVALID_RESPONSE": "O servidor enviou uma resposta que o app não consegue ler. Recarregue a página; se continuar, o app pode estar sendo atualizado.",
+  "FORBIDDEN": "Seu perfil não permite esta ação. Fale com um administrador.",
+  "AUTHZ_UNAVAILABLE": "Não foi possível verificar suas permissões. Tente de novo em instantes.",
+  "INVALID_TEAM": "Os dados da equipe não são válidos.",
+  "LAST_ADMIN": "É preciso haver pelo menos um administrador ativo. Torne outra pessoa administradora antes.",
+  "TEAM_VERSION_CONFLICT": "Outra pessoa alterou estes limites. Recarregue e tente de novo.",
+  "TEAM_LOAD_FAILED": "Não foi possível carregar a equipe.",
+  "TEAM_SAVE_FAILED": "Não foi possível salvar a equipe.",
+  "BUDGET_LOAD_FAILED": "Não foi possível carregar o orçamento.",
+  "ME_LOAD_FAILED": "Não foi possível carregar seu perfil."
 }

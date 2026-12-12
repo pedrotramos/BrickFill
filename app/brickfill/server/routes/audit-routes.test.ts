@@ -24,21 +24,24 @@ const eventRow = (n: number) => ({
 });
 
 /**
- * A fake database: `team_member` exists with ana.admin as ADMIN unless told otherwise; event_log answers with
- * `events` rows (cut to the query's LIMIT).
+ * A fake database: `team_member` has ana.admin as ADMIN unless told otherwise (anyone else gets the default roles);
+ * event_log answers with `events` rows (cut to the query's LIMIT).
  */
-function fakeDb(options: { events?: number; teamTable?: boolean; admins?: string[]; fail?: boolean } = {}) {
-  const { events = 3, teamTable = true, admins = ['ana.admin@example.com'], fail = false } = options;
+function fakeDb(options: { events?: number; admins?: string[]; fail?: boolean } = {}) {
+  const { events = 3, admins = ['ana.admin@example.com'], fail = false } = options;
   const queries: { text: string; params: unknown[] }[] = [];
   return {
     queries,
     async query(text: string, params: unknown[] = []) {
       queries.push({ text, params });
       if (fail) throw new Error('connection refused');
-      if (/to_regclass/.test(text)) return { rows: [{ exists: teamTable }] };
+      if (/has_editor/.test(text)) return { rows: [{ has_editor: true }] };
+      if (/app_limit/.test(text)) return { rows: [] };
       if (/team_member/.test(text)) {
         const email = String(params[0]);
-        return { rows: admins.includes(email) ? [{ found: 1 }] : [] };
+        return {
+          rows: admins.includes(email) ? [{ roles: ['ADMIN'], active: true, daily_product_limit: null }] : [],
+        };
       }
       if (/count\(\*\)/.test(text)) return { rows: [{ n: Math.min(events, Number(params[params.length - 1])) }] };
       if (/event_log/.test(text)) {
@@ -106,20 +109,16 @@ describe('GET /api/audit/export', () => {
     expect(db.queries.filter((q) => /event_log/.test(q.text))).toHaveLength(0);
   });
 
-  it('is closed when the team table does not exist yet (no one is ADMIN before BE-4)', async () => {
-    const reply = await mount(fakeDb({ teamTable: false }))('/api/audit/export', { format: 'csv' }, ADMIN);
-    expect(reply.status).toBe(403);
-  });
-
-  it('is closed when the role lookup fails', async () => {
+  it('is closed when the role lookup fails (503, never allowed)', async () => {
     const reply = await mount(fakeDb({ fail: true }))('/api/audit/export', { format: 'csv' }, ADMIN);
-    expect(reply.status).toBe(403);
+    expect(reply.status).toBe(503);
+    expect(reply.body?.code).toBe('AUTHZ_UNAVAILABLE');
   });
 
   it('looks the admin up by the lower-cased e-mail', async () => {
     const db = fakeDb();
     await mount(db)('/api/audit/export', { format: 'csv' }, ADMIN);
-    const lookup = db.queries.find((q) => /team_member/.test(q.text) && !/to_regclass/.test(q.text));
+    const lookup = db.queries.find((q) => /FROM .*team_member WHERE email/.test(q.text));
     expect(lookup?.params[0]).toBe('ana.admin@example.com');
   });
 

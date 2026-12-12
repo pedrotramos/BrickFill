@@ -377,21 +377,17 @@ describe.skipIf(!enabled)('unified event log on Postgres', () => {
   });
 
   describe('GET /api/audit/export', () => {
-    it('is refused while team_member does not exist', async () => {
+    it('is refused to a signed-in person who is not in the team', async () => {
       expect((await call()('/api/audit/export', { format: 'csv' }, ADMIN_HEADERS)).status).toBe(403);
     });
 
     describe('with a team', () => {
       beforeAll(async () => {
-        // TEST ONLY: team_member in the shape of design 4.2 (BE-4 ships the real one)
+        // the real tables of migration 020_team
         await pool.query(
-          `CREATE TABLE ${A}.team_member (email TEXT PRIMARY KEY CHECK (email = lower(email)), roles TEXT[] NOT NULL,
-             active BOOLEAN NOT NULL DEFAULT TRUE)`
-        );
-        await pool.query(
-          `INSERT INTO ${A}.team_member (email, roles, active) VALUES
-             ('ana.admin@example.com', '{ADMIN}', TRUE), ('rita@example.com', '{REVIEWER}', TRUE),
-             ('old.admin@example.com', '{ADMIN}', FALSE)`
+          `INSERT INTO ${A}.team_member (email, roles, active, updated_by) VALUES
+             ('ana.admin@example.com', '{ADMIN}', TRUE, 'test'), ('rita@example.com', '{REVIEWER}', TRUE, 'test'),
+             ('old.admin@example.com', '{ADMIN}', FALSE, 'test')`
         );
       });
 

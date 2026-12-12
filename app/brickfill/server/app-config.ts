@@ -47,7 +47,7 @@ export function readSettingsDefaults(env: NodeJS.ProcessEnv = process.env): Sett
   };
 }
 
-/** E-mails allowed to change Settings (comma-separated). Unset means every app user; changes are audited either way. */
+/** The SETTINGS_EDITORS variable (comma-separated). Since 1.0 it only seeds RULES_EDITOR members: see bootstrapMembers. */
 export function readSettingsEditors(env: NodeJS.ProcessEnv = process.env): Set<string> {
   return new Set(
     (optional(env.SETTINGS_EDITORS) ?? '')
@@ -69,6 +69,55 @@ export function readInstructionEditors(env: NodeJS.ProcessEnv = process.env): Se
       .filter(Boolean)
   );
   return own.size ? own : readSettingsEditors(env);
+}
+
+const EMAIL_LIST_ITEM = /^[^\s@,]+@[^\s@,]+$/;
+
+function emailList(value: string | undefined): string[] {
+  return (optional(value) ?? '')
+    .split(',')
+    .map((item) => item.trim().toLowerCase())
+    .filter((item) => item.length <= 254 && EMAIL_LIST_ITEM.test(item));
+}
+
+/** E-mails that become ADMIN on the first start (comma-separated APP_ADMINS; `none` or unset = nobody). */
+export function readAppAdmins(env: NodeJS.ProcessEnv = process.env): Set<string> {
+  return new Set(emailList(env.APP_ADMINS));
+}
+
+export interface BootstrapMember {
+  email: string;
+  roles: ('RULES_EDITOR' | 'ADMIN')[];
+}
+
+/**
+ * Who the deployment variables make a team member on the first start (design 4.2): SETTINGS_EDITORS and
+ * AGENT_INSTRUCTIONS_EDITORS become RULES_EDITOR, APP_ADMINS becomes ADMIN; one entry per person, sorted by e-mail.
+ */
+export function bootstrapMembers(env: NodeJS.ProcessEnv = process.env): BootstrapMember[] {
+  const roles = new Map<string, Set<BootstrapMember['roles'][number]>>();
+  const add = (email: string, role: BootstrapMember['roles'][number]) => {
+    const held = roles.get(email) ?? new Set<BootstrapMember['roles'][number]>();
+    roles.set(email, held.add(role));
+  };
+  for (const email of emailList(env.SETTINGS_EDITORS)) add(email, 'RULES_EDITOR');
+  for (const email of emailList(env.AGENT_INSTRUCTIONS_EDITORS)) add(email, 'RULES_EDITOR');
+  for (const email of readAppAdmins(env)) add(email, 'ADMIN');
+  return [...roles.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([email, set]) => ({ email, roles: (['RULES_EDITOR', 'ADMIN'] as const).filter((role) => set.has(role)) }));
+}
+
+/** Time zone of the workspace (TIMEZONE_ID, as the jobs' `timezone_id`): the "today" and the month of the limits. */
+export function readTimezone(env: NodeJS.ProcessEnv = process.env): string {
+  const zone = optional(env.TIMEZONE_ID);
+  if (!zone) return 'UTC';
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: zone });
+    return zone;
+  } catch {
+    return 'UTC';
+  }
 }
 
 export interface PublicConfig {

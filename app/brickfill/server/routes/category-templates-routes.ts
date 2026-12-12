@@ -2,7 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Application } from 'express';
 import { z } from 'zod';
-import { readAppSchema, readSettingsEditors } from '../app-config';
+import { readAppSchema } from '../app-config';
+import { can, requireCapability } from '../authz';
 import { seedFileName, TemplateId, templateManifest, templateSchemas, templateState } from '../category-templates';
 import { loadContentManifest } from '../content-manifest';
 import { sendError } from '../http-errors';
@@ -60,9 +61,6 @@ export async function setupCategoryTemplateRoutes(appkit: AppKitWithLakebase) {
   const { name: schemaName, sql: S } = readAppSchema();
   const manifest = loadContentManifest();
   const { Body, Seed } = templateSchemas(manifest);
-  const editors = readSettingsEditors();
-  const canEdit = (user: Reviewer | undefined) =>
-    user !== undefined && (editors.size === 0 || editors.has(user.email.toLowerCase()));
   // the settings lock: a template and a category override are read together by the job
   const lockKey = `${schemaName}.settings`;
 
@@ -122,6 +120,7 @@ export async function setupCategoryTemplateRoutes(appkit: AppKitWithLakebase) {
     if (inserted) console.log(`Loaded ${inserted} category templates from ${file}`);
   }
 
+  const mayEditRules = requireCapability('rules.edit', { forbiddenCode: 'SETTINGS_FORBIDDEN' });
   appkit.server.extend((app) => {
     app.get('/api/category-templates', async (req, res) => {
       try {
@@ -134,7 +133,7 @@ export async function setupCategoryTemplateRoutes(appkit: AppKitWithLakebase) {
         res.json({
           templates: templates.rows.map(categoryTemplate),
           manifest: templateManifest(manifest),
-          canEdit: canEdit(reviewer(req)),
+          canEdit: await can(req, 'rules.edit'),
           history: history.rows.map(settingsEvent),
         });
       } catch (error) {
@@ -143,14 +142,10 @@ export async function setupCategoryTemplateRoutes(appkit: AppKitWithLakebase) {
       }
     });
 
-    app.put('/api/category-templates/:id', async (req, res) => {
+    app.put('/api/category-templates/:id', mayEditRules, async (req, res) => {
       const user = reviewer(req);
       if (!user) {
         sendError(res, 401, 'UNIDENTIFIED_USER');
-        return;
-      }
-      if (!canEdit(user)) {
-        sendError(res, 403, 'SETTINGS_FORBIDDEN');
         return;
       }
       const id = TemplateId.safeParse(req.params.id);

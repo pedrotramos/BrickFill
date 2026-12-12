@@ -26,6 +26,28 @@ const describeReport = (report: LayerReport[]) =>
     )
     .join('; ');
 
+async function seedOnce(config: FixtureConfig, env: NodeJS.ProcessEnv, reset: boolean): Promise<LayerReport[]> {
+  const pool = new pg.Pool({ ...config.pool, ssl: false, max: 2 });
+  try {
+    return await seedFixture(pool, { schemas: schemas(env), profile: config.profile, reset });
+  } finally {
+    await pool.end();
+  }
+}
+
+/**
+ * The second seed pass of a start: the schema migrations have just created the tables the extension layers (team,
+ * workflow, ...) write to, so they apply now instead of on the next start. Layers already recorded are left alone.
+ */
+export async function seedAfterMigrations(
+  config: FixtureConfig,
+  env: NodeJS.ProcessEnv = process.env
+): Promise<LayerReport[]> {
+  const report = await seedOnce(config, env, false);
+  console.log(`[fixture] seed after migrations: ${describeReport(report)}`);
+  return report;
+}
+
 /**
  * Fixture mode start-up, called by server.ts before any route exists: seeds the local Postgres (idempotent, layered)
  * and installs the dev identity switch and GET /api/me. Throws on a database that cannot be reached, with the way
