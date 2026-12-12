@@ -108,20 +108,31 @@ function capabilitiesOnce(): Promise<string[]> {
 /* ---- read ahead: the next product's bundle is asked for after a second on this one ---- */
 
 const PREFETCH_TTL_MILLISECONDS = 15_000;
-const prefetched = new Map<string, { at: number; bundle: Promise<ReviewBundle> }>();
+const prefetched = new Map<string, { at: number; takenAt: number | null; bundle: Promise<ReviewBundle> }>();
+/** A read-ahead that was just used answers once more for this long: a double effect (development) must not read twice. */
+const TAKEN_GRACE_MILLISECONDS = 2_000;
 
 function prefetchProduct(ean: string) {
   const entry = prefetched.get(ean);
   if (entry && Date.now() - entry.at < PREFETCH_TTL_MILLISECONDS) return;
   const bundle = loadReviewBundle(ean);
   bundle.catch(() => prefetched.delete(ean));
-  prefetched.set(ean, { at: Date.now(), bundle });
+  prefetched.set(ean, { at: Date.now(), takenAt: null, bundle });
 }
 
 function takePrefetched(ean: string): Promise<ReviewBundle> | null {
   const entry = prefetched.get(ean);
-  prefetched.delete(ean);
-  return entry && Date.now() - entry.at < PREFETCH_TTL_MILLISECONDS ? entry.bundle : null;
+  if (!entry) return null;
+  const now = Date.now();
+  if (
+    now - entry.at >= PREFETCH_TTL_MILLISECONDS ||
+    (entry.takenAt !== null && now - entry.takenAt >= TAKEN_GRACE_MILLISECONDS)
+  ) {
+    prefetched.delete(ean);
+    return null;
+  }
+  entry.takenAt ??= now;
+  return entry.bundle;
 }
 
 /* ---- the hook ---- */
