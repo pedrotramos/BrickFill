@@ -25,7 +25,7 @@ from brickfill.agent import CatalogResearchAgent
 from brickfill.content.loader import EffectiveRules, effective_rules
 from brickfill.errors import safe_exception_message
 from brickfill.issues import make
-from brickfill.lakebase import Decision, closed_reviews_from, connect, pending_reviews
+from brickfill.lakebase import connect, pending_review_count
 from brickfill.models import (
     AttributeDefinition,
     ProductEnrichment,
@@ -261,7 +261,7 @@ def batch_size(capacity: int, pending: int, max_products: int = 0) -> int | None
     """New products for this run: the free places of the review queue, at most ``max_products``.
 
     ``capacity`` is reviewers x products per reviewer and ``pending`` the enriched products whose latest result is not
-    approved or rejected yet (``lakebase.pending_reviews``); 0 turns either limit off. ``None`` means no limit (every product not enriched yet).
+    approved or rejected yet (``lakebase.pending_review_count``); 0 turns either limit off. ``None`` means no limit (every product not enriched yet).
     """
     limits = [max(0, capacity - pending)] if capacity > 0 else []
     if max_products > 0:
@@ -278,18 +278,6 @@ def new_products_query(namespace: str, limit: int | None) -> str:
         "ORDER BY p.category_id, p.subcategory_id, p.ean"
     )
     return query if limit is None else f"{query} LIMIT {int(limit)}"
-
-
-def latest_results_query(namespace: str) -> str:
-    """The latest result of each product still in the catalog (the one the app shows), as in the product_catalog view.
-    Products removed from the source or made inactive leave ``product_input`` and the app's queue, so their old
-    results never hold places in the review queue."""
-    return (
-        "SELECT e.ean, max_by(e.run_id, e.created_at) AS run_id, max(e.created_at) AS created_at "
-        f"FROM {namespace}.product_enrichment e "
-        f"LEFT SEMI JOIN {namespace}.product_input p ON e.ean = p.ean "
-        "GROUP BY e.ean"
-    )
 
 
 @dataclass(frozen=True)
@@ -312,11 +300,9 @@ class Batch:
         return f"{queue}; batch {limit}: {len(self.seeds)} new products"
 
 
-def next_batch(namespace: str, *, capacity: int, closed: dict[str, Decision], max_products: int = 0) -> Batch:
-    """The next products to enrich: the ones never enriched, as many as fit in the review queue."""
-    results = spark.sql(latest_results_query(namespace)).collect()
-    latest = {row.ean: Decision(row.run_id, row.created_at) for row in results}
-    pending = pending_reviews(latest, closed)
+def next_batch(namespace: str, *, capacity: int, pending: int, max_products: int = 0) -> Batch:
+    """The next products to enrich: the ones never enriched, as many as fit in the review queue (``pending`` products
+    are waiting for a decision)."""
     limit = batch_size(capacity, pending, max_products)
     rows = [] if limit == 0 else spark.sql(new_products_query(namespace, limit)).collect()
     return Batch([ProductSeed(**row.asDict()) for row in rows], capacity, pending, limit)
@@ -331,6 +317,8 @@ def select_products(
     lakebase_endpoint: str = "",
     lakebase_database: str = "databricks_postgres",
     lakebase_schema: str = "brickfill_app",
+    lakebase_results_schema: str = "enrichment",
+    lakebase_serving_schema: str = "brickfill_serving",
 ) -> Batch:
     """The EANs in ``ean`` when given; otherwise the next batch that fits in the review queue.
 
@@ -338,18 +326,20 @@ def select_products(
     endpoint configured, a failed read fails the run, so content is never generated with the wrong settings;
     ``capacity`` 0 enriches every product not enriched yet (up to ``max_products``).
     """
-    closed: dict[str, Decision] = {}
+    pending = 0
     settings = SettingsSnapshot()
     if lakebase_endpoint:
         with connect(lakebase_endpoint, lakebase_database) as connection:
             settings = read_settings(connection, lakebase_schema)
             if capacity > 0 and not parse_eans(ean):
-                closed = closed_reviews_from(connection, lakebase_schema)
+                pending = pending_review_count(
+                    connection, lakebase_schema, lakebase_results_schema, lakebase_serving_schema
+                )
     elif capacity > 0 and not parse_eans(ean):
         raise ValueError("lakebase_endpoint is required to size the batch by the review queue (reviewers > 0)")
     if parse_eans(ean):
         return Batch(load_seeds(namespace, ean), listed=True, settings=settings)
-    batch = next_batch(namespace, capacity=capacity, closed=closed, max_products=max_products)
+    batch = next_batch(namespace, capacity=capacity, pending=pending, max_products=max_products)
     return Batch(batch.seeds, batch.capacity, batch.pending, batch.limit, settings=settings)
 
 
