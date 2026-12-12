@@ -17,6 +17,8 @@ const OverrideSpec = z.discriminatedUnion('type', [
     min_items: z.number().int().min(0).optional(),
     max_items: z.number().int().positive(),
     max_length: z.number().int(),
+    /** When present, the closed list every item must come from. */
+    values: z.array(z.string()).min(1).optional(),
     ...Group,
   }),
   z.object({ type: z.literal('enum'), values: z.array(z.string()).min(1), ...Group }),
@@ -67,6 +69,30 @@ export const FALLBACK_MANIFEST: ContentManifest = {
     units: { type: 'enum', values: ['metric', 'imperial'] },
     image_min_width: { type: 'integer', minimum: 100, maximum: 5000 },
     image_min_height: { type: 'integer', minimum: 100, maximum: 5000 },
+    images_enabled: { type: 'boolean' },
+    images_required: { type: 'boolean' },
+    images_min_images: { type: 'integer', minimum: 0, maximum: 20 },
+    images_max_images: { type: 'integer', minimum: 1, maximum: 20 },
+    images_recommended_min: { type: 'integer', minimum: 0, maximum: 20 },
+    images_max_candidates: { type: 'integer', minimum: 1, maximum: 30 },
+    images_reject_below: { type: 'integer', minimum: 100, maximum: 2000 },
+    images_min_side: { type: 'integer', minimum: 200, maximum: 5000 },
+    images_min_sharpness: { type: 'integer', minimum: 0, maximum: 1000 },
+    images_canvas: { type: 'integer', minimum: 600, maximum: 4000 },
+    images_aspect: { type: 'enum', values: ['1:1'] },
+    images_background: { type: 'enum', values: ['#FFFFFF', '#F5F5F5', '#FAFAFA'] },
+    images_fill_percent: { type: 'integer', minimum: 50, maximum: 100 },
+    images_format: { type: 'enum', values: ['jpeg', 'webp'] },
+    images_allow_non_white: { type: 'boolean' },
+    images_allowed_roles: {
+      type: 'string_list',
+      min_items: 1,
+      max_items: 10,
+      max_length: 20,
+      values: ['FRONT', 'BACK', 'SIDE', 'ANGLE', 'DETAIL', 'IN_USE', 'PACKAGING', 'INFOGRAPHIC', 'SIZE_CHART', 'OTHER'],
+    },
+    images_min_consistency: { type: 'integer', minimum: 0, maximum: 100 },
+    images_require_rights_cleared: { type: 'boolean' },
     title_order: { type: 'string_list', min_items: 1, max_items: 15, max_length: 40, group: 'template' },
     fact_sheet_layout: { type: 'sections', max_items: 12, max_fields: 30, max_length: 60, group: 'template' },
     fact_sheet_must_include: { type: 'string_list', max_items: 20, max_length: 60, group: 'template' },
@@ -86,6 +112,24 @@ export const FALLBACK_MANIFEST: ContentManifest = {
       units: 'metric',
       image_min_width: 1000,
       image_min_height: 1000,
+      images_enabled: true,
+      images_required: true,
+      images_min_images: 1,
+      images_max_images: 5,
+      images_recommended_min: 3,
+      images_max_candidates: 12,
+      images_reject_below: 600,
+      images_min_side: 1000,
+      images_min_sharpness: 20,
+      images_canvas: 2000,
+      images_aspect: '1:1',
+      images_background: '#FFFFFF',
+      images_fill_percent: 85,
+      images_format: 'jpeg',
+      images_allow_non_white: false,
+      images_allowed_roles: ['FRONT', 'BACK', 'SIDE', 'ANGLE', 'DETAIL', 'IN_USE'],
+      images_min_consistency: 80,
+      images_require_rights_cleared: false,
       title_order: [
         'product_type',
         'brand',
@@ -118,11 +162,13 @@ function overrideValue(spec: OverrideSpec): z.ZodType {
       return z.number().int().min(spec.minimum).max(spec.maximum);
     case 'boolean':
       return z.boolean();
-    case 'string_list':
+    case 'string_list': {
+      const item = z.string().trim().min(1).max(spec.max_length);
       return z
-        .array(z.string().trim().min(1).max(spec.max_length))
+        .array(spec.values ? item.refine((value) => spec.values!.includes(value)) : item)
         .min(spec.min_items ?? 0)
         .max(spec.max_items);
+    }
     case 'enum':
       return z.enum(spec.values as [string, ...string[]]);
     case 'sections':

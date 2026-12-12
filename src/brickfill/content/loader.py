@@ -38,6 +38,43 @@ OVERRIDE_SPECS: dict[str, dict[str, Any]] = {
     "units": {"type": "enum", "values": ["metric", "imperial"]},
     "image_min_width": {"type": "integer", "minimum": 100, "maximum": 5000},
     "image_min_height": {"type": "integer", "minimum": 100, "maximum": 5000},
+    # The images.* rules (design 4.11): collection, counts, thresholds, normalization and rights. Edited per category on the
+    # Rules screen; the app reads them through explain, the images task through the same settings resolution.
+    "images_enabled": {"type": "boolean"},
+    "images_required": {"type": "boolean"},
+    "images_min_images": {"type": "integer", "minimum": 0, "maximum": 20},
+    "images_max_images": {"type": "integer", "minimum": 1, "maximum": 20},
+    "images_recommended_min": {"type": "integer", "minimum": 0, "maximum": 20},
+    "images_max_candidates": {"type": "integer", "minimum": 1, "maximum": 30},
+    "images_reject_below": {"type": "integer", "minimum": 100, "maximum": 2000},
+    "images_min_side": {"type": "integer", "minimum": 200, "maximum": 5000},
+    "images_min_sharpness": {"type": "integer", "minimum": 0, "maximum": 1000},
+    "images_canvas": {"type": "integer", "minimum": 600, "maximum": 4000},
+    "images_aspect": {"type": "enum", "values": ["1:1"]},
+    "images_background": {"type": "enum", "values": ["#FFFFFF", "#F5F5F5", "#FAFAFA"]},
+    "images_fill_percent": {"type": "integer", "minimum": 50, "maximum": 100},
+    "images_format": {"type": "enum", "values": ["jpeg", "webp"]},
+    "images_allow_non_white": {"type": "boolean"},
+    "images_allowed_roles": {
+        "type": "string_list",
+        "min_items": 1,
+        "max_items": 10,
+        "max_length": 20,
+        "values": [
+            "FRONT",
+            "BACK",
+            "SIDE",
+            "ANGLE",
+            "DETAIL",
+            "IN_USE",
+            "PACKAGING",
+            "INFOGRAPHIC",
+            "SIZE_CHART",
+            "OTHER",
+        ],
+    },
+    "images_min_consistency": {"type": "integer", "minimum": 0, "maximum": 100},
+    "images_require_rights_cleared": {"type": "boolean"},
     # Category templates: title formula, fact-sheet structure and required/optional facts. Tokens, sections and
     # labels are semantic keys of the profile (brand, model, key_features...) or names in the content language.
     # "group": "template" keys are edited on the app's Category templates screen, not on Settings.
@@ -66,6 +103,24 @@ _OVERRIDE_TARGETS: dict[str, tuple[str | None, str]] = {
     "units": (None, "units"),
     "image_min_width": ("images", "min_width"),
     "image_min_height": ("images", "min_height"),
+    "images_enabled": ("images", "enabled"),
+    "images_required": ("images", "required"),
+    "images_min_images": ("images", "min_images"),
+    "images_max_images": ("images", "max_images"),
+    "images_recommended_min": ("images", "recommended_min"),
+    "images_max_candidates": ("images", "max_candidates"),
+    "images_reject_below": ("images", "reject_below"),
+    "images_min_side": ("images", "min_side"),
+    "images_min_sharpness": ("images", "min_sharpness"),
+    "images_canvas": ("images", "canvas"),
+    "images_aspect": ("images", "aspect"),
+    "images_background": ("images", "background"),
+    "images_fill_percent": ("images", "fill_percent"),
+    "images_format": ("images", "format"),
+    "images_allow_non_white": ("images", "allow_non_white"),
+    "images_allowed_roles": ("images", "allowed_roles"),
+    "images_min_consistency": ("images", "min_consistency"),
+    "images_require_rights_cleared": ("images", "require_rights_cleared"),
     "title_order": ("title", "order"),
     "fact_sheet_layout": ("fact_sheet", "layout"),
     "fact_sheet_must_include": ("fact_sheet", "must_include"),
@@ -136,6 +191,8 @@ def validate_overrides(overrides: dict[str, Any] | None) -> dict[str, Any]:
             if len(value) > spec["max_items"] or any(len(item) > spec["max_length"] for item in value):
                 raise ValueError(f"Override {key!r} accepts at most {spec['max_items']} items")
             value = list(dict.fromkeys(item.strip() for item in value if item.strip()))
+            if "values" in spec and not set(value) <= set(spec["values"]):
+                raise ValueError(f"Override {key!r} accepts only {spec['values']}")
             if len(value) < spec.get("min_items", 0):
                 raise ValueError(f"Override {key!r} needs at least {spec['min_items']} item")
         elif kind == "sections":

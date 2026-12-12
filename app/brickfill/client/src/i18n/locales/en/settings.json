@@ -99,6 +99,78 @@
     "image_min_height": {
       "label": "Image: minimum height",
       "help": "Pixels."
+    },
+    "images_enabled": {
+      "label": "Images: collect",
+      "help": "Look for product pictures when a product is enriched."
+    },
+    "images_required": {
+      "label": "Images: required",
+      "help": "The product needs pictures before it can be approved."
+    },
+    "images_min_images": {
+      "label": "Images: minimum",
+      "help": "Fewest pictures in the set (when required)."
+    },
+    "images_max_images": {
+      "label": "Images: maximum",
+      "help": "Most pictures in the set."
+    },
+    "images_recommended_min": {
+      "label": "Images: recommended minimum",
+      "help": "Fewest pictures the screen recommends."
+    },
+    "images_max_candidates": {
+      "label": "Images: candidates to check",
+      "help": "Most pictures downloaded and scored per product."
+    },
+    "images_reject_below": {
+      "label": "Images: reject below",
+      "help": "Pixels on the short side; smaller pictures are turned down."
+    },
+    "images_min_side": {
+      "label": "Images: minimum side",
+      "help": "Pixels on the short side; smaller pictures need a check."
+    },
+    "images_min_sharpness": {
+      "label": "Images: minimum sharpness",
+      "help": "Blurrier pictures need a check."
+    },
+    "images_canvas": {
+      "label": "Images: canvas size",
+      "help": "Side of the square published picture, in pixels."
+    },
+    "images_aspect": {
+      "label": "Images: aspect ratio",
+      "help": "Shape of the published picture."
+    },
+    "images_background": {
+      "label": "Images: background colour",
+      "help": "Flat colour behind the product."
+    },
+    "images_fill_percent": {
+      "label": "Images: product size",
+      "help": "Percent of the canvas the product fills."
+    },
+    "images_format": {
+      "label": "Images: file format",
+      "help": "Format of the published picture."
+    },
+    "images_allow_non_white": {
+      "label": "Images: allow other backgrounds",
+      "help": "Keep pictures whose background cannot be made white."
+    },
+    "images_allowed_roles": {
+      "label": "Images: allowed views",
+      "help": "Kinds of picture that may be in the set."
+    },
+    "images_min_consistency": {
+      "label": "Images: minimum consistency",
+      "help": "0 to 100; how alike the pictures of a set must look."
+    },
+    "images_require_rights_cleared": {
+      "label": "Images: rights must be cleared",
+      "help": "Every picture in the set needs its rights cleared to approve."
     }
   },
   "categories": {

@@ -87,6 +87,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -210,6 +307,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -339,6 +533,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -462,6 +753,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -591,6 +979,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -714,6 +1199,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -843,6 +1425,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -966,6 +1645,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -1095,6 +1871,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -1218,6 +2091,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -1347,6 +2317,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -1470,6 +2537,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -1609,6 +2773,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -1742,6 +3003,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -1881,6 +3239,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -2014,6 +3469,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -2153,6 +3705,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -2286,6 +3935,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -2425,6 +4171,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -2558,6 +4401,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -2697,6 +4637,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -2830,6 +4867,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -2969,6 +5103,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -3102,6 +5333,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -3360,6 +5688,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -3611,6 +6036,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -3869,6 +6391,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -4121,6 +6740,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -4379,6 +7095,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -4631,6 +7444,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -4889,6 +7799,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "brand",
@@ -5136,6 +8143,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -5389,6 +8493,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "brand",
@@ -5636,6 +8837,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -5894,6 +9192,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -6145,6 +9540,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -6459,6 +9951,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -6766,6 +10355,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -7080,6 +10766,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -7388,6 +11171,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -7702,6 +11582,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -8010,6 +11987,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -8324,6 +12398,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "brand",
@@ -8627,6 +12798,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -8936,6 +13204,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "model",
@@ -9238,6 +13603,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -9552,6 +14014,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -9862,6 +14421,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -10070,6 +14726,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -10274,6 +15027,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -10485,6 +15335,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "model"
@@ -10683,6 +15630,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -10894,6 +15938,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -11099,6 +16240,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -11310,6 +16548,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -11515,6 +16850,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -11726,6 +17158,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -11931,6 +17460,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -12142,6 +17768,103 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "title_order": {
             "value": [
               "product_type",
@@ -12346,6 +18069,103 @@
           },
           "image_min_height": {
             "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_enabled": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_required": {
+            "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_images": {
+            "value": 1,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_images": {
+            "value": 5,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_recommended_min": {
+            "value": 3,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_max_candidates": {
+            "value": 12,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_reject_below": {
+            "value": 600,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_side": {
+            "value": 1000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_sharpness": {
+            "value": 20,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_canvas": {
+            "value": 2000,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_aspect": {
+            "value": "1:1",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_background": {
+            "value": "#FFFFFF",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_fill_percent": {
+            "value": 85,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_format": {
+            "value": "jpeg",
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allow_non_white": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_allowed_roles": {
+            "value": [
+              "FRONT",
+              "BACK",
+              "SIDE",
+              "ANGLE",
+              "DETAIL",
+              "IN_USE"
+            ],
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_min_consistency": {
+            "value": 80,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "images_require_rights_cleared": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },

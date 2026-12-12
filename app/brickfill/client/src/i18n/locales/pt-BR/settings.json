@@ -99,6 +99,78 @@
     "image_min_height": {
       "label": "Imagem: altura mínima",
       "help": "Pixels."
+    },
+    "images_enabled": {
+      "label": "Imagens: coletar",
+      "help": "Busca fotos do produto quando ele é enriquecido."
+    },
+    "images_required": {
+      "label": "Imagens: obrigatórias",
+      "help": "O produto precisa de fotos para ser aprovado."
+    },
+    "images_min_images": {
+      "label": "Imagens: mínimo",
+      "help": "Menor número de fotos no conjunto (quando obrigatórias)."
+    },
+    "images_max_images": {
+      "label": "Imagens: máximo",
+      "help": "Maior número de fotos no conjunto."
+    },
+    "images_recommended_min": {
+      "label": "Imagens: mínimo recomendado",
+      "help": "Menor número de fotos que a tela recomenda."
+    },
+    "images_max_candidates": {
+      "label": "Imagens: candidatas a avaliar",
+      "help": "Máximo de fotos baixadas e avaliadas por produto."
+    },
+    "images_reject_below": {
+      "label": "Imagens: rejeitar abaixo de",
+      "help": "Pixels no lado menor; fotos menores são recusadas."
+    },
+    "images_min_side": {
+      "label": "Imagens: lado mínimo",
+      "help": "Pixels no lado menor; fotos menores pedem conferência."
+    },
+    "images_min_sharpness": {
+      "label": "Imagens: nitidez mínima",
+      "help": "Fotos mais borradas pedem conferência."
+    },
+    "images_canvas": {
+      "label": "Imagens: tamanho da tela",
+      "help": "Lado da foto quadrada publicada, em pixels."
+    },
+    "images_aspect": {
+      "label": "Imagens: proporção",
+      "help": "Formato da foto publicada."
+    },
+    "images_background": {
+      "label": "Imagens: cor de fundo",
+      "help": "Cor lisa atrás do produto."
+    },
+    "images_fill_percent": {
+      "label": "Imagens: tamanho do produto",
+      "help": "Porcentagem da tela ocupada pelo produto."
+    },
+    "images_format": {
+      "label": "Imagens: formato do arquivo",
+      "help": "Formato da foto publicada."
+    },
+    "images_allow_non_white": {
+      "label": "Imagens: permitir outros fundos",
+      "help": "Mantém fotos cujo fundo não pode ficar branco."
+    },
+    "images_allowed_roles": {
+      "label": "Imagens: ângulos permitidos",
+      "help": "Tipos de foto que podem entrar no conjunto."
+    },
+    "images_min_consistency": {
+      "label": "Imagens: consistência mínima",
+      "help": "De 0 a 100; quão parecidas as fotos do conjunto devem ser."
+    },
+    "images_require_rights_cleared": {
+      "label": "Imagens: direitos liberados",
+      "help": "Toda foto do conjunto precisa ter os direitos liberados para aprovar."
     }
   },
   "categories": {

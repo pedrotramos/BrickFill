@@ -65,6 +65,14 @@ const EXPECTED: Record<string, string> = {
   'GET /api/catalog/products': 'catalog.read',
   'GET /api/catalog/overview': 'catalog.read',
   'POST /api/catalog/select-all': 'catalog.read',
+  // IMG-5: the image API
+  'GET /api/products/:ean/images': 'catalog.read',
+  'PUT /api/products/:ean/images/set': 'review.act',
+  'POST /api/products/:ean/images/:id/reject': 'review.act',
+  'POST /api/products/:ean/images/:id/restore': 'review.act',
+  'PUT /api/products/:ean/images/:id/rights': 'review.act',
+  'POST /api/products/:ean/images/uploads': 'review.act',
+  'GET /api/products/:ean/images/:id/file/:variant': 'catalog.read',
   // BE-7: the enrichment plan, the queue and the runs
   'POST /api/enrichment/plan': 'enrich.request',
   'GET /api/enrichment/requests': 'runs.read',
