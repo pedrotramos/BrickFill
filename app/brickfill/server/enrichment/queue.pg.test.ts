@@ -100,7 +100,7 @@ describe.skipIf(!enabled)('enrichment plan, queue API, dispatcher, reconciler an
     DATABRICKS_HOST: 'https://workspace.example.net',
   };
 
-  async function mount(extra: Partial<NodeJS.ProcessEnv> = {}, jobId: number | null = 55) {
+  async function mount(extra: Partial<NodeJS.ProcessEnv> = {}, jobId: number | null = 55, collectDefault = true) {
     const merged = { ...env, ...extra };
     authz = createAuthz({ db: pool, schema: A, env: merged, now: () => clock });
     installAuthz(authz);
@@ -113,6 +113,7 @@ describe.skipIf(!enabled)('enrichment plan, queue API, dispatcher, reconciler an
       now: () => new Date(clock),
       authz,
       startWorker: false,
+      collectDefault,
     });
     routes = recorded.routes;
   }
@@ -1271,6 +1272,95 @@ describe.skipIf(!enabled)('enrichment plan, queue API, dispatcher, reconciler an
       );
       expect(replies.map((r) => r.status).sort()).toEqual([202, 409]);
       expect((await rows(`SELECT count(*)::int AS n FROM ${A}.enrichment_request`))[0]!.n).toBe(1);
+    });
+  });
+
+  describe('an idempotency key replays the same image choice after the plan expired', () => {
+    const KEY = idem('expired-key');
+    /** Plans, confirms with `first` (undefined: omitted), waits `wait` ms, and posts the same key and plan with `then`. */
+    async function replayAfter(first: boolean | undefined, then: boolean | undefined, wait = 11 * 60_000) {
+      const planned = await plan(RUI, { eans: [NEW1, NEW2] });
+      const body = (collectImages: boolean | undefined) => ({
+        planId: planned.body!.planId,
+        idempotencyKey: KEY,
+        ...(collectImages === undefined ? {} : { collectImages }),
+      });
+      const made = await post('/api/enrichment/requests', RUI, body(first));
+      expect(made.status).toBe(202);
+      clock += wait;
+      const again = await post('/api/enrichment/requests', RUI, body(then));
+      return { made, again };
+    }
+    const expectReused = (reply: { status: number; body?: Loose }) => {
+      expect(reply.status).toBe(409);
+      expect(reply.body).toMatchObject({ code: 'IDEMPOTENCY_KEY_REUSED' });
+    };
+
+    it('QA probe: confirmed with collectImages false, the same key without it after expiry (default on) is 409', async () => {
+      const { again } = await replayAfter(false, undefined);
+      expectReused(again);
+      expect((await rows(`SELECT count(*)::int AS n FROM ${A}.enrichment_request`))[0]!.n).toBe(1);
+    });
+
+    it('omitted both times replays the original (200)', async () => {
+      const { made, again } = await replayAfter(undefined, undefined);
+      expect(again.status).toBe(200);
+      expect(again.body).toMatchObject({ requestId: made.body!.requestId, replayed: true, collectImages: true });
+    });
+
+    it('explicit true, then omitted, with the default on: replays (200)', async () => {
+      const { made, again } = await replayAfter(true, undefined);
+      expect(again.status).toBe(200);
+      expect(again.body!.requestId).toBe(made.body!.requestId);
+    });
+
+    it('explicit true, then omitted, with the default off: 409', async () => {
+      await mount({}, 55, false);
+      const { again } = await replayAfter(true, undefined);
+      expectReused(again);
+    });
+
+    it('omitted both times with the default off replays the original choice (false)', async () => {
+      await mount({}, 55, false);
+      const { again } = await replayAfter(undefined, undefined);
+      expect(again.status).toBe(200);
+      expect(again.body).toMatchObject({ replayed: true, collectImages: false });
+    });
+
+    it('explicit false, then explicit false, replays; explicit false, then true, is 409', async () => {
+      expect((await replayAfter(false, false)).again.status).toBe(200);
+      await reset();
+      await mount();
+      expectReused((await replayAfter(false, true)).again);
+    });
+
+    it('stores the images default of the plan with the request', async () => {
+      await mount({}, 55, false);
+      await replayAfter(true, true);
+      const row = (await rows(`SELECT collect_images, collect_default FROM ${A}.enrichment_request`))[0]!;
+      expect(row).toMatchObject({ collect_images: true, collect_default: false });
+    });
+
+    it.each([
+      ['exactly at 10 minutes (the plan is still valid)', 10 * 60_000],
+      ['one millisecond after (the plan expired)', 10 * 60_000 + 1],
+    ])('the same answer on either side of the expiry: %s', async (_name, wait) => {
+      expectReused((await replayAfter(false, undefined, wait)).again);
+      await reset();
+      await mount();
+      expect((await replayAfter(false, false, wait)).again.status).toBe(200);
+    });
+
+    it('an old row without the stored default keeps the earlier comparison', async () => {
+      const { made } = await replayAfter(false, false, 0);
+      await pool.query(`UPDATE ${A}.enrichment_request SET collect_default = NULL, payload_hash = NULL`);
+      clock += 11 * 60_000;
+      const planId = (
+        await rows(`SELECT plan_id::text AS id FROM ${A}.enrichment_request WHERE id = $1`, [made.body!.requestId])
+      )[0]!.id;
+      const omitted = await post('/api/enrichment/requests', RUI, { planId, idempotencyKey: KEY });
+      expect(omitted.status).toBe(200);
+      expectReused(await post('/api/enrichment/requests', RUI, { planId, idempotencyKey: KEY, collectImages: true }));
     });
   });
 

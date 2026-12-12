@@ -45,6 +45,8 @@ export interface EnrichmentOptions {
   authz?: Authz;
   /** Start the dispatcher and reconciler timers (default: when the job is configured). Tests pass false. */
   startWorker?: boolean;
+  /** Whether a plan collects images unless the person says otherwise (default true). Tests pass false. */
+  collectDefault?: boolean;
 }
 
 /** What the routes and the timers share; returned so a test (or a shutdown hook) can reach the parts. */
@@ -139,7 +141,7 @@ export async function setupEnrichmentRoutes(
     plans: new PlanStore(),
     directory: queriesDirectory(),
     concurrency: Number.isInteger(concurrency) && concurrency >= 1 ? concurrency : 2,
-    collectDefault: true,
+    collectDefault: options.collectDefault ?? true,
   });
   const runs = createRuns({
     db: appkit.lakebase,
