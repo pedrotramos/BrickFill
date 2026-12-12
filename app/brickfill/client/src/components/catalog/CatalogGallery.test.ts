@@ -53,6 +53,30 @@ describe('the catalog gallery (ui-spec §4.3)', () => {
     expect(html).toMatch(/height="320"/);
   });
 
+  it('names the primary photo with its localized view and place, not only the adjacent product title', async () => {
+    const row = parseCatalogProduct({
+      ean: '7891234567895',
+      title: 'JBL Tune 510BT',
+      brand: 'JBL',
+      images: {
+        count: 3,
+        issueCount: 0,
+        primaryThumbUrl: '/api/products/7891234567895/images/abc/file/thumb',
+        primaryRole: 'FRONT',
+        primaryPosition: 1,
+      },
+    })!;
+    for (const [language, expected] of [
+      ['en', 'alt="JBL Tune 510BT, front view, cover"'],
+      ['pt-BR', 'alt="JBL Tune 510BT, vista frontal, capa"'],
+      ['es', 'alt="JBL Tune 510BT, vista frontal, portada"'],
+    ] as const) {
+      await i18n.changeLanguage(language);
+      expect(render([row]), language).toContain(expected);
+    }
+    await i18n.changeLanguage('en');
+  });
+
   it('opens the review of the product on the Images step', () => {
     expect(render([product()])).toContain('href="/review/7891234567895?step=images"');
   });
