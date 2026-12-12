@@ -52,7 +52,7 @@ def test_render_placeholders():
 
 def test_mock_adapter_renders_and_returns_every_column():
     statements = view_statements(ADAPTERS, "mock", "`dev`.`erp`", "`dev`.`brickfill`")
-    assert len(statements) == 3
+    assert len(statements) == 4  # the three required views and the optional synthetic signals
     for contract, body in zip(VIEWS, load_adapter(ADAPTERS, "mock").values()):
         selected = {
             match.lower() for match in re.findall(r"\bAS\s+([a-z_]+)\s*(?:,|$)", body, re.IGNORECASE | re.MULTILINE)
@@ -233,7 +233,8 @@ def test_template_adapter_declares_the_optional_columns_as_null_casts():
     for item in contract.OPTIONAL_CONTRACTS:
         text = (ADAPTERS / "_template" / f"{item.key}.sql").read_text()
         for column in item.columns:
-            assert f"CAST(NULL AS {column.type}) AS {column.name}" in text, (item.key, column.name)
+            pattern = rf"CAST\(NULL AS {re.escape(column.type)}\)\s+AS {column.name}\b"
+            assert re.search(pattern, text), (item.key, column.name)
 
 
 def test_schema_issues_of_the_optional_views():

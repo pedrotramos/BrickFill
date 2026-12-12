@@ -1,4 +1,5 @@
-"""Documented canonical views (``v_products``, ``v_attributes``, ``v_attribute_options``) over an adapter's SQL.
+"""Documented canonical views (``v_products``, ``v_attributes``, ``v_attribute_options`` and the optional ones) over an
+adapter's SQL.
 
 An adapter supplies only the body: one ``SELECT`` per view returning the canonical column names (any order; extra
 columns are dropped). The framework wraps it with the column list, one ``COMMENT`` per column, the view comment, the
@@ -16,7 +17,7 @@ import json
 import re
 from pathlib import Path
 
-from brickfill.contract import CONTRACT_VERSION, VIEWS, ViewContract, sql_string
+from brickfill.contract import CONTRACT_VERSION, OPTIONAL_CONTRACTS, VIEWS, ViewContract, sql_string
 
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}")
@@ -44,7 +45,10 @@ def parse_adapter_params(value: str | dict[str, str] | None) -> dict[str, str]:
 
 
 def load_adapter(adapters_dir: str | Path, name: str) -> dict[str, str]:
-    """The three SELECT bodies of ``adapters/<name>/``, keyed by view (``products``, ``attributes``, ...)."""
+    """The SELECT bodies of ``adapters/<name>/``, keyed by view (``products``, ``attributes``, ...).
+
+    The three required views must exist; the optional ones (contract v2) are present only when the adapter has the file.
+    """
     if not _IDENTIFIER.fullmatch(name) or name.startswith("_"):
         raise ValueError(f"Invalid adapter name: {name!r}")
     directory = Path(adapters_dir) / name
@@ -57,6 +61,10 @@ def load_adapter(adapters_dir: str | Path, name: str) -> dict[str, str]:
         if not path.is_file():
             raise ValueError(f"Adapter {name!r} has no {contract.key}.sql")
         bodies[contract.key] = path.read_text(encoding="utf-8")
+    for contract in OPTIONAL_CONTRACTS:
+        path = directory / f"{contract.key}.sql"
+        if path.is_file():
+            bodies[contract.key] = path.read_text(encoding="utf-8")
     return bodies
 
 
@@ -116,9 +124,28 @@ def view_statements(
     target_namespace: str,
     params: dict[str, str] | None = None,
 ) -> list[str]:
-    """The three CREATE VIEW statements of an adapter; both namespaces are already-quoted ``catalog.schema`` pairs."""
+    """The CREATE VIEW statements of an adapter (the three required views, then the optional ones it defines).
+
+    Both namespaces are already-quoted ``catalog.schema`` pairs.
+    """
+    bodies = load_adapter(adapters_dir, adapter)
+    statements = []
+    for contract in (*VIEWS, *OPTIONAL_CONTRACTS):
+        if contract.key not in bodies:
+            continue
+        body = render(bodies[contract.key], source_namespace, params)
+        if not body:
+            raise ValueError(f"Adapter {adapter!r}: {contract.key}.sql is empty; write a SELECT or delete the file")
+        statements.append(view_statement(contract, body, target_namespace, adapter))
+    return statements
+
+
+def stale_optional_view_statements(adapters_dir: str | Path, adapter: str, target_namespace: str) -> list[str]:
+    """``DROP VIEW IF EXISTS`` for the optional views the adapter does not define, so a view an earlier adapter or an
+    earlier version of this adapter created does not outlive its file and keep feeding the app old signals."""
     bodies = load_adapter(adapters_dir, adapter)
     return [
-        view_statement(contract, render(bodies[contract.key], source_namespace, params), target_namespace, adapter)
-        for contract in VIEWS
+        f"DROP VIEW IF EXISTS {target_namespace}.`{contract.default_name}`"
+        for contract in OPTIONAL_CONTRACTS
+        if contract.key not in bodies
     ]

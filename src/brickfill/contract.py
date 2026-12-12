@@ -1,19 +1,20 @@
-"""The BrickFill source contract: the three canonical views every retailer exposes, whatever its ERP looks like.
+"""The BrickFill source contract: the three canonical views every retailer exposes (plus two optional ones).
 
 This module is the single source of truth of the contract. ``source_views`` turns it into documented views (one
 ``COMMENT`` per column, ``TBLPROPERTIES`` with the contract version), ``contract_check`` validates the data against it,
 and ``scripts/export_contract_doc.py`` renders ``adapters/README.md`` from it.
 
 A retailer maps its own tables with an *adapter*: one ``SELECT`` per view returning the canonical column names
-(``adapters/<name>/{products,attributes,attribute_options}.sql``). Pure Python on purpose, so it is testable without
-Spark.
+(``adapters/<name>/{products,attributes,attribute_options}.sql``). Contract v2 adds two optional views, impact signals
+and the retailer's current images (``product_signals.sql``, ``product_images.sql``): an adapter without them stays valid.
+Pure Python on purpose, so it is testable without Spark.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-CONTRACT_VERSION = "1"
+CONTRACT_VERSION = "2"
 
 VALUE_TYPES = ("text", "number", "boolean", "date")
 ATTRIBUTE_ROLES = ("brand", "manufacturer", "supplier", "model", "color", "size", "taxonomy", "other")
@@ -196,11 +197,55 @@ ATTRIBUTE_OPTIONS = ViewContract(
     ),
 )
 
+PRODUCT_SIGNALS = ViewContract(
+    key="product_signals",
+    default_name="v_product_signals",
+    comment=(
+        f"BrickFill canonical product signals (contract v{CONTRACT_VERSION}, optional). One row per product with its "
+        "commercial results of the last 30 days; the review app orders the catalog by impact with them. Primary key "
+        "product_id (joins v_products). Every metric is optional: the app ranks by the first one the retailer informs."
+    ),
+    primary_key=("product_id",),
+    grain="product with commercial signals",
+    columns=(
+        Column("product_id", "STRING", False, "Retailer's id of the item (v_products.product_id). Primary key."),
+        Column("visits_30d", "BIGINT", True, "Product page views in the last 30 days."),
+        Column("units_30d", "BIGINT", True, "Units sold in the last 30 days."),
+        Column("revenue_30d", "DECIMAL(18,2)", True, "Revenue of the last 30 days, in the retailer's currency."),
+        Column("margin_30d", "DECIMAL(18,2)", True, "Gross margin of the last 30 days, in the retailer's currency."),
+        Column("signal_date", "DATE", True, "Day the signals were computed (informational)."),
+    ),
+)
+
+PRODUCT_IMAGES = ViewContract(
+    key="product_images",
+    default_name="v_product_images",
+    comment=(
+        f"BrickFill canonical product images (contract v{CONTRACT_VERSION}, optional). The images the retailer already "
+        "has for each product, one row per image: they decide whether a product needs image collection and what a "
+        "new image is compared with. Primary key (product_id, position)."
+    ),
+    primary_key=("product_id", "position"),
+    grain="existing image of a product",
+    columns=(
+        Column("product_id", "STRING", False, "Retailer's id of the item (v_products.product_id)."),
+        Column("position", "INT", False, "Position of the image in the retailer's gallery, from 1 (1 is the cover)."),
+        Column("image_url", "STRING", False, "https URL of the image."),
+        Column("width", "INT", True, "Width in pixels, when known."),
+        Column("height", "INT", True, "Height in pixels, when known."),
+    ),
+)
+
+# The three views every adapter must define: ``load_adapter`` fails when one is missing.
 VIEWS: tuple[ViewContract, ...] = (PRODUCTS, ATTRIBUTES, ATTRIBUTE_OPTIONS)
+# Contract v2: views an adapter may leave out. They are skipped when the adapter has no ``<key>.sql``.
+OPTIONAL_CONTRACTS: tuple[ViewContract, ...] = (PRODUCT_SIGNALS, PRODUCT_IMAGES)
+OPTIONAL_VIEWS: tuple[str, ...] = ("v_product_signals", "v_product_images")
+ALL_VIEWS: tuple[ViewContract, ...] = VIEWS + OPTIONAL_CONTRACTS
 
 
 def view(key: str) -> ViewContract:
-    return next(item for item in VIEWS if item.key == key)
+    return next(item for item in ALL_VIEWS if item.key == key)
 
 
 def sql_string(value: str) -> str:

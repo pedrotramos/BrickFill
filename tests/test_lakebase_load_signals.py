@@ -11,6 +11,8 @@ from typing import Any
 
 import pg_support
 import pytest
+
+from brickfill import lakebase, lakebase_load, lakebase_load_signals
 from brickfill.lakebase_load_signals import (
     METRICS,
     SIGNAL_COLUMNS,
@@ -19,8 +21,6 @@ from brickfill.lakebase_load_signals import (
     load_signals,
     pick_metric,
 )
-
-from brickfill import lakebase, lakebase_load, lakebase_load_signals
 
 QUERIES = Path(__file__).parents[1] / "app/brickfill/config/lakebase-queries"
 DAY = date(2026, 11, 30)
@@ -137,6 +137,8 @@ class FakeConnection:
 
             def executemany(self, statement, rows):
                 outer.executed.append((statement, None))
+                if outer.fail_on and outer.fail_on in statement:
+                    raise RuntimeError("boom")
                 outer.batches.append(list(rows))
 
         return Cursor()
