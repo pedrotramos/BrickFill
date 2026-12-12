@@ -264,7 +264,8 @@
     "breakdownItem": "{{count}} {{reason}}",
     "reviewRejected": "Review rejected",
     "errorTitle": "The images could not be loaded",
-    "retry": "Try again"
+    "retry": "Try again",
+    "slow": "This is taking longer than usual. The images keep processing; check again in a moment."
   },
   "save": {
     "saving": "Saving the order…",

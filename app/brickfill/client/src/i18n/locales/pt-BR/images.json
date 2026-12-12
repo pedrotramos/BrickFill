@@ -264,7 +264,8 @@
     "breakdownItem": "{{count}} {{reason}}",
     "reviewRejected": "Rever rejeitadas",
     "errorTitle": "Não foi possível carregar as imagens",
-    "retry": "Tentar de novo"
+    "retry": "Tentar de novo",
+    "slow": "Está demorando mais que o normal. As imagens continuam sendo processadas; confira de novo em instantes."
   },
   "save": {
     "saving": "Salvando a ordem…",

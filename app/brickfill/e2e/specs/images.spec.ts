@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { scan } from '../support/a11y';
 import { USERS } from '../support/fixture';
-import { openProduct } from '../support/review';
+import { openProduct, waitForScreen } from '../support/review';
 
 /**
  * The Images step (FE-5): the proposed set, reorder by keyboard, buttons and mouse with the live-region sentences,
@@ -54,10 +54,59 @@ async function putOrder(request: APIRequestContext, ids: string[], confirm = fal
   expect(response.status()).toBe(200);
 }
 
+/**
+ * Opens the Images step. Reads are limited per address (300 a minute), and a step costs about twenty-five (the workstation's
+ * and one for every picture), so this waits and presses "Try again" if the limiter answered, instead of failing on it.
+ */
 async function openImages(page: Page, ean = IMAGES.withCandidates) {
   await openProduct(page, ean);
   await page.getByTestId('step-images').click();
-  await expect(page.getByTestId('images-gallery')).toBeVisible();
+  await showGallery(page);
+}
+async function showGallery(page: Page) {
+  const gallery = page.getByTestId('images-gallery');
+  const retry = page.getByTestId('images-error').getByRole('button');
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const state = await Promise.race([
+      gallery.waitFor({ timeout: 15_000 }).then(() => 'ready' as const),
+      retry.waitFor({ timeout: 15_000 }).then(() => 'retry' as const),
+    ]).catch(() => 'timeout' as const);
+    if (state !== 'retry') break;
+    await page.waitForTimeout(6_000);
+    if (await retry.isVisible()) await retry.click();
+  }
+  await expect(gallery).toBeVisible();
+}
+/** The catalog as a gallery; when the read limiter answered, waits and presses "Try again" (bounded). */
+async function openCatalogGallery(page: Page, path = '/catalog?view=gallery') {
+  await page.goto(path);
+  const grid = page.getByTestId('catalog-gallery-grid');
+  const retry = page.getByTestId('catalog-error').getByRole('button');
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const state = await Promise.race([
+      grid.waitFor({ timeout: 15_000 }).then(() => 'ready' as const),
+      retry.waitFor({ timeout: 15_000 }).then(() => 'retry' as const),
+    ]).catch(() => 'timeout' as const);
+    if (state !== 'retry') break;
+    await page.waitForTimeout(6_000);
+    if (await retry.isVisible()) await retry.click();
+  }
+  await expect(grid).toBeVisible();
+}
+
+// The read limiter (300 a minute) is per person: this file works as the reviewer, so the specs that work as the admin
+// (decisions, the workstation polish) keep their own budget.
+/** Opens the list of rejected images if it is closed (the page is shared, so an earlier test may have opened it). */
+async function openRejected(page: Page) {
+  const details = page.getByTestId('images-rejected');
+  if (!(await details.evaluate((node) => (node as HTMLDetailsElement).open))) await details.locator('summary').click();
+  return details;
+}
+/** The page as the server has it now (after a change made through the API). */
+async function reload(page: Page) {
+  await page.reload();
+  await waitForScreen(page, 'workstation');
+  await showGallery(page);
 }
 const tiles = (page: Page, list: 'order' | 'candidates') => page.getByTestId(`images-${list}-list`).getByRole('option');
 const live = (page: Page) => page.getByTestId('images-live');
@@ -103,12 +152,24 @@ async function interactiveBoxes(page: Page, roots: string[]) {
 
 test.describe('the set of a product with candidates', () => {
   test.describe.configure({ mode: 'serial' });
-  test.use({ extraHTTPHeaders: { 'X-Dev-User': USERS.admin } });
-
-  test('shows the proposed set: cover, order, one candidate, consistency with its outlier, rejected by BrickFill', async ({
-    page,
-  }) => {
+  // one page for the whole group: opening the step is the expensive part (see openImages), and these tests are a story
+  let page: Page;
+  let request: APIRequestContext;
+  test.beforeAll(async ({ browser }, testInfo) => {
+    const context = await browser.newContext({
+      baseURL: testInfo.project.use.baseURL,
+      locale: 'en-US',
+      extraHTTPHeaders: { 'X-Dev-User': USERS.reviewer },
+    });
+    page = await context.newPage();
+    request = context.request;
     await openImages(page);
+  });
+  test.afterAll(async () => {
+    await page.context().close();
+  });
+
+  test('shows the proposed set: cover, order, one candidate, consistency with its outlier, rejected by BrickFill', async () => {
     await expect(page.getByTestId('images-summary')).toContainText('2 selected');
     await expect(page.getByTestId('images-summary')).toContainText('recommended 3 to 5');
     await expect(page.getByTestId('images-missing')).toBeVisible();
@@ -120,15 +181,43 @@ test.describe('the set of a product with candidates', () => {
     // one composite badge per tile; the outlier candidate says why it differs
     await expect(tiles(page, 'order').first().getByTestId('quality-badge')).toHaveCount(1);
     await expect(tiles(page, 'candidates').first()).toContainText(/Background/);
-    await page.getByTestId('images-rejected').locator('summary').click();
+    await openRejected(page);
     await expect(page.getByTestId('images-rejected').getByRole('listitem')).toHaveCount(2);
     await expect(page.getByTestId('images-rejected')).toContainText('Rejected by BrickFill');
     await expect(page.getByTestId('images-rejected')).toContainText('Watermark');
     await expect(page.getByTestId('images-rejected')).toContainText('Low resolution');
   });
 
-  test('pictures are lazy except the cover, and have a fixed size (no layout shift)', async ({ page }) => {
-    await openImages(page);
+  test('the first load focuses the cover: it is in the large pane and the one stop of the order in the tab sequence', async () => {
+    const first = tiles(page, 'order').first();
+    await expect(first).toHaveAttribute('aria-selected', 'true');
+    await expect(first).toHaveAttribute('tabindex', '0');
+    await expect(tiles(page, 'order').nth(1)).toHaveAttribute('tabindex', '-1');
+    await expect(page.getByTestId('cover-tag')).toContainText('Cover');
+    await expect(page.getByTestId('cover-picture').locator('img')).toHaveAttribute(
+      'src',
+      new RegExp(`/images/${await idOf(first)}/file/preview`)
+    );
+  });
+
+  test('the step is in the address: a link opens Images, switching writes it, a reload keeps it', async () => {
+    await page.goto(`/review/${IMAGES.withCandidates}?step=images`);
+    await expect(page.getByTestId('images-gallery')).toBeVisible();
+    await expect(page.getByTestId('step-images')).toHaveAttribute('data-state', 'active');
+    await page.reload();
+    await expect(page.getByTestId('images-gallery')).toBeVisible();
+    await page.getByTestId('step-content').click();
+    await expect(page).not.toHaveURL(/step=/);
+    await page.getByTestId('step-images').click();
+    await expect(page).toHaveURL(/step=images/);
+    await page.keyboard.press('v');
+    await expect(page.getByTestId('step-content')).toHaveAttribute('data-state', 'active');
+    await expect(page).not.toHaveURL(/step=/);
+    await page.keyboard.press('i');
+    await expect(page).toHaveURL(/step=images/);
+  });
+
+  test('pictures are lazy except the cover, and have a fixed size (no layout shift)', async () => {
     const candidate = tiles(page, 'candidates').first().locator('img');
     await expect(candidate).toHaveAttribute('loading', 'lazy');
     await expect(candidate).toHaveAttribute('width', /\d+/);
@@ -138,11 +227,7 @@ test.describe('the set of a product with candidates', () => {
     expect(Math.abs((box?.width ?? 0) - (box?.height ?? 1))).toBeLessThan(2);
   });
 
-  test('reorder by keyboard: Space lifts, arrows move, Space drops, and every step is said', async ({
-    page,
-    request,
-  }) => {
-    await openImages(page);
+  test('reorder by keyboard: Space lifts, arrows move, Space drops, and every step is said', async () => {
     const before = selectedOrder(await gallery(request));
     const second = tiles(page, 'order').nth(1);
     await second.focus();
@@ -163,8 +248,7 @@ test.describe('the set of a product with candidates', () => {
     await expect(tiles(page, 'order').first()).toBeFocused();
   });
 
-  test('Escape cancels a lift and puts the image back', async ({ page, request }) => {
-    await openImages(page);
+  test('Escape cancels a lift and puts the image back', async () => {
     const before = selectedOrder(await gallery(request));
     const first = tiles(page, 'order').first();
     await first.focus();
@@ -177,9 +261,9 @@ test.describe('the set of a product with candidates', () => {
     await expect(first).toHaveAttribute('data-testid', `image-tile-${before[0]}`);
   });
 
-  test('Alt+arrows, the Earlier/Later buttons and P (cover) do the same without lifting', async ({ page, request }) => {
+  test('Alt+arrows, the Earlier/Later buttons and P (cover) do the same without lifting', async () => {
     await putOrder(request, selectedOrder(await gallery(request)));
-    await openImages(page);
+    await reload(page);
     const [a, b] = selectedOrder(await gallery(request));
     await tiles(page, 'order').first().focus();
     await page.keyboard.press('Alt+ArrowRight');
@@ -197,21 +281,17 @@ test.describe('the set of a product with candidates', () => {
     await expect(page.getByTestId('image-cover')).toBeDisabled();
   });
 
-  test('mouse drag reorders the publishing order', async ({ page, request }) => {
-    await openImages(page);
+  test('mouse drag reorders the publishing order', async () => {
     const [a, b] = selectedOrder(await gallery(request));
     const from = page.getByTestId(`image-tile-${a}`);
     const to = page.getByTestId(`image-tile-${b}`);
     await from.dragTo(to, { targetPosition: { x: 100, y: 40 } });
     await expect.poll(async () => selectedOrder(await gallery(request))).toEqual([b, a]);
     await putOrder(request, [a, b]);
+    await reload(page);
   });
 
-  test('picks a candidate with Space, and takes it out with Delete; the cover rule holds throughout', async ({
-    page,
-    request,
-  }) => {
-    await openImages(page);
+  test('picks a candidate with Space, and takes it out with Delete; the cover rule holds throughout', async () => {
     const before = selectedOrder(await gallery(request));
     const candidate = tiles(page, 'candidates').first();
     const id = await idOf(candidate);
@@ -228,11 +308,7 @@ test.describe('the set of a product with candidates', () => {
     await expect.poll(async () => selectedOrder(await gallery(request))).toEqual(before);
   });
 
-  test('rejecting needs a reason (six rows; "Other" needs a note), and the image leaves the set with its reason', async ({
-    page,
-    request,
-  }) => {
-    await openImages(page);
+  test('rejecting needs a reason (six rows; "Other" needs a note), and the image leaves the set with its reason', async () => {
     const candidate = tiles(page, 'candidates').first();
     const id = await idOf(candidate);
     await candidate.focus();
@@ -253,7 +329,7 @@ test.describe('the set of a product with candidates', () => {
     const g = await gallery(request);
     expect(g.images.find((image) => image.id === id)?.decision).toBe('REJECTED');
     // it is listed, with who rejected it, and can come back with a reason
-    await page.getByTestId('images-rejected').locator('summary').click();
+    await openRejected(page);
     await expect(page.getByTestId(`rejected-${id}`)).toContainText('Rejected by');
     await page.getByTestId(`restore-${id}`).click();
     await page.getByTestId('image-restore-confirm').click();
@@ -264,10 +340,8 @@ test.describe('the set of a product with candidates', () => {
     expect((await gallery(request)).images.find((image) => image.id === id)?.decision).not.toBe('REJECTED');
   });
 
-  test('an image the agent rejected can be restored with a reason (audited)', async ({ page, request }) => {
-    await openImages(page);
-    const agent = page.getByTestId('images-rejected');
-    await agent.locator('summary').click();
+  test('an image the agent rejected can be restored with a reason (audited)', async () => {
+    const agent = await openRejected(page);
     const first = agent.getByRole('listitem').first();
     const id = ((await first.getAttribute('data-testid')) ?? '').replace('rejected-', '');
     await first.getByRole('button', { name: /Restore/ }).click();
@@ -280,10 +354,10 @@ test.describe('the set of a product with candidates', () => {
       data: { reasonCode: 'WATERMARK' },
     });
     expect(back.status()).toBe(200);
+    await reload(page);
   });
 
-  test('rights: flag for legal, then clear', async ({ page }) => {
-    await openImages(page);
+  test('rights: flag for legal, then clear', async () => {
     await expect(page.getByTestId('rights-tag')).toContainText('Not checked');
     await page.getByTestId('rights-flagged').click();
     await expect(page.getByTestId('rights-tag')).toContainText('Flagged for legal');
@@ -293,8 +367,7 @@ test.describe('the set of a product with candidates', () => {
     await expect(page.getByTestId('rights-tag')).toContainText('Not checked');
   });
 
-  test('source evidence and quality checks of the image in focus', async ({ page }) => {
-    await openImages(page);
+  test('source evidence and quality checks of the image in focus', async () => {
     const source = page.getByTestId('image-source');
     await expect(source).toContainText('cdn.example.com');
     await expect(source).toContainText('Official source');
@@ -305,8 +378,7 @@ test.describe('the set of a product with candidates', () => {
     await expect(page.getByTestId('image-treatment')).toContainText('cropped');
   });
 
-  test('Original | Normalized: the picture and the one-line claim change; O flips it', async ({ page }) => {
-    await openImages(page);
+  test('Original | Normalized: the picture and the one-line claim change; O flips it', async () => {
     await expect(page.getByTestId('view-claim')).toContainText('Nothing is generated');
     await page.getByTestId('view-original').click();
     await expect(page.getByTestId('view-claim')).toContainText('as the source published it');
@@ -317,8 +389,7 @@ test.describe('the set of a product with candidates', () => {
     await expect(page.getByTestId('cover-picture').locator('img')).toHaveAttribute('src', /\/file\/preview/);
   });
 
-  test('storefront preview: card, product page gallery and compare with the category', async ({ page }) => {
-    await openImages(page);
+  test('storefront preview: card, product page gallery and compare with the category', async () => {
     await expect(page.getByTestId('preview-card')).toBeVisible();
     await page.getByTestId('preview-mode-gallery').click();
     await expect(page.getByTestId('preview-gallery')).toBeVisible();
@@ -329,8 +400,11 @@ test.describe('the set of a product with candidates', () => {
     await expect(page.getByTestId('preview-caption')).toContainText(/Same|Differs/);
   });
 
-  test('confirming saves the order with the confirmation; A confirms too', async ({ page, request }) => {
-    await openImages(page);
+  test('confirming saves the order with the confirmation; A confirms too and never accepts a value', async () => {
+    const accepts: string[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'PUT' && r.url().includes('/check')) accepts.push(r.url());
+    });
     const confirm = page.getByTestId('images-confirm');
     await confirm.click();
     await expect(confirm).toContainText('Images confirmed');
@@ -347,14 +421,18 @@ test.describe('the set of a product with candidates', () => {
       .catch(() => undefined);
   });
 
-  test('a 409 keeps the local order as a draft, says so, and "keep mine" saves it', async ({ page, request }) => {
-    await openImages(page);
+  test('a 409 keeps the local order as a draft, says so, and "keep mine" saves it', async () => {
     const [a, b] = selectedOrder(await gallery(request));
     // someone else saves first (same order, new event)
     await putOrder(request, [a, b]);
     await tiles(page, 'order').first().focus();
     await page.keyboard.press('Alt+ArrowRight');
     await expect(page.getByTestId('conflict-dialog')).toBeVisible();
+    await settled(page);
+    const dialog = await page.getByTestId('conflict-dialog').boundingBox();
+    const viewport = page.viewportSize()!;
+    expect((dialog?.x ?? -1) + (dialog?.width ?? 0)).toBeLessThanOrEqual(viewport.width);
+    expect(dialog?.x).toBeGreaterThanOrEqual(0);
     await page.getByTestId('conflict-cancel').click();
     await expect(page.getByTestId('images-draft-banner')).toBeVisible();
     // the local order is still on screen
@@ -368,7 +446,7 @@ test.describe('the set of a product with candidates', () => {
 });
 
 test.describe('a product with no candidates', () => {
-  test.use({ extraHTTPHeaders: { 'X-Dev-User': USERS.admin } });
+  test.use({ extraHTTPHeaders: { 'X-Dev-User': USERS.reviewer } });
 
   test('says so, offers to attach images, and a file the server cannot take is reported, not lost', async ({
     page,
@@ -405,7 +483,7 @@ test.describe('who may change images', () => {
 });
 
 test.describe('the Catalog gallery', () => {
-  test.use({ extraHTTPHeaders: { 'X-Dev-User': USERS.admin } });
+  test.use({ extraHTTPHeaders: { 'X-Dev-User': USERS.reviewer } });
 
   test('the List | Gallery toggle replaces the list, lives in the URL and survives a reload', async ({ page }) => {
     await page.goto('/catalog?tab=review');
@@ -426,6 +504,12 @@ test.describe('the Catalog gallery', () => {
     const tile = page.getByTestId(`catalog-select-${IMAGES.withCandidates}`);
     await tile.click();
     await expect(tile).toHaveAttribute('aria-checked', 'true');
+    // a tile opens the workstation on the Images step
+    await page.getByTestId(`catalog-open-${IMAGES.withCandidates}`).click();
+    await expect(page.getByTestId('images-gallery')).toBeVisible();
+    await expect(page).toHaveURL(/step=images/);
+    await page.goBack();
+    await expect(page.getByTestId('catalog-gallery-grid')).toBeVisible();
     await page.getByTestId('catalog-view-list').click();
     await expect(page).not.toHaveURL(/view=gallery/);
     await expect(page.getByTestId('catalog-results')).toBeVisible();
@@ -433,7 +517,7 @@ test.describe('the Catalog gallery', () => {
 });
 
 test.describe('gates of the Images step', () => {
-  test.use({ extraHTTPHeaders: { 'X-Dev-User': USERS.admin } });
+  test.use({ extraHTTPHeaders: { 'X-Dev-User': USERS.reviewer } });
 
   for (const scheme of ['light', 'dark'] as const) {
     test(`axe: no serious or critical violation (${scheme}), reject popover included`, async ({ page }, testInfo) => {
@@ -465,8 +549,7 @@ test.describe('gates of the Images step', () => {
     await page.getByTestId('image-reject').click();
     await page.getByTestId('preview-mode-compare').click();
     await page.waitForLoadState('networkidle');
-    await page.goto('/catalog?view=gallery');
-    await expect(page.getByTestId('catalog-gallery-grid')).toBeVisible();
+    await openCatalogGallery(page);
     expect(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp)).toEqual([]);
     expect(consoleCsp).toEqual([]);
   });
@@ -499,7 +582,7 @@ test.describe('gates of the Images step', () => {
 
 test.describe('on a phone', () => {
   test.use({
-    extraHTTPHeaders: { 'X-Dev-User': USERS.admin },
+    extraHTTPHeaders: { 'X-Dev-User': USERS.reviewer },
     viewport: { width: 390, height: 844 },
     hasTouch: true,
     isMobile: true,
@@ -538,8 +621,7 @@ test.describe('on a phone', () => {
   });
 
   test('the Catalog gallery is 44 px everywhere too', async ({ page }) => {
-    await page.goto('/catalog?view=gallery');
-    await expect(page.getByTestId('catalog-gallery-grid')).toBeVisible();
+    await openCatalogGallery(page);
     const small = (await interactiveBoxes(page, ['[data-testid=catalog-gallery]'])).filter(
       (box) => box.width < 44 || box.height < 44
     );

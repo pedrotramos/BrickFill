@@ -52,11 +52,6 @@ import { useCanAct, useGallery } from './use-gallery';
 
 type ViewMode = 'normalized' | 'original';
 type ListKind = 'order' | 'candidates';
-const isTyping = (target: EventTarget | null) => {
-  const element = target as HTMLElement | null;
-  return Boolean(element && (element.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName)));
-};
-
 function GallerySkeleton() {
   const { t } = useTranslation();
   return (
@@ -213,30 +208,6 @@ export function ImageGallery({ ean }: { ean: string }) {
     if (canAct && selected.length > 0 && !g.draftBlocked && !g.saving && g.gallery) void g.confirm();
   };
 
-  // A confirms the images. The workstation also binds A (accept a value) and would win, so the images step answers first.
-  const confirmRef = useRef(confirmNow);
-  useEffect(() => {
-    confirmRef.current = confirmNow;
-  });
-  useEffect(() => {
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      if (
-        event.defaultPrevented ||
-        event.isComposing ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        event.shiftKey
-      )
-        return;
-      if (event.code !== 'KeyA' || !singleKeys || isTyping(event.target)) return;
-      event.preventDefault();
-      confirmRef.current();
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [singleKeys]);
-
   // the same keys when focus is not on a tile (a button, the pane): they act on the image in focus
   useShortcuts('gallery', {
     'gallery.cover': () => active && canAct && cover(active.id),
@@ -244,6 +215,8 @@ export function ImageGallery({ ean }: { ean: string }) {
     'gallery.later': () => active && canAct && position !== null && move(active.id, 1),
     'gallery.reject': () => active && canAct && setRejectOpen(true),
     'gallery.original': flip,
+    // the workstation gives A up on this step (it owns A, E and R only on Content), so the registry routes it here
+    'gallery.confirm': confirmNow,
   });
 
   /* ---- tiles: roving focus, keys and drag ---- */
@@ -570,6 +543,17 @@ export function ImageGallery({ ean }: { ean: string }) {
         <Alert data-testid="images-action-error" variant="destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>{g.actionError}</AlertDescription>
+        </Alert>
+      ) : null}
+      {g.slow && status === 'processing' ? (
+        <Alert data-testid="images-slow">
+          <Info className="h-4 w-4" />
+          <AlertDescription className="flex flex-wrap items-center gap-3">
+            {t('images:state.slow')}
+            <Button className={TOUCH_BUTTON} size="sm" variant="outline" onClick={() => void g.reload()}>
+              {t('images:state.retry')}
+            </Button>
+          </AlertDescription>
         </Alert>
       ) : null}
       {status === 'processing' ? (

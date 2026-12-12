@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { ApiError, errorText } from '../../lib/api-errors';
 import { api, type ConflictInfo } from '../../lib/api/client';
+import { startGalleryPoll } from '../../lib/gallery-poll';
 import { sameOrder } from '../../lib/image-order';
 import {
   classifySaveFailure,
@@ -19,7 +20,6 @@ import {
   saveSet,
 } from '../../lib/images';
 
-const POLL_MILLISECONDS = 3000;
 const MeSchema = z.object({ capabilities: z.array(z.string()).catch([]) });
 
 /** May this person change images (`review.act`)? Unknown until `/api/me` answers: nothing is hidden, the server decides. */
@@ -277,17 +277,20 @@ export function useGallery(ean: string) {
     [ean, load]
   );
 
-  // while the images job scores or normalizes, ask again; stop as soon as nothing is processing
+  // while the images job scores or normalizes, ask again; stop as soon as nothing is processing (or the screen leaves)
   const processing = gallery !== null && galleryStatus(gallery) === 'processing';
+  const [slow, setSlow] = useState(false);
   useEffect(() => {
-    if (!processing) return;
-    const timer = window.setInterval(() => {
-      if (flushingRef.current || blockedRef.current) return;
-      loadGallery(ean)
-        .then((next) => adopt(next, dirty()))
-        .catch(() => undefined);
-    }, POLL_MILLISECONDS);
-    return () => window.clearInterval(timer);
+    if (!processing) {
+      setSlow(false);
+      return;
+    }
+    return startGalleryPoll({
+      load: () => loadGallery(ean),
+      onGallery: (next) => adopt(next, dirty()),
+      onStop: (reason) => aliveRef.current && setSlow(reason !== 'ready'),
+      paused: () => flushingRef.current !== null || blockedRef.current,
+    });
   }, [adopt, ean, processing]);
 
   return {
@@ -311,6 +314,7 @@ export function useGallery(ean: string) {
     restore,
     rights,
     upload,
+    slow,
     reload: load,
   };
 }

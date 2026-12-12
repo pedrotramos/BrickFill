@@ -163,7 +163,8 @@ export function WorkstationPage() {
       }
     },
     'workstation.clear': () => {
-      if (ownsValueKeys(step) && !decided && !work.decidedElsewhere && selected && work.capabilities.act) work.clearing.start(selected);
+      if (ownsValueKeys(step) && !decided && !work.decidedElsewhere && selected && work.capabilities.act)
+        work.clearing.start(selected);
     },
     'workstation.compare': () => work.compare.setOpen(!work.compare.open),
     'workstation.images': () => setStep('images'),
