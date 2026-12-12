@@ -41,7 +41,29 @@ describe('seedAppSettings', () => {
   it('records one event per field only when it inserted, and does nothing when a row exists', async () => {
     const created = fakePool(false);
     await seedAppSettings(created.pool, '"s"', defaults);
-    expect(created.calls.filter((call) => /INSERT INTO .*settings_event/.test(call.text)).length).toBeGreaterThan(0);
+    const events = created.calls
+      .filter((call) => /INSERT INTO .*settings_event/.test(call.text))
+      .map((call) => ({
+        key: call.params[2],
+        before: call.params[3],
+        after: call.params[4],
+        reason: call.params[5],
+        actor: call.params[6],
+      }));
+    // one event per seeded field, null values included, with the seed actor
+    expect(events.map(({ key, after }) => [key, after])).toEqual([
+      ['content_language', '"pt-BR"'],
+      ['catalog_language', null],
+      ['content_profile', '"default"'],
+      ['market', '"BR"'],
+    ]);
+    for (const event of events) {
+      expect(event).toMatchObject({
+        before: null,
+        reason: 'Seeded from the deployment defaults',
+        actor: 'seed:deployment-defaults',
+      });
+    }
     const existing = fakePool(true);
     expect(await seedAppSettings(existing.pool, '"s"', defaults)).toBe(false);
     expect(existing.calls.filter((call) => /settings_event/.test(call.text))).toEqual([]);

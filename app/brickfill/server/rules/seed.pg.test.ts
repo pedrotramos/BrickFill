@@ -49,7 +49,23 @@ describe.skipIf(!enabled)('app_settings seed on Postgres', () => {
     const events = Number(
       (await pool.query(`SELECT count(*)::int AS n FROM ${S}.settings_event WHERE scope = 'global'`)).rows[0].n
     );
-    expect(events).toBeGreaterThan(0);
+    expect(events).toBe(4);
+    const recorded = (
+      await pool.query(
+        `SELECT field_key, before_value, after_value, actor, reason FROM ${S}.settings_event WHERE scope = 'global' ORDER BY id`
+      )
+    ).rows;
+    expect(recorded).toEqual(
+      ['content_language', 'catalog_language', 'content_profile', 'market'].map((field_key) => ({
+        field_key,
+        before_value: null,
+        after_value: { content_language: 'es', catalog_language: null, content_profile: 'default', market: 'MX' }[
+          field_key
+        ],
+        actor: 'seed:deployment-defaults',
+        reason: 'Seeded from the deployment defaults',
+      }))
+    );
 
     await pool.query(`UPDATE ${S}.app_settings SET market = 'BR', version = 2 WHERE id = 1`);
     expect(await seedAppSettings(pool, S, { ...defaults, market: 'US' })).toBe(false);
