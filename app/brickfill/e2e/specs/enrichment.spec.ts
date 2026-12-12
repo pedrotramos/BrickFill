@@ -49,25 +49,6 @@ test.describe.configure({ mode: 'serial' });
 
 const TARGET = 44;
 
-/** True when a 44x44 square around the centre of the control lands on the control (a touch target, not a box). */
-async function hasHitArea(locator: Locator): Promise<boolean> {
-  return locator.evaluate((element, size) => {
-    const box = element.getBoundingClientRect();
-    const cx = box.x + box.width / 2;
-    const cy = box.y + box.height / 2;
-    const edge = size / 2 - 1;
-    return [
-      [-edge, 0],
-      [edge, 0],
-      [0, -edge],
-      [0, edge],
-    ].every(([dx, dy]) => {
-      const hit = document.elementFromPoint(cx + dx!, cy + dy!);
-      return hit !== null && (hit === element || element.contains(hit));
-    });
-  }, TARGET);
-}
-
 function watchPosts(page: Page, pattern: RegExp): { urls: string[]; bodies: unknown[] } {
   const seen = { urls: [] as string[], bodies: [] as unknown[] };
   page.on('request', (request) => {
