@@ -86,11 +86,13 @@ def test_packaging_terms_in_english(seed):
 
 def test_disabled_rules_and_severity_overrides(seed):
     result = make_result(images=[])
-    assert "NO_IMAGE_CANDIDATE" in codes(validate_enrichment(seed, result))
+    assert "NO_IMAGE_CANDIDATE" not in codes(validate_enrichment(seed, result))  # not required by default
+    required = effective_rules(overrides={"images_required": True})
+    assert "NO_IMAGE_CANDIDATE" in codes(validate_enrichment(seed, result, rules=required))
     profile = load_profile().model_copy(
         update={"disabled_rules": ["NO_IMAGE_CANDIDATE"], "severity_overrides": {"TITLE_MISSING_BRAND": "WARNING"}}
     )
-    rules = effective_rules(profile)
+    rules = effective_rules(profile, overrides={"images_required": True})
     result = make_result(images=[], generated_title="Impact Drill X100 750 W")
     issues = validate_enrichment(seed, result, rules=rules)
     assert "NO_IMAGE_CANDIDATE" not in codes(issues)
