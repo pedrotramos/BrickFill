@@ -9,6 +9,8 @@ export interface AxeSummary {
   serious: number;
   critical: number;
   rules: string[];
+  /** One line per failing element, so a failure says where and why without opening the report. */
+  details: string[];
 }
 
 /** Scans the page, attaches the full result as an artifact and returns the counts that matter. */
@@ -24,5 +26,8 @@ export async function scan(page: Page, testInfo: TestInfo, name: string): Promis
     serious: hard.filter((v) => v.impact === 'serious').length,
     critical: hard.filter((v) => v.impact === 'critical').length,
     rules: hard.map((v) => v.id),
+    details: hard.flatMap((v) =>
+      v.nodes.map((node) => `${v.id}: ${node.target.join(' ')} — ${node.any[0]?.message ?? node.failureSummary ?? ''}`)
+    ),
   };
 }

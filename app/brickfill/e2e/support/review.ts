@@ -16,7 +16,12 @@ export async function waitForScreen(page: Page, testId: string): Promise<void> {
       retry.waitFor({ timeout: 15_000 }).then(() => 'retry' as const),
     ]).catch(() => 'timeout' as const);
     if (state !== 'retry') break;
-    await page.waitForTimeout(6_000);
+    // the limiter refills continuously: ask a cheap read until it answers again, then press the button
+    await expect
+      .poll(async () => (await page.request.get('/api/review/queue/summary')).status(), {
+        intervals: [500, 1_000, 2_000],
+      })
+      .not.toBe(429);
     if (await screen.isVisible()) break;
     if (await retry.isVisible()) await retry.click();
   }

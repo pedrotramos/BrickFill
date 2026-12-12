@@ -17,6 +17,16 @@ export const PRODUCTS = {
   phone: { ean: '7900000000297' },
   /** Another bulk phone: the clear popover. */
   clear: { ean: '7900000000327' },
+  /** A bulk phone awaiting review: its Storage is CRITICAL by the contract (a unit), edited with evidence by the critical-path spec. */
+  critical: { ean: '7900000000358' },
+  /** A bulk phone awaiting review: two tabs edit the same value, the second keeps what it typed (409). */
+  draft: { ean: '7900000000389' },
+  /** A bulk phone awaiting review: the same 409, answered with "keep mine". */
+  keepMine: { ean: '7900000000143' },
+  /** A bulk phone awaiting review: its edit is audited, then the restore dialog and the evidence panel are looked at. */
+  surfaces: { ean: '7900000000419' },
+  /** A bulk phone awaiting review that is only looked at (every route walk, axe, touch): never edited. */
+  routes: { ean: '7900000000204' },
   /** Reopened, with a published version live. */
   reopened: { ean: '7900000001089' },
 } as const;

@@ -81,10 +81,8 @@ test('a select-all that answers after the filter changed does not leak into the 
   const gate = new Promise<void>((resolve) => (release = resolve));
   let handled!: (at: number) => void;
   const handlerDone = new Promise<number>((resolve) => (handled = resolve));
-  const holdMs = Number(process.env.E2E_SELECT_ALL_HOLD_MS ?? 0); // a longer hold proves the test waits for it
   await page.route('**/api/catalog/select-all', async (route) => {
     await gate;
-    if (holdMs) await new Promise((resolve) => setTimeout(resolve, holdMs));
     // the page aborts this request when the filter changes; fulfilling an aborted request is a no-op
     await route.continue().catch(() => undefined);
     handled(Date.now());
@@ -113,7 +111,7 @@ test('a select-all that answers after the filter changed does not leak into the 
   // React commit whatever it would do with it (two animation frames) before asserting nothing leaked
   const [outcome, handledAt] = await Promise.all([Promise.race([settled, failed]), handlerDone]);
   expect(['finished', 'failed']).toContain(outcome);
-  expect(handledAt - releasedAt).toBeGreaterThanOrEqual(holdMs);
+  expect(handledAt).toBeGreaterThanOrEqual(releasedAt);
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
   await expect(page.getByTestId('catalog-scope-banner')).toHaveCount(0);
