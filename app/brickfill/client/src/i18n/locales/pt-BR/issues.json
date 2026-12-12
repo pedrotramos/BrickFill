@@ -20,7 +20,7 @@
     "agent": "Agente de pesquisa",
     "visual_evidence": "Evidência visual",
     "review": {
-      "status": "Status da revisão"
+      "status": "Status da conferência"
     },
     "fact": "Fato “{{name}}”",
     "attribute": "Atributo “{{name}}”",
@@ -88,7 +88,7 @@
     },
     "UNRESOLVED_SOURCE_CONFLICT": {
       "title": "Conflito de fontes não resolvido",
-      "message": "Fontes não oficiais divergem sobre “{{fact}}”; requer revisão humana."
+      "message": "Fontes não oficiais divergem sobre “{{fact}}”; requer conferência humana."
     },
     "EMOJI": {
       "title": "Emoji no conteúdo",
@@ -116,11 +116,11 @@
     },
     "VOCABULARY_VALUE_PREAPPROVED": {
       "title": "Valor fora do vocabulário pré-aprovado",
-      "message": "“{{value}}” está fora do vocabulário de {{attribute}}, mas foi pré-aprovado com {{confidence}}% de confiança; revise."
+      "message": "“{{value}}” está fora do vocabulário de {{attribute}}, mas foi pré-aprovado com {{confidence}}% de confiança; confira."
     },
     "VOCABULARY_VALUE_PENDING": {
       "title": "Valor pendente de validação no vocabulário",
-      "message": "“{{value}}” para {{attribute}} está fora do vocabulário e requer revisão."
+      "message": "“{{value}}” para {{attribute}} está fora do vocabulário e requer conferência."
     },
     "MISSING_REQUIRED_ATTRIBUTE": {
       "title": "Atributo obrigatório ausente",

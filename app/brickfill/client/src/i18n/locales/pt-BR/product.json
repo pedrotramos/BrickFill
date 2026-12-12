@@ -15,11 +15,11 @@
   "backToCatalog": "Voltar ao catálogo",
   "refresh": "Atualizar dados",
   "queue": {
-    "next": "Próximo para revisar",
+    "next": "Próximo para conferir",
     "remaining_one": "({{count}} restante)",
     "remaining_other": "({{count}} restantes)",
-    "empty": "Nenhum outro produto na fila de revisão",
-    "afterDecision": "Ao aprovar ou rejeitar, o próximo produto da fila de revisão é aberto."
+    "empty": "Nenhum outro produto na fila de conferência",
+    "afterDecision": "Ao aprovar ou rejeitar, o próximo produto da fila de conferência é aberto."
   },
   "gtin": "GTIN {{gtin}}",
   "productId": "ID {{id}}",
@@ -146,8 +146,8 @@
     "assigneeUnknown": "Não identificado: abra o app pelo endereço do Databricks Apps",
     "notes": "Observações",
     "save": "Salvar decisão",
-    "staleDecision": "A decisão anterior ({{status}}) foi tomada sobre um resultado de enriquecimento mais antigo. Revise este resultado e decida de novo.",
-    "saved": "Revisão salva.",
+    "staleDecision": "A decisão anterior ({{status}}) foi tomada sobre um resultado de enriquecimento mais antigo. Confira este resultado e decida de novo.",
+    "saved": "Conferência salva.",
     "description": "A decisão vale para este resultado e para as edições mostradas aqui.",
     "notesPlaceholder": "O que você verificou e por que decidiu assim",
     "options": {
@@ -166,7 +166,7 @@
     "title": "Histórico",
     "empty": "Ainda não há alterações humanas.",
     "events": {
-      "REVIEW_UPDATED": "Revisão atualizada",
+      "REVIEW_UPDATED": "Conferência atualizada",
       "ATTRIBUTE_OVERRIDDEN": "Atributo editado",
       "ATTRIBUTE_OVERRIDE_REMOVED": "Edição removida, valor da IA restaurado",
       "ATTRIBUTE_OVERRIDE_SUPERSEDED": "Edição substituída por uma mais recente",
@@ -308,7 +308,7 @@
     "published": "Valor publicado",
     "confidence": "Confiança {{value}}",
     "editedBy": "Editado por {{actor}} em {{date}}",
-    "editNote": "A edição é registrada com a evidência; um produto aprovado volta para revisão.",
+    "editNote": "A edição é registrada com a evidência; um produto aprovado volta para conferência.",
     "saveEdit": "Salvar edição"
   },
   "loadFailed": {

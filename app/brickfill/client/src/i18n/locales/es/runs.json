@@ -7,7 +7,7 @@
   "retry": "Intentar de nuevo",
   "empty": {
     "title": "Aún no hay ejecuciones",
-    "description": "Seleccione productos en el catálogo y elija Enriquecer.",
+    "description": "Selecciona productos en el catálogo y elige Enriquecer.",
     "action": "Abrir el catálogo"
   },
   "inProgress": "En curso",
@@ -114,7 +114,7 @@
     "attach": "Adjuntar evidencia",
     "admin": "Consultar a un admin",
     "noAction": "Nada que hacer aquí.",
-    "retryHint": "Antes de reintentar verá el costo. No se gasta nada hasta que confirme.",
+    "retryHint": "Antes de reintentar verás el costo. No se gasta nada hasta que confirmes.",
     "show": "Ver los productos",
     "hide": "Ocultar los productos"
   },
