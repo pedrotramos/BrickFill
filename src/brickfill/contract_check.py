@@ -13,7 +13,6 @@ from brickfill.contract import (
     ATTRIBUTE_OPTIONS,
     ATTRIBUTES,
     OPTIONAL_CONTRACTS,
-    PRODUCT_IMAGES,
     PRODUCT_SIGNALS,
     PRODUCTS,
     VIEWS,
@@ -212,7 +211,7 @@ def _optional_checks(optional: tuple[ViewContract, ...], tables: dict[str, str],
     checks: list[Check] = []
     for contract in optional:
         table = tables[contract.key]
-        orphan = {"product_signals": "SIGNAL_PRODUCT_UNKNOWN", "product_images": "IMAGE_PRODUCT_UNKNOWN"}[contract.key]
+        orphan = "SIGNAL_PRODUCT_UNKNOWN"
         checks.append(
             _check(
                 contract,
@@ -245,28 +244,6 @@ def _optional_checks(optional: tuple[ViewContract, ...], tables: dict[str, str],
                 f"(SELECT * FROM {table} WHERE visits_30d IS NULL AND units_30d IS NULL AND revenue_30d IS NULL "
                 "AND margin_30d IS NULL)",
                 _keys(PRODUCT_SIGNALS),
-            )
-        )
-    if PRODUCT_IMAGES in optional:
-        table = tables[PRODUCT_IMAGES.key]
-        checks.append(
-            _check(
-                PRODUCT_IMAGES,
-                "IMAGE_POSITION_INVALID",
-                "ERROR",
-                "position is below 1",
-                f"(SELECT * FROM {table} WHERE position < 1)",
-                _keys(PRODUCT_IMAGES),
-            )
-        )
-        checks.append(
-            _check(
-                PRODUCT_IMAGES,
-                "IMAGE_URL_NOT_HTTPS",
-                "WARNING",
-                "image_url is not an https URL (it is never fetched or shown)",
-                f"(SELECT * FROM {table} WHERE image_url IS NOT NULL AND NOT lower(TRIM(image_url)) LIKE 'https://%')",
-                _keys(PRODUCT_IMAGES),
             )
         )
     return checks

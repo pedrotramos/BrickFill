@@ -4,8 +4,8 @@ One more loader of ``lakebase_load.LOADERS``. The app reads only Lakebase, so th
 table is **replaced at each load** (a full copy, never a merge), safe to repeat, and ``impact_pct`` is computed here, once
 per load, not per request: the ``percent_rank`` of the chosen metric times 100 over the products that have it.
 
-The metric is the ``impact.metric`` setting (``margin``, ``revenue``, ``units`` or ``visits``) when the load context
-carries it as ``impact_metric`` and some product has it; otherwise the first of those the retailer informs. A product
+The metric is the first of ``margin``, ``revenue``, ``units``, ``visits`` the retailer informs. A preferred metric can be
+passed as ``impact_metric`` on the load context (reading the ``impact.metric`` setting is post-1.0: nothing sets it yet). A product
 with no value of the metric keeps a row without ``impact_pct`` (the catalog lists it after the ranked ones). An adapter
 without the view empties the table: the app then hides the impact column.
 

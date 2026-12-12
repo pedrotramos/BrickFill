@@ -55,6 +55,11 @@ def load_adapter(adapters_dir: str | Path, name: str) -> dict[str, str]:
     if not directory.is_dir():
         available = sorted(path.name for path in Path(adapters_dir).iterdir() if path.is_dir() and path.name[0] != "_")
         raise ValueError(f"Adapter {name!r} not found in {adapters_dir}; available: {', '.join(available)}")
+    if (directory / "product_images.sql").exists():
+        raise ValueError(
+            f"Adapter {name!r} has product_images.sql: v_product_images is not part of contract v2. Delete the file "
+            "(retailer images are a post-1.0 candidate)."
+        )
     bodies: dict[str, str] = {}
     for contract in VIEWS:
         path = directory / f"{contract.key}.sql"

@@ -1,6 +1,6 @@
 -- BrickFill adapter template: OPTIONAL v_product_signals (contract v2). One row per product with its results of the last
 -- 30 days; the review app uses it to order the catalog by impact. Every metric is optional: the app ranks by margin, else
--- revenue, else units, else visits (the first one informed), or by the `impact.metric` setting.
+-- revenue, else units, else visits (the first one informed).
 -- No signals? Delete this file: the adapter stays valid and the app simply hides the impact column.
 -- Return every column with these exact names (order does not matter; extra columns are dropped).
 SELECT

@@ -1,12 +1,12 @@
-"""The BrickFill source contract: the three canonical views every retailer exposes (plus two optional ones).
+"""The BrickFill source contract: the three canonical views every retailer exposes (plus one optional one).
 
 This module is the single source of truth of the contract. ``source_views`` turns it into documented views (one
 ``COMMENT`` per column, ``TBLPROPERTIES`` with the contract version), ``contract_check`` validates the data against it,
 and ``scripts/export_contract_doc.py`` renders ``adapters/README.md`` from it.
 
 A retailer maps its own tables with an *adapter*: one ``SELECT`` per view returning the canonical column names
-(``adapters/<name>/{products,attributes,attribute_options}.sql``). Contract v2 adds two optional views, impact signals
-and the retailer's current images (``product_signals.sql``, ``product_images.sql``): an adapter without them stays valid.
+(``adapters/<name>/{products,attributes,attribute_options}.sql``). Contract v2 adds one optional view, impact signals
+(``product_signals.sql``): an adapter without it stays valid.
 Pure Python on purpose, so it is testable without Spark.
 """
 
@@ -217,30 +217,11 @@ PRODUCT_SIGNALS = ViewContract(
     ),
 )
 
-PRODUCT_IMAGES = ViewContract(
-    key="product_images",
-    default_name="v_product_images",
-    comment=(
-        f"BrickFill canonical product images (contract v{CONTRACT_VERSION}, optional). The images the retailer already "
-        "has for each product, one row per image: they decide whether a product needs image collection and what a "
-        "new image is compared with. Primary key (product_id, position)."
-    ),
-    primary_key=("product_id", "position"),
-    grain="existing image of a product",
-    columns=(
-        Column("product_id", "STRING", False, "Retailer's id of the item (v_products.product_id)."),
-        Column("position", "INT", False, "Position of the image in the retailer's gallery, from 1 (1 is the cover)."),
-        Column("image_url", "STRING", False, "https URL of the image."),
-        Column("width", "INT", True, "Width in pixels, when known."),
-        Column("height", "INT", True, "Height in pixels, when known."),
-    ),
-)
-
 # The three views every adapter must define: ``load_adapter`` fails when one is missing.
 VIEWS: tuple[ViewContract, ...] = (PRODUCTS, ATTRIBUTES, ATTRIBUTE_OPTIONS)
 # Contract v2: views an adapter may leave out. They are skipped when the adapter has no ``<key>.sql``.
-OPTIONAL_CONTRACTS: tuple[ViewContract, ...] = (PRODUCT_SIGNALS, PRODUCT_IMAGES)
-OPTIONAL_VIEWS: tuple[str, ...] = ("v_product_signals", "v_product_images")
+OPTIONAL_CONTRACTS: tuple[ViewContract, ...] = (PRODUCT_SIGNALS,)
+OPTIONAL_VIEWS: tuple[str, ...] = ("v_product_signals",)
 ALL_VIEWS: tuple[ViewContract, ...] = VIEWS + OPTIONAL_CONTRACTS
 
 
