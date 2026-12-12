@@ -10,6 +10,9 @@ import { setupEnrichmentRoutes } from './enrichment-routes';
 import { setupSettingsRoutes } from './settings-routes';
 import { setupSecurity } from '../security';
 import { setupAuditRoutes } from './audit-routes';
+import { getAuthz, setupAuthz, type Authz } from '../authz';
+import { setupMeRoutes } from './me-routes';
+import { setupTeamRoutes } from './team-routes';
 
 /** What every step receives: the AppKit instance (after its plugins are ready) and the reviewers' screenshot root. */
 export interface RegistryContext {
@@ -45,9 +48,21 @@ export const migrationSteps: RegistryStep[] = [
   // <registry:migrations:end>
 ];
 
+function installedAuthz(): Authz {
+  const authz = getAuthz();
+  if (!authz) throw new Error('The authz step must run before the routes that need roles.');
+  return authz;
+}
+
 export const routeSteps: RegistryStep[] = [
   // <registry:routes:begin>
   { name: 'security', run: ({ appkit }) => setupSecurity(appkit as never) },
+  {
+    name: 'authz',
+    run: async ({ appkit }) => {
+      await setupAuthz(appkit as never);
+    },
+  },
   { name: 'config', run: ({ appkit }) => setupConfigRoutes(appkit as never) },
   {
     name: 'catalog',
@@ -62,6 +77,8 @@ export const routeSteps: RegistryStep[] = [
   { name: 'enrichment', run: ({ appkit }) => setupEnrichmentRoutes(appkit as never) },
   { name: 'lakebase-query', run: ({ appkit }) => setupLakebaseQueryRoutes(appkit as never) },
   { name: 'audit', run: ({ appkit }) => setupAuditRoutes(appkit as never) },
+  { name: 'me', run: ({ appkit }) => setupMeRoutes(appkit as never, installedAuthz()) },
+  { name: 'team', run: ({ appkit }) => setupTeamRoutes(appkit as never, installedAuthz()) },
   // <registry:routes:end>
 ];
 

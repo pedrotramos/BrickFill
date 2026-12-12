@@ -1,13 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { reviewer } from '../identity';
-import {
-  DEV_USERS,
-  capabilitiesFor,
-  devIdentityMiddleware,
-  meResponse,
-  resolveDevUser,
-  setupDevRoutes,
-} from './dev-users';
+import { DEV_USERS, capabilitiesFor, devIdentityMiddleware, resolveDevUser, setupDevRoutes } from './dev-users';
 
 const req = (headers: Record<string, string | string[]>) => ({
   headers: { ...headers } as Record<string, string | string[] | undefined>,
@@ -136,36 +129,14 @@ describe('devIdentityMiddleware', () => {
   });
 });
 
-describe('GET /api/me', () => {
-  it('has the shape of design 4.2 and 4.13: limits.dailyProducts|null, budget.monthly|null, alertPercent, alert', () => {
-    const me = meResponse(DEV_USERS[0]!, { batchEnabled: false });
-    expect(Object.keys(me).sort()).toEqual(['budget', 'capabilities', 'email', 'limits', 'roles']);
-    expect(me.email).toBe(DEV_USERS[0]!.email);
-    expect(me.limits).toEqual({ dailyProducts: DEV_USERS[0]!.dailyProductLimit, usedToday: expect.any(Number) });
-    expect(me.budget).toEqual({
-      monthly: expect.any(Number),
-      used: expect.any(Number),
-      alertPercent: 80,
-      alert: expect.any(Boolean),
-    });
-  });
-
-  it('registers the identity middleware before the route, only through setupDevRoutes', () => {
+describe('setupDevRoutes', () => {
+  it('registers only the identity switch: GET /api/me is the production route, answered from team_member', () => {
     const order: string[] = [];
     const app = {
       use: () => order.push('use'),
       get: (path: string) => order.push(`get ${path}`),
     };
     setupDevRoutes({ server: { extend: (fn: (app: unknown) => void) => fn(app) } } as never, {});
-    expect(order).toEqual(['use', 'get /api/me']);
-  });
-});
-
-describe('GET /api/me for the unlimited user', () => {
-  it('reports null, not a number, for "no limit"', () => {
-    const me = meResponse(DEV_USERS[2]!);
-    expect(me.limits.dailyProducts).toBeNull();
-    expect(Object.keys(me.limits).sort()).toEqual(['dailyProducts', 'usedToday']);
-    expect(Object.keys(me.budget).sort()).toEqual(['alert', 'alertPercent', 'monthly', 'used']);
+    expect(order).toEqual(['use']);
   });
 });

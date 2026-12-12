@@ -1,7 +1,7 @@
 import type { SeedContext } from './layers';
 
 /**
- * TEST ONLY. The tables later tasks create, in the shape design.md gives them (sections 4.1, 4.2, 4.5, 4.9, 4.10), so
+ * TEST ONLY. The tables later tasks create (team_member and app_limit left when BE-4 shipped 020_team.sql), in the shape design.md gives them (sections 4.1, 4.2, 4.5, 4.9, 4.10), so
  * seed.pg.test.ts can prove each extension layer writes valid rows. The seed itself never creates these tables: when
  * a task's real migration lands, its owner enables the layer and runs this test against the real DDL.
  */
@@ -11,14 +11,6 @@ ALTER TABLE ${app.sql}.product_review ADD COLUMN IF NOT EXISTS ever_approved_at 
 CREATE TABLE ${results.sql}.publication (
   ean TEXT PRIMARY KEY, run_id TEXT NOT NULL, decision_updated_at TIMESTAMPTZ NOT NULL,
   published_at TIMESTAMPTZ NOT NULL, publish_job_run_id BIGINT);
-CREATE TABLE ${app.sql}.team_member (
-  email TEXT PRIMARY KEY CHECK (email = lower(email)), roles TEXT[] NOT NULL,
-  daily_product_limit INT CHECK (daily_product_limit >= 0), active BOOLEAN NOT NULL DEFAULT TRUE,
-  source TEXT NOT NULL DEFAULT 'APP', updated_by TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
-CREATE TABLE ${app.sql}.app_limit (
-  id SMALLINT PRIMARY KEY CHECK (id = 1), default_daily_product_limit INT, monthly_credit_budget INT,
-  alert_percent SMALLINT NOT NULL DEFAULT 80, default_roles TEXT[] NOT NULL DEFAULT '{REVIEWER,REQUESTER}',
-  version INT NOT NULL DEFAULT 1, updated_by TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
 CREATE TABLE ${app.sql}.work_item (
   id BIGSERIAL PRIMARY KEY, request_id BIGINT NOT NULL REFERENCES ${app.sql}.enrichment_request(id),
   ean TEXT NOT NULL, priority INT NOT NULL DEFAULT 0,

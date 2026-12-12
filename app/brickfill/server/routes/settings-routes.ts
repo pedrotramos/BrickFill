@@ -1,7 +1,8 @@
 import { join } from 'node:path';
 import type { Application } from 'express';
 import { z } from 'zod';
-import { readAppSchema, readSettingsDefaults, readSettingsEditors } from '../app-config';
+import { readAppSchema, readSettingsDefaults } from '../app-config';
+import { can, requireCapability } from '../authz';
 import {
   codesOf,
   lengthConflict,
@@ -12,7 +13,7 @@ import {
   type SettingsLayer,
 } from '../content-manifest';
 import { sendError } from '../http-errors';
-import { reviewer, type Reviewer } from '../identity';
+import { reviewer } from '../identity';
 import { type LockingPool, type Queryable, withLock } from '../lakebase-lock';
 import { loadLakebaseQueries, readLakebaseSchema, readResultsSchema } from '../lakebase-queries';
 import {
@@ -128,7 +129,6 @@ export async function setupSettingsRoutes(appkit: AppKitWithLakebase) {
   const { name: schemaName, sql: S } = readAppSchema();
   const manifest: ContentManifest = loadContentManifest();
   const defaults = readSettingsDefaults();
-  const editors = readSettingsEditors();
   const codes = codesOf(manifest);
   const Overrides = overridesSchema(manifest);
   const Language = z.enum(codes.languages as [string, ...string[]]);
@@ -202,8 +202,6 @@ export async function setupSettingsRoutes(appkit: AppKitWithLakebase) {
   }
 
   const lockKey = `${schemaName}.settings`;
-  const canEdit = (user: Reviewer | undefined) =>
-    user !== undefined && (editors.size === 0 || editors.has(user.email.toLowerCase()));
 
   if (process.env.NODE_ENV !== 'development') {
     for (const statement of ddl(S)) {
@@ -211,6 +209,7 @@ export async function setupSettingsRoutes(appkit: AppKitWithLakebase) {
     }
   }
 
+  const mayEditRules = requireCapability('rules.edit', { forbiddenCode: 'SETTINGS_FORBIDDEN' });
   appkit.server.extend((app) => {
     app.get('/api/settings', async (req, res) => {
       try {
@@ -230,7 +229,7 @@ export async function setupSettingsRoutes(appkit: AppKitWithLakebase) {
           categories: categories.rows.map(categorySetting),
           defaults,
           manifest,
-          canEdit: canEdit(reviewer(req)),
+          canEdit: await can(req, 'rules.edit'),
           history: history.rows.map(settingsEvent),
         });
       } catch (error) {
@@ -239,14 +238,10 @@ export async function setupSettingsRoutes(appkit: AppKitWithLakebase) {
       }
     });
 
-    app.put('/api/settings', async (req, res) => {
+    app.put('/api/settings', mayEditRules, async (req, res) => {
       const user = reviewer(req);
       if (!user) {
         sendError(res, 401, 'UNIDENTIFIED_USER');
-        return;
-      }
-      if (!canEdit(user)) {
-        sendError(res, 403, 'SETTINGS_FORBIDDEN');
         return;
       }
       const body = AppSettingsBody.safeParse(req.body);
@@ -318,14 +313,10 @@ export async function setupSettingsRoutes(appkit: AppKitWithLakebase) {
       }
     });
 
-    app.put('/api/settings/:scope/:scopeId', async (req, res) => {
+    app.put('/api/settings/:scope/:scopeId', mayEditRules, async (req, res) => {
       const user = reviewer(req);
       if (!user) {
         sendError(res, 401, 'UNIDENTIFIED_USER');
-        return;
-      }
-      if (!canEdit(user)) {
-        sendError(res, 403, 'SETTINGS_FORBIDDEN');
         return;
       }
       const scope = Scope.safeParse(req.params.scope);
@@ -408,14 +399,10 @@ export async function setupSettingsRoutes(appkit: AppKitWithLakebase) {
       }
     });
 
-    app.delete('/api/settings/:scope/:scopeId', async (req, res) => {
+    app.delete('/api/settings/:scope/:scopeId', mayEditRules, async (req, res) => {
       const user = reviewer(req);
       if (!user) {
         sendError(res, 401, 'UNIDENTIFIED_USER');
-        return;
-      }
-      if (!canEdit(user)) {
-        sendError(res, 403, 'SETTINGS_FORBIDDEN');
         return;
       }
       const scope = Scope.safeParse(req.params.scope);

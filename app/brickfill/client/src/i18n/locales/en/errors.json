@@ -57,5 +57,14 @@
   "ENRICHMENT_IN_PROGRESS": "One of these products is already being enriched. Wait for that run to finish.",
   "ENRICHMENT_START_FAILED": "The enrichment job could not be started. Check that the app may run it (bundle run grant_access) and try again.",
   "ENRICHMENT_LOAD_FAILED": "The enrichment requests could not be loaded.",
-  "INVALID_RESPONSE": "The server sent an answer the app cannot read. Reload the page; if it persists, the app may be updating."
+  "INVALID_RESPONSE": "The server sent an answer the app cannot read. Reload the page; if it persists, the app may be updating.",
+  "FORBIDDEN": "Your role does not allow this action. Ask an administrator.",
+  "AUTHZ_UNAVAILABLE": "Your permissions could not be checked. Try again in a moment.",
+  "INVALID_TEAM": "The team data is not valid.",
+  "LAST_ADMIN": "There must be at least one active administrator. Make someone else an administrator first.",
+  "TEAM_VERSION_CONFLICT": "Someone else changed these limits. Reload and try again.",
+  "TEAM_LOAD_FAILED": "The team could not be loaded.",
+  "TEAM_SAVE_FAILED": "The team could not be saved.",
+  "BUDGET_LOAD_FAILED": "The budget could not be loaded.",
+  "ME_LOAD_FAILED": "Your profile could not be loaded."
 }

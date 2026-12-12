@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { capabilitiesFor, type Role } from './capabilities';
 import { requireCapability, type Authz } from './index';
 import { runChain } from './test-harness';
@@ -22,7 +22,7 @@ function fakeAuthz(roles: Role[], extra: { active?: boolean; fail?: boolean } = 
 }
 
 const run = (guard: ReturnType<typeof requireCapability>, headers: Record<string, string> = HEADERS) =>
-  runChain([guard, vi.fn() as never], { headers });
+  runChain([guard, ((_req: unknown, _res: unknown, next: () => void) => next()) as never], { headers });
 
 describe('requireCapability', () => {
   it('is tagged with its capability so the route table can see it', () => {

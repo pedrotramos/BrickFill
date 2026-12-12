@@ -208,6 +208,7 @@ describe.skipIf(!enabled)('roles, limits and budget on Postgres', () => {
     it('the three fixture users resolve to their roles once the team layer has run', async () => {
       await reset();
       await mount({ LAKEBASE_APP_SCHEMA: schemas.app.name });
+      await pool.query(`DELETE FROM ${A}.app_limit`); // the layer writes the limits row bootstrap already made
       await pool.query('BEGIN');
       await teamLayer.apply(pool, { schemas, profile: 'full', reset: false });
       await pool.query('COMMIT');

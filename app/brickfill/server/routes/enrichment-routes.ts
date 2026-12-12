@@ -12,6 +12,7 @@ import {
   sdkJobRunner,
 } from '../enrichment-job';
 import { sendError } from '../http-errors';
+import { requireCapability } from '../authz';
 import { reviewer } from '../identity';
 import { type LockingPool, type Queryable, withLock } from '../lakebase-lock';
 import { readLakebaseSchema } from '../lakebase-queries';
@@ -123,6 +124,7 @@ export async function setupEnrichmentRoutes(
     );
   }
 
+  const mayRequest = requireCapability('enrich.request');
   appkit.server.extend((app) => {
     app.get('/api/enrichment/requests', async (req, res) => {
       const ean = typeof req.query.ean === 'string' ? parseEnrichmentEans([req.query.ean], 1) : null;
@@ -138,7 +140,7 @@ export async function setupEnrichmentRoutes(
       }
     });
 
-    app.post('/api/enrichment/requests', async (req, res) => {
+    app.post('/api/enrichment/requests', mayRequest, async (req, res) => {
       const user = reviewer(req);
       if (!user) {
         sendError(res, 401, 'UNIDENTIFIED_USER');
