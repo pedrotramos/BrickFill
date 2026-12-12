@@ -6,7 +6,7 @@ import { CategoryCombobox } from '../../components/CategoryCombobox';
 import { PageHeader } from '../../components/PageHeader';
 import { CategoryRules } from '../../components/rules/CategoryRules';
 import { SectionTabs } from '../../components/rules/SectionTabs';
-import { useTemplateMatches } from '../../lib/editors';
+import { useTemplateSynonyms } from '../../components/rules/use-rules';
 import { useCatalogQuery } from '../../lib/catalog-query';
 import {
   categoryOptions,
@@ -49,7 +49,7 @@ export function RulesPage() {
   const [params] = useSearchParams();
   const section = sectionFromParam(params.get('section'));
   const tree = useCatalogQuery('category_tree', NO_PARAMETERS);
-  const matches = useTemplateMatches();
+  const matches = useTemplateSynonyms();
 
   const options = useMemo<CategoryOption[]>(() => {
     const rows = (tree.data ?? []) as CategoryTreeRow[];

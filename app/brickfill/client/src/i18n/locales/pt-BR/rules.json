@@ -146,14 +146,15 @@
     "changes_one": "{{count}} alteração",
     "changes_other": "{{count}} alterações",
     "reasonLabel": "Motivo (opcional)",
-    "reasonPlaceholder": "Registrado no histórico",
+    "reasonPlaceholder": "Por quê? Fica no histórico",
     "discard": "Descartar",
     "save": "Salvar alterações",
     "saving": "Salvando…",
     "saved": "Salvo",
     "writes": "Grava em",
     "template": "modelo “{{name}}” (revisão {{from}} → {{to}})",
-    "scope": "exceção de {{name}}"
+    "scope": "exceção de {{name}}",
+    "addReason": "Adicionar motivo"
   },
   "leave": {
     "title": "Sair sem salvar?",
@@ -227,7 +228,6 @@
     }
   },
   "instructions": {
-    "global": "Vale para todas as categorias.",
     "version": "Instruções, versão {{version}}"
   },
   "readOnly": {

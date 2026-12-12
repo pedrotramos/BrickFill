@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Button, Input, Label } from '@databricks/appkit-ui/react';
 import { useTranslation } from '../../i18n/react';
 
@@ -27,6 +28,9 @@ export function SaveBar({
   onSave: () => void;
 }) {
   const { t } = useTranslation();
+  // phones keep the bar short: the reason sits behind "Add a reason" until it is wanted or already typed
+  const [reasonOpen, setReasonOpen] = useState(false);
+  const showReason = reasonOpen || reason.length > 0;
   return (
     <div
       className="sticky bottom-[var(--sticky-bottom)] z-20 -mx-4 border-t bg-background/95 px-4 py-3 shadow-[0_-6px_16px_-10px_rgb(0_0_0/0.25)] backdrop-blur supports-[backdrop-filter]:bg-background/85 md:-mx-8 md:px-8"
@@ -46,7 +50,7 @@ export function SaveBar({
             </p>
           ) : null}
         </div>
-        <div className="min-w-0 basis-60">
+        <div className={`min-w-0 basis-60 ${showReason ? '' : 'hidden sm:block'}`}>
           <Label className="sr-only" htmlFor="rules-save-reason">
             {t('rules:saveBar.reasonLabel')}
           </Label>
@@ -54,12 +58,17 @@ export function SaveBar({
             disabled={saving}
             id="rules-save-reason"
             maxLength={500}
-            placeholder={`${t('rules:saveBar.reasonLabel')}: ${t('rules:saveBar.reasonPlaceholder')}`}
+            placeholder={t('rules:saveBar.reasonPlaceholder')}
             value={reason}
             onChange={(event) => onReason(event.target.value)}
           />
         </div>
         <div className="flex items-center gap-2">
+          {showReason ? null : (
+            <Button className="sm:hidden" type="button" variant="ghost" onClick={() => setReasonOpen(true)}>
+              {t('rules:saveBar.addReason')}
+            </Button>
+          )}
           <Button data-testid="rules-discard" disabled={saving} type="button" variant="outline" onClick={onDiscard}>
             {t('rules:saveBar.discard')}
           </Button>

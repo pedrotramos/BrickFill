@@ -146,14 +146,15 @@
     "changes_one": "{{count}} change",
     "changes_other": "{{count}} changes",
     "reasonLabel": "Reason (optional)",
-    "reasonPlaceholder": "Recorded in the history",
+    "reasonPlaceholder": "Why? Kept in the history",
     "discard": "Discard",
     "save": "Save changes",
     "saving": "Saving…",
     "saved": "Saved",
     "writes": "Saves to",
     "template": "template “{{name}}” (revision {{from}} → {{to}})",
-    "scope": "{{name}} override"
+    "scope": "{{name}} override",
+    "addReason": "Add a reason"
   },
   "leave": {
     "title": "Leave without saving?",
@@ -227,7 +228,6 @@
     }
   },
   "instructions": {
-    "global": "Applies to every category.",
     "version": "Instructions version {{version}}"
   },
   "readOnly": {

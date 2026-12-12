@@ -146,14 +146,15 @@
     "changes_one": "{{count}} cambio",
     "changes_other": "{{count}} cambios",
     "reasonLabel": "Motivo (opcional)",
-    "reasonPlaceholder": "Se registra en el historial",
+    "reasonPlaceholder": "¿Por qué? Queda en el historial",
     "discard": "Descartar",
     "save": "Guardar cambios",
     "saving": "Guardando…",
     "saved": "Guardado",
     "writes": "Se guarda en",
     "template": "plantilla «{{name}}» (revisión {{from}} → {{to}})",
-    "scope": "excepción de {{name}}"
+    "scope": "excepción de {{name}}",
+    "addReason": "Añadir motivo"
   },
   "leave": {
     "title": "¿Salir sin guardar?",
@@ -227,7 +228,6 @@
     }
   },
   "instructions": {
-    "global": "Vale para todas las categorías.",
     "version": "Instrucciones, versión {{version}}"
   },
   "readOnly": {

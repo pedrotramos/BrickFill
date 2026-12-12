@@ -1,7 +1,7 @@
 import { ApiError, translateApiError } from './api-errors';
 import { parseExplain, type Explain, type RuleKeyConflict, ruleConflictFrom } from './rules';
 import type { CategorySetting, CategorySettingBody, SettingsScope } from './settings';
-import type { CategoryTemplate, TemplateBody } from './editors';
+import { loadTemplates, type CategoryTemplate, type TemplateBody, type TemplatesState } from './editors';
 
 /*
  * Calls of the Rules screen. They differ from the older save helpers in one way: a refused save keeps the response
@@ -182,3 +182,16 @@ export const runRuleTest = (categoryId: string, input: { n: number; overrides: R
     { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ ...input, dryRun: false }) },
     'errors:RULES_TEST_FAILED'
   );
+
+let templatesInFlight: Promise<TemplatesState> | null = null;
+
+/**
+ * The category templates, read once for everyone who asks while a read is under way: the category switcher (synonyms)
+ * and the rules of the screen both need them at mount, and a read is a request against the per-minute limit.
+ */
+export function loadTemplatesOnce(): Promise<TemplatesState> {
+  templatesInFlight ??= loadTemplates().finally(() => {
+    templatesInFlight = null;
+  });
+  return templatesInFlight;
+}

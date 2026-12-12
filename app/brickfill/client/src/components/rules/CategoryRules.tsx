@@ -346,11 +346,10 @@ function SectionBody({
     return (
       <div className="space-y-4">
         <p className="text-sm text-muted-foreground" data-testid="rules-instructions-origin">
-          {t('rules:sections.instructions.description')}{' '}
+          {t('rules:sections.instructions.description')}
           {explain.instructions.version !== null
-            ? `${t('rules:instructions.version', { version: explain.instructions.version })}. `
+            ? ` ${t('rules:instructions.version', { version: explain.instructions.version })}.`
             : ''}
-          {t('rules:instructions.global')}
         </p>
         <InstructionsPage embedded />
       </div>
