@@ -66,6 +66,11 @@ typography:
     fontSize: "0.75rem"
     fontWeight: 400
     lineHeight: "1.25rem"
+  editorial:
+    fontFamily: "ui-serif, 'Iowan Old Style', 'Palatino Linotype', Georgia, serif"
+    fontSize: "1rem"
+    fontWeight: 400
+    lineHeight: "1.75rem"
   wordmark:
     fontFamily: "ui-sans-serif, system-ui, sans-serif"
     fontSize: "1.125rem"
@@ -203,7 +208,7 @@ None of those devices carry over.
 - Databricks action blue for the primary action, the current place, links, selection and focus, and nothing else.
 - Status tags are 4px rectangles: a soft tone surface, same-hue text, an icon and a label.
 - The system sans at workspace density: 14px controls and tables, 32px controls with a mouse, 44px on touch.
-- A fixed 240px left sidebar on desktop; a top bar with a sheet on phones.
+- A fixed 240px left sidebar on desktop; on phones a top bar and a bottom tab bar.
 - Light and dark themes with their own values (dark is Databricks' navy-slate, not an inversion), and an optional
   customer accent that replaces only the blue.
 
@@ -237,13 +242,34 @@ A cool, near-monochrome workspace palette with one action blue, four status tone
 
 ### Status tones
 Each tone is a soft surface carrying text of the same hue, always with an icon and a word.
-- **Success Green** (`success`, `success-soft`): approved, official source, complete capture.
-- **Warning Amber** (`warning`, `warning-soft`): review required, incomplete capture, validation warnings.
-- **Info Violet** (`info-violet`, `info-violet-soft`): enriched, human edit. It is violet rather than blue so that no
+- **Success Green** (`success`, `success-soft`): approved and published, good image quality, official source.
+- **Warning Amber** (`warning`, `warning-soft`): awaiting review, reopened, check, incomplete capture.
+- **Info Violet** (`info-violet`, `info-violet-soft`): enriching, human edit. It is violet rather than blue so that no
   status is ever drawn in the action color.
-- **Danger Red** (`danger`, `danger-soft`): rejected, missing reference, errors, and the destructive confirm button.
-- **Quiet** (Cool Gray Surface, Slate Ink) is for in-progress states (in review). **Neutral** (outline only) is for
-  pending.
+- **Danger Red** (`danger`, `danger-soft`): rejected, poor image quality, errors, and the destructive confirm button.
+- **Quiet** (Cool Gray Surface, Slate Ink) is for in review. **Neutral** (outline only) is for not enriched.
+
+### Workflow state tokens
+A product is in one of eight states, drawn only by `WorkflowBadge` from `lib/workflow.ts` through
+`--state-<name>-{fg,bg,border}` (components consume meaning, not hue; the server decides the state):
+
+| State | Icon | Tone | Fill | Border | Name |
+|---|---|---|---|---|---|
+| Not enriched | CircleDashed | neutral | none | solid | `not-enriched` |
+| Enriching | LoaderCircle, spinning | info | soft | solid | `enriching` |
+| Awaiting review | Clock | warning | soft | solid | `awaiting` |
+| In review | Eye | quiet | soft | solid | `in-review` |
+| Approved | CircleCheck | success | soft | solid | `approved` |
+| Published | CircleCheckBig | success | solid | solid | `published` |
+| Reopened | RotateCcw | warning | soft | dashed | `reopened` |
+| Rejected | CircleX | danger | soft | solid | `rejected` |
+
+Published is the one solid fill, and its label is `--success-foreground` (white in light, ink in dark, where the green is
+light). Flags beside a state (`FlagTag`: previously enriched, exception, images to check) are outline tags with no fill,
+so they never compete with it. Image verdicts (`QualityBadge`: good, check, poor) use `--quality-{good,check,poor}-{fg,bg}`,
+the same soft pairs. `--highlight-crop` (amber at 35%) outlines the matched value over a page crop. No state or quality
+token reaches the action color or anything a customer accent replaces (`theme.test.ts`). Every pair is measured in
+[`docs/ui.md`](docs/ui.md#contrast).
 
 ### Tertiary
 - **Brick** (`brick`, `--brand-fill`): the filled courses of the BrickFill mark, and nowhere else. In dark it is
@@ -254,15 +280,8 @@ Each tone is a soft surface carrying text of the same hue, always with an icon a
 sidebar item, links, focus and selection. Nothing that only describes a state is blue. One filled blue button per
 area.
 
-**The Never Color Alone Rule.** Every status carries an icon and a label next to its tone:
-- CircleDashed for pending;
-- Sparkles for enriched;
-- TriangleAlert for review required;
-- Eye for in review;
-- CircleCheck for approved;
-- CircleX for rejected.
-
-A grayscale screenshot must still be readable.
+**The Never Color Alone Rule.** Every status carries an icon and a label next to its tone (the table above). A grayscale
+screenshot must still be readable.
 
 **The One Warm Note Rule.** The mark's brick is the only warm brand color on the page. The sanctioned exceptions are
 amber as the warning tone and in charts, and Firecrawl's own orange inside the "How it works" dialog as partner
@@ -292,6 +311,9 @@ build keeps.
 - **Body** (400, 0.875rem): controls, tables, sidebar items, descriptions. Fields are 14px with a mouse and keep 16px
   on touch so iOS does not zoom into them.
 - **Reading** (400, 1rem / 1.75rem): generated content paragraphs only.
+- **Editorial** (400, 1rem / 1.75rem, `--font-content`): the texts the agent wrote (title, descriptions, FAQ) and the
+  product title on the resume card. A system serif (`ui-serif, 'Iowan Old Style', 'Palatino Linotype', Georgia`), no
+  webfont; `font-editorial` in Tailwind. One line in `index.css` reverts it to the sans.
 - **Table head** (600, 0.8125rem, Slate Secondary): column headers on the gray header row.
 - **Label** (400, 0.75rem, Slate Secondary): metadata, field help, the labels of label/value pairs, stacked-table
   cell labels and sidebar credits.
@@ -301,18 +323,23 @@ build keeps.
 **The Inherited Line Rule.** Paragraphs inherit the line height of their context. AppKit's 1.75rem prose line height
 is reset in `@layer base` so table rows and lists stay single-height; reading text sets its own (1.75rem).
 
+**The Editorial Serif Rule.** The serif marks what the model wrote and a person is judging. Nothing else uses it: not
+labels, values the catalog supplies, or UI copy.
+
 **The Tabular Figures Rule.** Percentages, counts, page numbers and step numbers use tabular numerals.
 
 ## Layout
 
 - **Shell:** a two-column grid from 768px up:
   - a fixed 240px left sidebar on the Cool Gray Surface, with a right border and contents that stick to the
-    viewport. It holds the mark and wordmark, optional co-branding, then Overview / Catalog / Settings, and at the
-    bottom "How it works", the language select and the credits.
+    viewport. It holds the mark and wordmark, the search / `⌘K` launcher, two labeled groups (Work: Overview, Review,
+    Catalog, Runs; Configure: Rules, Team, Audit), the resume chip, and at the bottom the shortcuts, "How it works",
+    the language select and the credits. Review shows the count of products waiting; Runs shows a live dot.
   - the content column holds the page, centered in a 1280px maximum (`max-w-7xl`). It pads 16px × 24px, or
-    32px × 28px from 768px up.
-- **Phones (below 768px):** a sticky 56px top bar on the gray surface (menu button, mark, language) and a 288px
-  left sheet with the same sidebar contents.
+    32px × 28px from 768px up. The review workstation uses the full height instead of scrolling the page.
+- **Phones (below 768px):** a sticky 56px top bar on the gray surface (mark and the page's name) and a fixed bottom tab
+  bar, 4rem high plus the safe area, with Overview, Review, Catalog, Runs and "More" (a sheet with the other
+  destinations, help and language). Tab labels wrap to two lines rather than truncate.
 - **Title row:** every page opens with the title and description on the left, and the page's actions right-aligned
   on the same row (they wrap below on phones). Sections of a page stack 24px apart.
 - **Rhythm:**
@@ -321,8 +348,14 @@ is reset in `@layer base` so table rows and lists stay single-height; reading te
   - a field's label, control and help are 6px apart;
   - toolbar controls sit 8px apart.
 - **Density:** 32px controls and 14px text with a mouse. With a coarse pointer, every button, trigger, tab, field,
-  select item and sidebar item grows to 44px. Small custom controls keep their size and grow an invisible 12px hit
-  area.
+  select item and sidebar item grows to 44px (`min-height`, never fixed). Small custom controls (`.touch-target`) keep
+  their size and grow an invisible 12px hit area; `.touch-min` grows an icon-only control to 44px.
+- **Sticky layers:** `--sticky-top` (the phone header) and `--sticky-bottom` (the phone tab bar) feed
+  `scroll-padding`, and the workstation adds its decision bar's measured height, so a focused control is never under a
+  sticky bar (WCAG 2.4.11).
+- **Nothing a person must read is cut.** Tags, buttons, tabs and table heads grow or wrap in a longer language;
+  `min-height` rather than `height`, `overflow-wrap: anywhere` rather than `truncate`. Selects stay inside their panel
+  and wrap their value. Only identifiers and catalog values may ellipsize, marked `data-truncate`.
 - **Breakpoints (Tailwind defaults):**
   - **768px:** sidebar versus top bar and sheet. The catalog filters collapse behind a "Filters" toggle below it.
   - **1024px:** the catalog table becomes a divided list, and action tables become labeled stacked blocks
@@ -375,18 +408,11 @@ Workspace buttons: one blue fill per area, and outlines everywhere else.
   Secondary.
 
 ### Chips (status tags)
-- **Style:** a 4px rectangle with 2px × 8px padding, 12px medium text and a 12px icon. Tone tags have no border and
-  use the soft surface with same-hue text. Identifier tags (GTIN, ID, category, content language) are outline
-  rectangles in Slate Ink.
-- **Mapping:**
-  - PENDING is neutral;
-  - ENRICHED is info violet;
-  - REVIEW_REQUIRED is warning;
-  - IN_REVIEW is quiet;
-  - APPROVED is success;
-  - REJECTED is danger.
-- **Placement:** the enrichment status is always shown. A second review-decision tag appears only for IN_REVIEW,
-  APPROVED or REJECTED.
+- **Style:** a 4px rectangle with 2px × 8px padding, 12px medium text and a 12px icon, never wrapping. Tone tags have no
+  border and use the soft surface with same-hue text. Identifier tags (GTIN, ID, category, content language) are
+  outline rectangles in Slate Ink.
+- **State tag:** one per product, always shown, from the eight workflow states (Colors → Workflow state tokens). Flags
+  and the image quality verdict are separate, quieter tags.
 
 ### Cards / Containers (panels)
 - **Corner Style:** 8px.
@@ -411,7 +437,7 @@ Workspace buttons: one blue fill per area, and outlines everywhere else.
   cell labeled by its header.
 
 ### Inputs / Fields
-- **Style:** white (in dark, a faint wash of the field color), a 1px Field Outline, 6px corners, 32px tall, 14px text,
+- **Style:** white (in dark, the card surface, so a placeholder keeps 4.5:1), a 1px Field Outline, 6px corners, 32px tall, 14px text,
   Slate Secondary placeholder. A search field has a leading 16px icon inset 12px.
 - **Focus:** the border turns Action Blue with a 3px blue ring at 50%.
 - **Error / Disabled:** an invalid field takes a danger border and ring, with the message next to it. Disabled fields
@@ -429,25 +455,33 @@ Workspace buttons: one blue fill per area, and outlines everywhere else.
 - **Tabs:** an underline row on a 1px baseline, 20px between triggers. Inactive tabs are Slate Secondary and turn
   Slate Ink on hover. The active tab is Slate Ink semibold with a 2px Action Blue underline. Tabs stay on one line
   and scroll sideways. On phones the right edge fades out (over 40px) so the hidden tabs read as "scroll for more".
-- **Sidebar groups:** the items sit in two labeled groups, Review (Overview, Catalog) and Configure (Settings,
-  Category templates, Attributes, Agent instructions). The group label is 12px medium Slate Secondary, 20px above
-  the group.
+- **Sidebar groups:** the items sit in two labeled groups, Work (Overview, Review, Catalog, Runs) and Configure (Rules,
+  Team, Audit). The group label is 12px medium Slate Secondary, 20px above the group.
+- **Bottom tabs (phones):** five equal columns, a 20px icon over a 11px label that may wrap to two lines; the current one
+  is Deep Action Blue semibold.
+- **Command palette and shortcuts:** `⌘K` / Ctrl+K opens a dialog to go to any page or open a product by GTIN; `?` lists
+  every key, generated from the registry. The keyboard map is in [`docs/ui.md`](docs/ui.md#keyboard).
 - **Skip link:** "Skip to content" slides in on the first Tab, as a 6px primary-blue button.
 - **Unknown address:** a 404 page in the shell (icon tile, page title, one line, an outline button back to the
   overview), never the router's default error screen.
 
-### Attribute sheet (signature)
-One side sheet (`AttributeSheet`, 672px) is where an attribute is both audited and edited; the list never edits in
-place. The header holds ‹ › to walk the visible attributes without closing it ("6 of 23"), the name, and its tags
-(required, evidence, edited). Then, in order:
-- the checks this value failed, as a bordered list with the severity icon;
-- **Value**: the AI value (with its confidence) and the published value side by side, and "Edit value", which turns
-  the section into the edit form (value, reason, evidence) with a sticky footer (Cancel, the one blue Save edit);
-- **Sources**: one bordered tile per source, the crop on top, then the source-tier and capture tags, the host, the
-  title, the excerpt and ghost links to the page and the full screenshot;
-- the reviewer's own evidence, and the research note.
-
-Anything new that shows a value should be able to show its proof the same way.
+### Review workstation (signature)
+One screen per product (`/review/:ean`), made to be finished without the mouse. Top to bottom: the **identity strip**
+(generated title in the editorial serif, GTIN with copy, state tag and flags, the compare toggle for a reopened product)
+and the **queue bar** (position, previous, next); the **Content / Images** tabs; then, on desktop, two panes: the
+**attribute list** on the left and the **evidence panel** on the right; a sticky **decision bar** at the bottom.
+- **Attribute list:** values that still need a person come first ("To check", with the reason), then "Checked", then
+  "Verified by a rule", collapsed. Rows are keyboard-selectable (↑ ↓, J K) and read-only; a search field filters them.
+  Editorial texts sit below, read-only.
+- **Evidence panel** (`EvidencePanel`): the value, its confidence, and a source ladder in rank order; each source shows
+  the page crop with the matched value outlined (Crop / Full page), the tier, host, excerpt and links. Accept, Edit
+  value, Clear value and Attach evidence live here; an edit always carries its own evidence, and the save button says
+  what is missing. Below 1024px the same panel opens as a bottom sheet (85% high, swipe to close, ‹ › to walk the values).
+- **Decision bar:** Approve is the one blue button and is disabled while blockers remain, each blocker a link to the
+  item. Reject asks for one of five reasons (and may suggest a rule); Skip moves the product to the end of the person's queue. A decision shows its
+  result in the same bar with **Next** and a 10 s **Undo**; focus lands on Next and nothing advances by itself. A
+  reopened product shows a banner and a compare view against the published version.
+- **Conflicts:** a 409 opens `ConflictDialog`, which keeps what was typed and says what changed.
 
 ### Evidence field
 Reviewer evidence (`ManualEvidenceForm`) leads with a dashed drop area (drop, paste with Ctrl+V or choose; a preview
@@ -455,17 +489,39 @@ with name, size and Remove once attached), then "or prove it with the source pag
 optional note. A status line under it says whether the evidence is enough to save. The native file input is never
 shown.
 
-### Attribute list
-Rows are uniform and read-only: name and tags, the published value (with the AI value it replaced, or the candidate),
-one evidence tag, the confidence right-aligned, and the origin. The evidence tag says how the value is backed: "On the
-page" (success, a crop or reviewer evidence), "Check capture" (warning), "N references" (neutral, text only), "No
-reference" (danger). The name opens the attribute sheet and its hit area covers the row. Above the list: search, the
-filter and the counts (required without value, to check, edited).
+### Images step
+The Images tab of the workstation, and a photo grid in the Catalog (`?view=gallery`).
+- **Set:** the agent's proposed set is preselected, in publishing order; the other candidates, and the
+  rejected ones (by the agent or a person), sit on shelves below. **Exactly one cover, always position 1**: the star tile; making
+  another image the cover moves it to the front, removing the cover promotes the next.
+- **Order** by drag, by keyboard (Space or Enter lifts, arrows move, Space or Enter drops; Alt ← → moves a selected image) and by the visible
+  buttons; every
+  move is announced in a live region in the person's language. On a 409 the local order is kept.
+- **Tile:** a fixed aspect ratio (no layout shift), lazy-loaded, the position, an upload mark, and the quality verdict
+  tag over the photo (it wraps; it never covers the whole image).
+- **Detail:** the composite quality badge and the individual checks, the consistency score (with the outlier's reason),
+  Original / Normalized, a storefront preview (card and gallery, optionally against the category), the source evidence
+  of the image, the rights tag, and Reject with one of six reasons. The agent's rejections are listed with an audited
+  restore. Below 1024px the detail is a drawer that takes focus.
+- **Confirm:** the set must be confirmed before approval; the unconfirmed set is an Approve blocker.
 
-### Validations and decision
-Validations are grouped by rule and severity, one row each, with the attributes they hit as outline buttons that
-open the attribute sheet. The review decision is four radio tiles (pending, in review, approve, reject) with what each
-does, under a readiness line (amber with the open errors and a "See validations" button, or green when clean).
+### Runs, rules, team and audit
+- **Runs:** a tracker of four stages in words with a receipt (estimated and actual credits), and exceptions grouped by
+  failure code with a retry through the confirmation dialog. **Enrichment confirmation** (`EnrichConfirmDialog`): what
+  will run, what reopens (said plainly), what is skipped and why, the credit range, the limits and the rules applied;
+  focus starts on the title so a stray Enter spends nothing, and the primary label carries the count.
+- **Rules:** one screen per category with five sections; every rule shows its **origin** (`OriginChip`, from the
+  server's explanation, never computed in the UI); a sticky **save bar** with the draft state, a leave guard and a live
+  preview.
+- **Team and audit:** a role matrix and limits (editable by administrators only, read-only with the reason otherwise), a
+  budget card with the 80% note; an append-only audit stream with actor-type filter, diff rows, CSV export and cursor
+  paging.
+
+### Guarded batch (planned)
+Batch approval is a guarded release, not an "approve all": a sample the server draws, a lock until the sample is
+checked with defects within the limit, the exact count in the button, a confirmation that restates rule, sample and
+person. The screen is `pages/review/BatchPage.tsx` (a stub until its pull request merges); no component may offer a
+bulk approve outside it.
 
 ### Record editor page
 A record with several sections and ordered lists (a category template) is edited on its own page, not in a modal:
@@ -506,6 +562,9 @@ non-system hue.
 - **Do** keep 32px controls for a mouse and 44px targets for touch, and turn action tables into labeled stacked
   blocks below 1024px.
 - **Do** change `.dark` and the `prefers-color-scheme: dark` block together.
+- **Do** let tags, buttons and tabs grow or wrap in a longer language (`min-height`, `overflow-wrap`); check with the
+  `en-XA` pseudo-locale.
+- **Do** keep the 4.5:1 / 3:1 contrast of every new color pair, and add it to `lib/contrast.ts`.
 
 ### Don't:
 - **Don't** draw a status in Action Blue, or add a status hue outside the four tones.
@@ -519,3 +578,6 @@ non-system hue.
   save bar.
 - **Don't** draw a lifecycle state (active, required) in Action Blue: active is a success tag, inactive quiet,
   required a quiet tag with an asterisk.
+- **Don't** animate opacity on an interactive element (a half-faded button fails contrast in the frame a scanner
+  reads); animate colors only, and zero every duration for reduced motion.
+- **Don't** use the serif outside editorial content, or truncate a state tag, a button or a tab.

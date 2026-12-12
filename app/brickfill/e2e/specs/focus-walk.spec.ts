@@ -11,7 +11,9 @@ import { waitForScreen } from '../support/review';
  * covers the middle of it. Read-only: it only moves focus and opens and closes things.
  */
 
-test.use({ extraHTTPHeaders: { 'X-Dev-User': USERS.admin } });
+// a reviewer, not the admin of the other two polish specs: reads are limited per person, and walking every route first
+// would leave the admin with none for this one
+test.use({ extraHTTPHeaders: { 'X-Dev-User': USERS.reviewer } });
 
 const SIZES = [
   { name: 'desktop', width: 1280, height: 720 },

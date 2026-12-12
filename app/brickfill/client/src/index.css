@@ -280,7 +280,12 @@
 }
 [data-slot='select-trigger'][data-size='default'] {
   height: auto;
-  min-height: 2rem;
+}
+/* with a mouse the one-line height stays 32px; a touch screen gets its 44px from the coarse-pointer rule below */
+@media (pointer: fine) {
+  [data-slot='select-trigger'][data-size='default'] {
+    min-height: 2rem;
+  }
 }
 [data-slot='select-trigger'] [data-slot='select-value'] {
   display: block;
