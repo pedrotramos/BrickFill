@@ -1,14 +1,8 @@
-import {
-  expect,
-  request as playwrightRequest,
-  test,
-  type APIRequestContext,
-  type Locator,
-  type Page,
-} from '@playwright/test';
+import { expect, request as playwrightRequest, test, type APIRequestContext, type Page } from '@playwright/test';
 import { scan } from '../support/a11y';
 import { USERS } from '../support/fixture';
 import { openProduct } from '../support/review';
+import { fadingControls, touchTargetFailures } from '../support/touch';
 
 /**
  * The enrichment confirmation and the Runs screen (FE-3), against fixture mode with the dispatcher off: a confirmed
@@ -91,47 +85,6 @@ test.beforeEach(async ({ page }) => {
   countReads(page);
 });
 
-const TARGET = 44;
-
-/** Every visible interactive element inside `scope`, as a label for the report and whether it has a 44x44 hit area. */
-async function interactiveTargets(scope: Locator): Promise<{ label: string; ok: boolean }[]> {
-  const selector =
-    'a[href], button, input, select, textarea, summary, [role="button"], [role="checkbox"], [role="tab"], [role="combobox"], [tabindex]:not([tabindex="-1"])';
-  const handles = await scope.locator(selector).elementHandles();
-  const found: { label: string; ok: boolean }[] = [];
-  for (const handle of handles) {
-    await handle.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'center' }));
-    const result = await handle.evaluate((element, size) => {
-      const box = element.getBoundingClientRect();
-      const style = getComputedStyle(element);
-      if (box.width === 0 || box.height === 0 || style.visibility === 'hidden') return null;
-      const cx = box.x + box.width / 2;
-      const cy = box.y + box.height / 2;
-      const edge = size / 2 - 1;
-      const ok = [
-        [-edge, 0],
-        [edge, 0],
-        [0, -edge],
-        [0, edge],
-      ].every(([dx, dy]) => {
-        const hit = document.elementFromPoint(cx + dx!, cy + dy!);
-        return (
-          hit !== null &&
-          (hit === element ||
-            element.contains(hit) ||
-            ((hit as Element).closest('label') === element.closest('label') && element.closest('label') !== null))
-        );
-      });
-      const name =
-        element.getAttribute('data-testid') ??
-        element.getAttribute('aria-label') ??
-        element.textContent?.trim().slice(0, 30);
-      return { label: `${element.tagName.toLowerCase()} ${name ?? ''}`.trim(), ok };
-    }, TARGET);
-    if (result) found.push(result);
-  }
-  return found;
-}
 /** Waits for every running animation (the dialog fades and zooms in) so axe never measures a half-faded frame. */
 async function settled(page: Page): Promise<void> {
   await page.evaluate(() =>
@@ -656,11 +609,7 @@ test.describe('as an admin, under the CSP', () => {
       });
     });
     await openFromProduct(page, LOOK.csp);
-    const properties = await page
-      .locator('[data-slot="button"]')
-      .evaluateAll((buttons) => buttons.map((b) => getComputedStyle(b).transitionProperty));
-    expect(properties.length).toBeGreaterThan(0);
-    for (const property of properties) expect(property).not.toMatch(/opacity|\ball\b/);
+    expect(await fadingControls(page, { root: '[data-testid="enrich-dialog"]' }), 'controls that fade').toEqual([]);
     await page.getByTestId('enrich-cancel').click();
     await page.goto('/runs');
     await expect(page.getByTestId('page-runs')).toBeVisible();
@@ -702,13 +651,10 @@ test.describe('as an admin, on a phone and by keyboard', () => {
     }, testInfo) => {
       await openFromCatalog(page, 'q=kestrel', [NEVER.cancelPath, REVIEWED]);
       await page.getByTestId('enrich-reopens-list-toggle').click();
-      const dialog = await interactiveTargets(page.getByTestId('enrich-dialog'));
-      expect(dialog.length).toBeGreaterThan(5);
+      expect(await touchTargetFailures(page, { root: '[data-testid="enrich-dialog"]' }), 'dialog targets').toEqual([]);
       expect(
-        // the dialog's own close button is AppKit's; PR #61 gives every such slot its hit area in index.css, then this
-        // exception goes (Cancel is always there meanwhile)
-        dialog.filter((target) => !target.ok && target.label !== 'button Close').map((target) => target.label),
-        'dialog targets under 44x44'
+        await fadingControls(page, { root: '[data-testid="enrich-dialog"]' }),
+        'dialog controls that fade'
       ).toEqual([]);
       const overflow = await page
         .getByTestId('enrich-dialog')
@@ -720,26 +666,20 @@ test.describe('as an admin, on a phone and by keyboard', () => {
       await page.goto('/runs');
       await expect(page.getByTestId('exception-BLANK_SCREENSHOT')).toBeVisible();
       await page.getByTestId('runs-load-older').click();
-      const runs = await interactiveTargets(page.getByTestId('page-runs'));
-      expect(runs.length).toBeGreaterThan(5);
-      expect(
-        runs.filter((target) => !target.ok).map((target) => target.label),
-        'Runs targets under 44x44'
-      ).toEqual([]);
+      expect(await touchTargetFailures(page, { root: '[data-testid="page-runs"]' }), 'Runs targets').toEqual([]);
+      expect(await fadingControls(page, { root: '[data-testid="page-runs"]' }), 'Runs controls that fade').toEqual([]);
       await page.goto(`/runs/${FIXTURE_RUN.finished}`);
       await page.getByTestId('run-receipt-toggle').click();
-      const detail = await interactiveTargets(page.getByTestId('page-runs'));
+      expect(await touchTargetFailures(page, { root: '[data-testid="page-runs"]' }), 'run detail targets').toEqual([]);
       expect(
-        detail.filter((target) => !target.ok).map((target) => target.label),
-        'run detail targets'
+        await fadingControls(page, { root: '[data-testid="page-runs"]' }),
+        'run detail controls that fade'
       ).toEqual([]);
       await page.goto('/catalog');
-      const banner = await interactiveTargets(page.getByTestId('enrich-banner-runs').locator('..'));
-      expect(banner.length).toBeGreaterThanOrEqual(1);
-      expect(
-        banner.filter((target) => !target.ok).map((target) => target.label),
-        'banner link'
-      ).toEqual([]);
+      await expect(page.getByTestId('enrich-banner-runs')).toBeVisible();
+      const banner = '[role="status"]:has([data-testid="enrich-banner-runs"])';
+      expect(await touchTargetFailures(page, { root: banner }), 'banner targets').toEqual([]);
+      expect(await fadingControls(page, { root: banner }), 'banner controls that fade').toEqual([]);
       await page.goto('/runs');
       const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(sideways, 'no sideways scroll on Runs').toBeLessThanOrEqual(0);

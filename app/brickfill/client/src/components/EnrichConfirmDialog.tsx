@@ -4,6 +4,7 @@ import {
   AlertDescription,
   Button,
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -12,7 +13,7 @@ import {
   Skeleton,
   Spinner,
 } from '@databricks/appkit-ui/react';
-import { AlertCircle, Lock } from 'lucide-react';
+import { AlertCircle, Lock, X } from 'lucide-react';
 import { useTranslation } from '../i18n/react';
 import { ApiError } from '../lib/api-errors';
 import { errorText } from '../lib/api-errors';
@@ -208,6 +209,7 @@ export function EnrichConfirmDialog({
         aria-busy={phase.kind === 'loading' || refreshing}
         className="flex max-h-[min(92dvh,48rem)] flex-col gap-0 p-0 sm:max-w-xl"
         data-testid="enrich-dialog"
+        showCloseButton={false}
         onCloseAutoFocus={(event) => {
           // closed by any route (Escape, Cancel, the X, outside click, a confirmed request): focus does not fall on <body>
           event.preventDefault();
@@ -223,9 +225,22 @@ export function EnrichConfirmDialog({
           titleRef.current?.focus();
         }}
       >
+        {/* the standard button slot (AppKit's own close is a bare 16px icon): its hit area is the shared 44px rule */}
+        <DialogClose asChild>
+          <Button
+            aria-label={t('enrichment:dialog.close')}
+            className="touch-min absolute top-3 right-3"
+            data-testid="enrich-close"
+            disabled={starting}
+            size="icon"
+            variant="ghost"
+          >
+            <X aria-hidden className="h-4 w-4" />
+          </Button>
+        </DialogClose>
         <DialogHeader className="gap-1.5 px-6 pt-6 pb-3">
           <DialogTitle
-            className="text-xl leading-tight outline-none focus-visible:underline focus-visible:decoration-2 focus-visible:underline-offset-4"
+            className="pr-10 text-xl leading-tight outline-none focus-visible:underline focus-visible:decoration-2 focus-visible:underline-offset-4"
             data-testid="enrich-dialog-title"
             ref={titleRef}
             tabIndex={-1}
