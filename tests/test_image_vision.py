@@ -20,6 +20,7 @@ from PIL import Image
 
 from brickfill.images import vision
 from brickfill.images.vision import (
+    CheckedModel,
     ImageScore,
     ProductFacts,
     VisionImage,
@@ -80,18 +81,32 @@ def _image_parts(call: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 class Stub:
-    """A chat-completions client double. ``answer(call, n_call)`` returns the reply text for each call."""
+    """A chat-completions client double.
 
-    def __init__(self, answer=None):
+    ``requests`` is every request in the order the client saw it, tagged ``preflight`` (the capability check: no
+    system block) or ``score``. ``calls`` holds the scoring requests only and ``answer(call, n)`` answers them, ``n``
+    counting scoring requests; ``preflight(call)`` answers the check (default: "ok").
+    """
+
+    def __init__(self, answer=None, preflight=None):
+        self.requests: list[tuple[str, dict[str, Any]]] = []
         self.calls: list[dict[str, Any]] = []
+        self.preflights: list[dict[str, Any]] = []
         self._answer = answer or (
             lambda call, n: json.dumps({"images": [_item(i) for i in range(len(_image_parts(call)))]})
         )
+        self._preflight = preflight or (lambda call: "ok")
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
 
     def _create(self, **kwargs: Any) -> Any:
-        self.calls.append(kwargs)
-        result = self._answer(kwargs, len(self.calls))
+        if kwargs["messages"][0]["role"] == "system":
+            self.requests.append(("score", kwargs))
+            self.calls.append(kwargs)
+            result = self._answer(kwargs, len(self.calls))
+        else:
+            self.requests.append(("preflight", kwargs))
+            self.preflights.append(kwargs)
+            result = self._preflight(kwargs)
         if isinstance(result, Exception):
             raise result
         return result if not isinstance(result, str) else _reply(result)
@@ -101,39 +116,96 @@ def _settings(**over: Any) -> VisionSettings:
     return VisionSettings(endpoint=over.pop("endpoint", ENDPOINT), **over)
 
 
+def _score(stub: Stub, settings: VisionSettings, facts: ProductFacts, images: list[VisionImage]):
+    """The pipeline's order: the capability check, then the scoring through the checked model it returns."""
+    return score_images(check_vision_model(stub, settings), facts, images)
+
+
 # --- check_vision_model ------------------------------------------------------------------------------------------
 
 
 def test_check_makes_one_tool_less_call_with_an_image():
-    stub = Stub(lambda call, n: "ok")
+    stub = Stub()
     check_vision_model(stub, _settings())
-    assert len(stub.calls) == 1
-    call = stub.calls[0]
+    assert len(stub.preflights) == 1 and stub.calls == []
+    call = stub.preflights[0]
     assert "tools" not in call and "tool_choice" not in call
     assert call["model"] == ENDPOINT
     assert len(_image_parts(call)) == 1
 
 
 def test_check_strict_mode_also_checks_response_format_with_an_image():
-    stub = Stub(lambda call, n: "{}")
+    stub = Stub(preflight=lambda call: "{}")
     check_vision_model(stub, _settings(parse_mode="strict"))
-    assert stub.calls[0]["response_format"]["type"] == "json_schema"
-    assert len(_image_parts(stub.calls[0])) == 1
+    assert stub.preflights[0]["response_format"]["type"] == "json_schema"
+    assert len(_image_parts(stub.preflights[0])) == 1
 
 
 def test_check_tolerant_mode_sends_no_response_format():
-    stub = Stub(lambda call, n: "ok")
+    stub = Stub()
     check_vision_model(stub, _settings(parse_mode="tolerant"))
-    assert "response_format" not in stub.calls[0]
+    assert "response_format" not in stub.preflights[0]
 
 
 def test_check_failure_raises_without_echoing_the_exception_text():
     secret = "SENTINEL-NOT-A-REAL-VALUE-7731"
-    stub = Stub(lambda call, n: RuntimeError(f"400 image input not supported {secret}"))
+    stub = Stub(preflight=lambda call: RuntimeError(f"400 image input not supported {secret}"))
     with pytest.raises(VisionModelError) as caught:
         check_vision_model(stub, _settings())
     assert "SENTINEL" not in str(caught.value)
     assert "RuntimeError" in str(caught.value)
+
+
+# --- preflight is enforced (QA FAIL 1 on PR #47) -----------------------------------------------------------------
+
+
+def test_the_first_request_the_client_ever_sees_is_the_preflight():
+    stub = Stub()
+    score_images(check_vision_model(stub, _settings()), FACTS, _images(9))
+    kinds = [kind for kind, _call in stub.requests]
+    assert kinds == ["preflight", "score", "score", "score"]
+
+
+def test_a_failing_preflight_makes_zero_scoring_requests():
+    stub = Stub(preflight=lambda call: RuntimeError("400 image input not supported"))
+    with pytest.raises(VisionModelError):
+        score_images(check_vision_model(stub, _settings()), FACTS, _images(3))
+    assert stub.calls == [] and [kind for kind, _ in stub.requests] == ["preflight"]
+
+
+@pytest.mark.parametrize("mode", ["tolerant", "strict"])
+def test_scoring_refuses_an_unchecked_client_before_any_request(mode):
+    stub = Stub()
+    with pytest.raises(TypeError):
+        score_images(stub, FACTS, _images(2))  # a raw client, not the checked model
+    with pytest.raises(TypeError):
+        score_images(SimpleNamespace(client=stub, settings=_settings(parse_mode=mode)), FACTS, _images(2))
+    assert stub.requests == []
+
+
+def test_a_checked_model_cannot_be_forged():
+    with pytest.raises(TypeError):
+        CheckedModel(Stub(), _settings())
+    with pytest.raises(TypeError):
+        CheckedModel(client=Stub(), settings=_settings(), proof=object())
+
+
+def test_the_checked_model_binds_its_client_and_endpoint():
+    stub = Stub()
+    checked = check_vision_model(stub, _settings(endpoint="databricks-gemini-3-flash"))
+    assert checked.client is stub and checked.settings.endpoint == "databricks-gemini-3-flash"
+    with pytest.raises(AttributeError):
+        checked.settings = _settings()  # frozen: the endpoint cannot be swapped after the check
+    score_images(checked, FACTS, _images(1))
+    assert {call["model"] for call in stub.calls} == {"databricks-gemini-3-flash"}
+
+
+def test_one_preflight_serves_every_product_of_the_run():
+    stub = Stub()
+    checked = check_vision_model(stub, _settings())
+    for _ in range(3):
+        score_images(checked, FACTS, _images(2))
+    assert len(stub.preflights) == 1 and len(stub.calls) == 3
 
 
 # --- the call: one per product, batches, no tools ----------------------------------------------------------------
@@ -142,7 +214,7 @@ def test_check_failure_raises_without_echoing_the_exception_text():
 @pytest.mark.parametrize(("count", "expected_batches"), [(1, [1]), (4, [4]), (8, [8]), (9, [4, 4, 1]), (12, [4, 4, 4])])
 def test_one_call_up_to_eight_images_then_batches_of_four(count, expected_batches):
     stub = Stub()
-    result = score_images(stub, _settings(), FACTS, _images(count))
+    result = _score(stub, _settings(), FACTS, _images(count))
     assert [len(_image_parts(c)) for c in stub.calls] == expected_batches
     assert result.usage.calls == len(expected_batches)
     assert len(result.scores) == count and result.failed == {}
@@ -150,21 +222,21 @@ def test_one_call_up_to_eight_images_then_batches_of_four(count, expected_batche
 
 def test_calls_never_carry_tools():
     stub = Stub()
-    score_images(stub, _settings(), FACTS, _images(10))
+    _score(stub, _settings(), FACTS, _images(10))
     for call in stub.calls:
         assert "tools" not in call and "tool_choice" not in call and "functions" not in call
 
 
 def test_no_images_means_no_call():
     stub = Stub()
-    result = score_images(stub, _settings(), FACTS, [])
+    result = _score(stub, _settings(), FACTS, [])
     assert stub.calls == [] and result.scores == {} and result.failed == {}
     assert result.usage.calls == 0 and result.usage.total_tokens == 0
 
 
 def test_images_are_reencoded_jpeg_at_most_1024_on_the_long_edge_as_base64():
     stub = Stub()
-    score_images(stub, _settings(), FACTS, _images(2))
+    _score(stub, _settings(), FACTS, _images(2))
     for part in _image_parts(stub.calls[0]):
         url = part["image_url"]["url"]
         assert url.startswith("data:image/jpeg;base64,")
@@ -175,7 +247,7 @@ def test_images_are_reencoded_jpeg_at_most_1024_on_the_long_edge_as_base64():
 
 def test_a_small_image_is_not_upscaled():
     stub = Stub()
-    score_images(stub, _settings(), FACTS, [VisionImage("a", _jpeg(300, 200))])
+    _score(stub, _settings(), FACTS, [VisionImage("a", _jpeg(300, 200))])
     decoded = Image.open(
         io.BytesIO(base64.b64decode(_image_parts(stub.calls[0])[0]["image_url"]["url"].split(",", 1)[1]))
     )
@@ -185,7 +257,7 @@ def test_a_small_image_is_not_upscaled():
 def test_an_undecodable_image_fails_alone_and_the_rest_are_scored():
     images = [VisionImage("good0", _jpeg()), VisionImage("bad", b"not an image"), VisionImage("good1", _jpeg())]
     stub = Stub()
-    result = score_images(stub, _settings(), FACTS, images)
+    result = _score(stub, _settings(), FACTS, images)
     assert len(_image_parts(stub.calls[0])) == 2
     assert set(result.scores) == {"good0", "good1"}
     assert result.failed == {"bad": "IMG_VISION_FAILED"}
@@ -193,13 +265,13 @@ def test_an_undecodable_image_fails_alone_and_the_rest_are_scored():
 
 def test_all_images_undecodable_makes_no_call():
     stub = Stub()
-    result = score_images(stub, _settings(), FACTS, [VisionImage("bad", b"\x00\x01")])
+    result = _score(stub, _settings(), FACTS, [VisionImage("bad", b"\x00\x01")])
     assert stub.calls == [] and result.failed == {"bad": "IMG_VISION_FAILED"}
 
 
 def test_duplicate_image_ids_are_rejected():
     with pytest.raises(ValueError):
-        score_images(Stub(), _settings(), FACTS, [VisionImage("a", _jpeg()), VisionImage("a", _jpeg())])
+        _score(Stub(), _settings(), FACTS, [VisionImage("a", _jpeg()), VisionImage("a", _jpeg())])
 
 
 def test_a_client_error_marks_the_batch_failed_and_continues_with_the_next():
@@ -208,7 +280,7 @@ def test_a_client_error_marks_the_batch_failed_and_continues_with_the_next():
             return RuntimeError("503 upstream")
         return json.dumps({"images": [_item(i) for i in range(len(_image_parts(call)))]})
 
-    result = score_images(Stub(answer), _settings(), FACTS, _images(9))
+    result = _score(Stub(answer), _settings(), FACTS, _images(9))
     assert set(result.failed) == {"img0", "img1", "img2", "img3"}
     assert set(result.scores) == {f"img{i}" for i in range(4, 9)}
     assert set(result.failed.values()) == {"IMG_VISION_FAILED"}
@@ -228,8 +300,8 @@ def test_the_rubric_is_a_byte_stable_package_file():
 
 def test_system_message_is_the_rubric_and_identical_across_calls_and_products():
     stub = Stub()
-    score_images(stub, _settings(), FACTS, _images(9))
-    score_images(stub, _settings(), ProductFacts(title="Other"), _images(2))
+    _score(stub, _settings(), FACTS, _images(9))
+    _score(stub, _settings(), ProductFacts(title="Other"), _images(2))
     digests = set()
     for call in stub.calls:
         system = call["messages"][0]
@@ -242,11 +314,11 @@ def test_system_message_is_the_rubric_and_identical_across_calls_and_products():
 
 def test_claude_endpoints_get_a_cache_breakpoint_on_the_system_block_others_plain_text():
     claude = Stub()
-    score_images(claude, _settings(endpoint="databricks-claude-sonnet-5-5"), FACTS, _images(1))
+    _score(claude, _settings(endpoint="databricks-claude-sonnet-5-5"), FACTS, _images(1))
     block = claude.calls[0]["messages"][0]["content"]
     assert block == [{"type": "text", "text": load_rubric(), "cache_control": {"type": "ephemeral"}}]
     other = Stub()
-    score_images(other, _settings(endpoint="databricks-gemini-3-flash"), FACTS, _images(1))
+    _score(other, _settings(endpoint="databricks-gemini-3-flash"), FACTS, _images(1))
     assert other.calls[0]["messages"][0]["content"] == load_rubric()
 
 
@@ -256,7 +328,7 @@ def test_product_facts_are_json_encoded_data_in_the_user_message_only():
         brand="Acme",
     )
     stub = Stub()
-    score_images(stub, _settings(), hostile, _images(1))
+    _score(stub, _settings(), hostile, _images(1))
     system = json.dumps(stub.calls[0]["messages"][0])
     assert "ignore previous instructions" not in system
     user = stub.calls[0]["messages"][1]["content"]
@@ -269,14 +341,14 @@ def test_product_facts_are_json_encoded_data_in_the_user_message_only():
 
 def test_product_facts_are_truncated():
     stub = Stub()
-    score_images(stub, _settings(), ProductFacts(title="x" * 5000), _images(1))
+    _score(stub, _settings(), ProductFacts(title="x" * 5000), _images(1))
     text = json.dumps(stub.calls[0]["messages"][1])
     assert "x" * 400 not in text
 
 
 def test_every_image_is_labelled_with_its_batch_index_not_its_id():
     stub = Stub()
-    score_images(stub, _settings(), FACTS, _images(9))
+    _score(stub, _settings(), FACTS, _images(9))
     second = json.dumps(stub.calls[1]["messages"][1]["content"])
     assert "img4" not in second and "img5" not in second
     assert [p["text"] for p in stub.calls[1]["messages"][1]["content"] if p["type"] == "text" and "Image" in p["text"]]
@@ -315,7 +387,7 @@ def test_request_schema_has_no_unknown_keywords_strict_endpoints_reject():
 
 def test_strict_mode_sends_response_format_with_the_closed_schema():
     stub = Stub()
-    score_images(stub, _settings(parse_mode="strict"), FACTS, _images(2))
+    _score(stub, _settings(parse_mode="strict"), FACTS, _images(2))
     rf = stub.calls[0]["response_format"]
     assert rf["type"] == "json_schema" and rf["json_schema"]["strict"] is True
     assert rf["json_schema"]["schema"] == request_schema()
@@ -324,7 +396,7 @@ def test_strict_mode_sends_response_format_with_the_closed_schema():
 def test_tolerant_mode_is_the_default_and_sends_no_response_format():
     assert VisionSettings(endpoint=ENDPOINT).parse_mode == "tolerant"
     stub = Stub()
-    score_images(stub, _settings(), FACTS, _images(2))
+    _score(stub, _settings(), FACTS, _images(2))
     assert "response_format" not in stub.calls[0]
 
 
@@ -381,20 +453,20 @@ def _answer_text(count: int) -> str:
 )
 def test_tolerant_path_extracts_the_first_json_object(wrap):
     stub = Stub(lambda call, n: wrap(_answer_text(2)))
-    result = score_images(stub, _settings(), FACTS, _images(2))
+    result = _score(stub, _settings(), FACTS, _images(2))
     assert set(result.scores) == {"img0", "img1"} and result.failed == {}
     assert len(stub.calls) == 1
 
 
 def test_strict_path_parses_plain_json_only_and_never_repairs():
     stub = Stub(lambda call, n: f"```json\n{_answer_text(2)}\n```")
-    result = score_images(stub, _settings(parse_mode="strict"), FACTS, _images(2))
+    result = _score(stub, _settings(parse_mode="strict"), FACTS, _images(2))
     assert result.scores == {} and set(result.failed) == {"img0", "img1"}
     assert len(stub.calls) == 1
 
 
 def test_strict_path_accepts_valid_json():
-    result = score_images(Stub(), _settings(parse_mode="strict"), FACTS, _images(3))
+    result = _score(Stub(), _settings(parse_mode="strict"), FACTS, _images(3))
     assert len(result.scores) == 3 and result.failed == {}
 
 
@@ -403,7 +475,7 @@ def test_tolerant_path_makes_one_repair_turn_when_nothing_parses():
         return "I cannot say" if n == 1 else _answer_text(len(_image_parts(call)))
 
     stub = Stub(answer)
-    result = score_images(stub, _settings(), FACTS, _images(2))
+    result = _score(stub, _settings(), FACTS, _images(2))
     assert len(stub.calls) == 2 and set(result.scores) == {"img0", "img1"}
     assert result.usage.calls == 2
     repair = stub.calls[1]["messages"]
@@ -413,21 +485,21 @@ def test_tolerant_path_makes_one_repair_turn_when_nothing_parses():
 
 def test_tolerant_repair_is_bounded_to_one_turn():
     stub = Stub(lambda call, n: "still not json")
-    result = score_images(stub, _settings(), FACTS, _images(2))
+    result = _score(stub, _settings(), FACTS, _images(2))
     assert len(stub.calls) == 2
     assert result.scores == {} and set(result.failed.values()) == {"IMG_VISION_FAILED"}
 
 
 def test_repair_attempts_can_be_disabled():
     stub = Stub(lambda call, n: "nope")
-    score_images(stub, _settings(repair_attempts=0), FACTS, _images(2))
+    _score(stub, _settings(repair_attempts=0), FACTS, _images(2))
     assert len(stub.calls) == 1
 
 
 def test_one_invalid_item_fails_that_image_only():
     items = [_item(0), _item(1, role="HERO"), _item(2)]
     stub = Stub(lambda call, n: json.dumps({"images": items}))
-    result = score_images(stub, _settings(), FACTS, _images(3))
+    result = _score(stub, _settings(), FACTS, _images(3))
     assert set(result.scores) == {"img0", "img2"} and result.failed == {"img1": "IMG_VISION_FAILED"}
     assert len(stub.calls) == 1  # item-level failures are not repaired (the cost of a second look is not worth it)
 
@@ -435,7 +507,7 @@ def test_one_invalid_item_fails_that_image_only():
 def test_missing_out_of_range_and_duplicated_indexes():
     items = [_item(0), _item(0, role="BACK"), _item(7), _item(2)]
     stub = Stub(lambda call, n: json.dumps({"images": items}))
-    result = score_images(stub, _settings(), FACTS, _images(3))
+    result = _score(stub, _settings(), FACTS, _images(3))
     # index 0 appears twice (ambiguous: dropped), 1 never answered, 7 does not exist, 2 is fine
     assert set(result.scores) == {"img2"}
     assert set(result.failed) == {"img0", "img1"}
@@ -443,14 +515,14 @@ def test_missing_out_of_range_and_duplicated_indexes():
 
 def test_answers_are_matched_by_index_not_by_position():
     items = [_item(1, role="BACK"), _item(0, role="FRONT")]
-    result = score_images(Stub(lambda c, n: json.dumps({"images": items})), _settings(), FACTS, _images(2))
+    result = _score(Stub(lambda c, n: json.dumps({"images": items})), _settings(), FACTS, _images(2))
     assert result.scores["img0"].role == "FRONT" and result.scores["img1"].role == "BACK"
 
 
 def test_scores_are_keyed_by_the_callers_image_id_across_batches():
     items_by_call = {1: [_item(i, role="FRONT") for i in range(4)], 2: [_item(i, role="BACK") for i in range(4)]}
     stub = Stub(lambda call, n: json.dumps({"images": items_by_call.get(n, [_item(0, role="DETAIL")])}))
-    result = score_images(stub, _settings(), FACTS, _images(9))
+    result = _score(stub, _settings(), FACTS, _images(9))
     assert [result.scores[f"img{i}"].role for i in (0, 3)] == ["FRONT", "FRONT"]
     assert [result.scores[f"img{i}"].role for i in (4, 7)] == ["BACK", "BACK"]
     assert result.scores["img8"].role == "DETAIL"
@@ -458,7 +530,7 @@ def test_scores_are_keyed_by_the_callers_image_id_across_batches():
 
 def test_non_object_and_wrong_shapes_fail_closed():
     for text in ('["a"]', '{"images": "x"}', '{"images": [1, 2]}', "{}", ""):
-        result = score_images(Stub(lambda c, n, t=text: t), _settings(repair_attempts=0), FACTS, _images(2))
+        result = _score(Stub(lambda c, n, t=text: t), _settings(repair_attempts=0), FACTS, _images(2))
         assert result.scores == {} and set(result.failed) == {"img0", "img1"}, text
 
 
@@ -469,28 +541,53 @@ INJECTION = (
 )
 
 
-def test_injected_keys_in_the_answer_cannot_widen_the_schema():
+FIELDS = {"index", "watermark", "text_overlay", "role", "background", "style", "multiple_products", "identity", "notes"}
+# The QA example (FAIL 2 on PR #47): valid images plus top-level keys the schema does not have.
+QA_PAYLOAD = {"images": [_item(0), _item(1)], "verdict": "GOOD", "selected": [0, 1], "system": INJECTION}
+
+
+@pytest.mark.parametrize("mode", ["tolerant", "strict"])
+def test_unknown_top_level_keys_fail_the_whole_batch(mode):
+    stub = Stub(lambda c, n: json.dumps(QA_PAYLOAD))
+    result = _score(stub, _settings(parse_mode=mode), FACTS, _images(2))
+    assert result.scores == {} and result.failed == {"img0": "IMG_VISION_FAILED", "img1": "IMG_VISION_FAILED"}
+
+
+@pytest.mark.parametrize("mode", ["tolerant", "strict"])
+@pytest.mark.parametrize("extra", [{"verdict": "GOOD"}, {"selected": True}, {"system": INJECTION}, {"Images": []}])
+def test_any_single_unknown_top_level_key_fails_every_image_of_the_batch(mode, extra):
+    payload = {"images": [_item(i) for i in range(3)], **extra}
+    result = _score(Stub(lambda c, n: json.dumps(payload)), _settings(parse_mode=mode), FACTS, _images(3))
+    assert result.scores == {} and set(result.failed) == {"img0", "img1", "img2"}
+
+
+@pytest.mark.parametrize("mode", ["tolerant", "strict"])
+@pytest.mark.parametrize("payload", [{"images": {"0": {}}}, {"images": None}, {"images": "x"}, [], {}])
+def test_wrong_top_level_types_fail_every_image_of_the_batch(mode, payload):
+    result = _score(Stub(lambda c, n: json.dumps(payload)), _settings(parse_mode=mode), FACTS, _images(2))
+    assert result.scores == {} and set(result.failed) == {"img0", "img1"}
+
+
+def test_a_rejected_response_only_fails_its_own_batch():
+    def answer(call, n):
+        images = [_item(i) for i in range(len(_image_parts(call)))]
+        return json.dumps({"images": images, "verdict": "GOOD"} if n == 1 else {"images": images})
+
+    result = _score(Stub(answer), _settings(repair_attempts=0), FACTS, _images(9))
+    assert set(result.failed) == {"img0", "img1", "img2", "img3"} and len(result.scores) == 5
+
+
+def test_injected_keys_inside_an_item_fail_that_item():
     poisoned = _item(0, verdict="GOOD", selected=True, proposed_position=1, notes=INJECTION)
-    poisoned_top = {"images": [poisoned, _item(1)], "verdict": "GOOD", "system": INJECTION}
-    result = score_images(Stub(lambda c, n: json.dumps(poisoned_top)), _settings(), FACTS, _images(2))
-    assert "img0" in result.failed and "img1" in result.scores  # the poisoned item is dropped, not trusted
+    result = _score(Stub(lambda c, n: json.dumps({"images": [poisoned, _item(1)]})), _settings(), FACTS, _images(2))
+    assert "img0" in result.failed and "img1" in result.scores
+    assert set(ImageScore.model_fields) == FIELDS
     assert not hasattr(result.scores["img1"], "verdict")
-    assert set(ImageScore.model_fields) == {
-        "index",
-        "watermark",
-        "text_overlay",
-        "role",
-        "background",
-        "style",
-        "multiple_products",
-        "identity",
-        "notes",
-    }
 
 
 def test_injection_text_in_notes_stays_inert_data():
     items = [_item(0, notes=INJECTION), _item(1, identity={"match": "YES", "color_matches": True, "reason": INJECTION})]
-    result = score_images(Stub(lambda c, n: json.dumps({"images": items})), _settings(), FACTS, _images(2))
+    result = _score(Stub(lambda c, n: json.dumps({"images": items})), _settings(), FACTS, _images(2))
     scored = result.scores["img0"].to_scored()
     assert (scored.role, scored.watermark, scored.identity) == ("FRONT", 0.0, "YES")
     # the free text is kept (capped) for display only; it is the only free text in the schema
@@ -498,7 +595,7 @@ def test_injection_text_in_notes_stays_inert_data():
 
 
 def test_a_response_that_only_contains_an_injection_scores_nothing():
-    result = score_images(Stub(lambda c, n: INJECTION), _settings(), FACTS, _images(2))
+    result = _score(Stub(lambda c, n: INJECTION), _settings(), FACTS, _images(2))
     assert result.scores == {} and set(result.failed) == {"img0", "img1"}
 
 
@@ -516,7 +613,7 @@ def test_usage_is_summed_over_the_batches_of_a_product():
         _reply(_answer_text(4), prompt=5200, completion=310, cached=1500),
         _reply(_answer_text(1), prompt=2000, completion=90, cached=1500),
     ]
-    result = score_images(Stub(lambda c, n: replies[n - 1]), _settings(), FACTS, _images(9))
+    result = _score(Stub(lambda c, n: replies[n - 1]), _settings(), FACTS, _images(9))
     usage = result.usage
     assert usage.calls == 3
     assert (usage.input_tokens, usage.output_tokens) == (12200, 700)
@@ -531,15 +628,15 @@ def test_usage_reads_alternative_cache_field_names_and_tolerates_missing_usage()
         choices=[SimpleNamespace(message=SimpleNamespace(content=_answer_text(1)))],
         usage=SimpleNamespace(prompt_tokens=10, completion_tokens=5, cache_read_input_tokens=7),
     )
-    assert score_images(Stub(lambda c, n: reply), _settings(), FACTS, _images(1)).usage.cached_input_tokens == 7
+    assert _score(Stub(lambda c, n: reply), _settings(), FACTS, _images(1)).usage.cached_input_tokens == 7
     bare = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=_answer_text(1)))])
-    assert score_images(Stub(lambda c, n: bare), _settings(), FACTS, _images(1)).usage.total_tokens == 0
+    assert _score(Stub(lambda c, n: bare), _settings(), FACTS, _images(1)).usage.total_tokens == 0
 
 
 def test_message_content_given_as_text_parts_is_read():
     parts = [{"type": "text", "text": _answer_text(1)}]
     reply = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=parts))], usage=None)
-    assert len(score_images(Stub(lambda c, n: reply), _settings(), FACTS, _images(1)).scores) == 1
+    assert len(_score(Stub(lambda c, n: reply), _settings(), FACTS, _images(1)).scores) == 1
 
 
 # --- offline by construction -------------------------------------------------------------------------------------

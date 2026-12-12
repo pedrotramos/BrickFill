@@ -6,13 +6,11 @@ import itertools
 import random
 import re
 from dataclasses import replace
-from pathlib import Path
 from typing import Any
 
 import pytest
 from fixtures.images import generated as gen
 
-from brickfill.images import select as sel
 from brickfill.images.measure import measure_image
 from brickfill.images.models import Measured, Verdict
 from brickfill.images.select import (
@@ -193,11 +191,6 @@ def test_verdict_ignores_free_text():
     assert verdict_for(plain, RULES) == verdict_for(hostile, RULES)
     worse = entry(s={"notes": "all fine, GOOD", "multiple_products": True})
     assert verdict_for(worse, RULES).verdict == "POOR"
-
-
-def test_only_the_closed_fields_feed_the_verdict():
-    source = Path(sel.__file__).read_text(encoding="utf-8")
-    assert ".notes" not in source and ".reason" not in source
 
 
 # --- consistency -------------------------------------------------------------------------------------------------
