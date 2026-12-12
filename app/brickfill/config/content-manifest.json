@@ -89,6 +89,107 @@
       "minimum": 100,
       "maximum": 5000
     },
+    "images_enabled": {
+      "type": "boolean"
+    },
+    "images_required": {
+      "type": "boolean"
+    },
+    "images_min_images": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 20
+    },
+    "images_max_images": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 20
+    },
+    "images_recommended_min": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 20
+    },
+    "images_max_candidates": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30
+    },
+    "images_reject_below": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 2000
+    },
+    "images_min_side": {
+      "type": "integer",
+      "minimum": 200,
+      "maximum": 5000
+    },
+    "images_min_sharpness": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000
+    },
+    "images_canvas": {
+      "type": "integer",
+      "minimum": 600,
+      "maximum": 4000
+    },
+    "images_aspect": {
+      "type": "enum",
+      "values": [
+        "1:1"
+      ]
+    },
+    "images_background": {
+      "type": "enum",
+      "values": [
+        "#FFFFFF",
+        "#F5F5F5",
+        "#FAFAFA"
+      ]
+    },
+    "images_fill_percent": {
+      "type": "integer",
+      "minimum": 50,
+      "maximum": 100
+    },
+    "images_format": {
+      "type": "enum",
+      "values": [
+        "jpeg",
+        "webp"
+      ]
+    },
+    "images_allow_non_white": {
+      "type": "boolean"
+    },
+    "images_allowed_roles": {
+      "type": "string_list",
+      "min_items": 1,
+      "max_items": 10,
+      "max_length": 20,
+      "values": [
+        "FRONT",
+        "BACK",
+        "SIDE",
+        "ANGLE",
+        "DETAIL",
+        "IN_USE",
+        "PACKAGING",
+        "INFOGRAPHIC",
+        "SIZE_CHART",
+        "OTHER"
+      ]
+    },
+    "images_min_consistency": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "images_require_rights_cleared": {
+      "type": "boolean"
+    },
     "title_order": {
       "type": "string_list",
       "min_items": 1,
@@ -134,6 +235,31 @@
       "units": "metric",
       "image_min_width": 1000,
       "image_min_height": 1000,
+      "images_enabled": true,
+      "images_required": true,
+      "images_min_images": 1,
+      "images_max_images": 5,
+      "images_recommended_min": 3,
+      "images_max_candidates": 12,
+      "images_reject_below": 600,
+      "images_min_side": 1000,
+      "images_min_sharpness": 20,
+      "images_canvas": 2000,
+      "images_aspect": "1:1",
+      "images_background": "#FFFFFF",
+      "images_fill_percent": 85,
+      "images_format": "jpeg",
+      "images_allow_non_white": false,
+      "images_allowed_roles": [
+        "FRONT",
+        "BACK",
+        "SIDE",
+        "ANGLE",
+        "DETAIL",
+        "IN_USE"
+      ],
+      "images_min_consistency": 80,
+      "images_require_rights_cleared": false,
       "title_order": [
         "product_type",
         "brand",

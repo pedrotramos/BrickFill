@@ -90,5 +90,13 @@
   "INVALID_PAGING": "The page size or position is not valid. Reload the catalog.",
   "INVALID_CATALOG_QUERY": "Those filters are not valid. Clear them and try again.",
   "SIGNALS_UNAVAILABLE": "Ranking by impact needs impact signals, which this catalog does not have.",
-  "CATALOG_LOAD_FAILED": "The catalog could not be loaded. Try again."
+  "CATALOG_LOAD_FAILED": "The catalog could not be loaded. Try again.",
+  "IMAGES_LOAD_FAILED": "The images could not be loaded.",
+  "IMAGE_NOT_FOUND": "Image not found.",
+  "IMAGE_SET_INVALID": "The image selection is not valid: it needs a cover in position 1, no gaps, and only usable images.",
+  "IMAGE_SET_STALE": "The images of this product changed since you opened them. Check them again.",
+  "IMAGE_SAVE_FAILED": "The images could not be saved.",
+  "IMAGE_NOT_REJECTED": "This image is not rejected.",
+  "IMAGES_JOB_DISABLED": "Image uploads are not set up in this deployment.",
+  "IMAGE_UPLOAD_FAILED": "The uploaded image could not be processed. Try again."
 }

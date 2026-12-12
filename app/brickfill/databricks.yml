@@ -116,6 +116,9 @@ variables:
   enrichment_max_products:
     description: Most products one request from the app may enrich (each spends model tokens and Firecrawl credits)
     default: "50"
+  images_job_id:
+    description: Job id of "BrickFill · Product images (uploads)" in the platform bundle (databricks bundle summary -t <target>); none = picture uploads are off. The grant_access script gives the app CAN_MANAGE_RUN on it
+    default: none
   enrichment_dispatch:
     description: on = the app starts the queue run for the requests it accepts; off = requests are accepted and stay queued (an operator pause). none counts as on
     default: "on"
@@ -195,6 +198,8 @@ resources:
             value: ${var.enrichment_job_id}
           - name: ENRICHMENT_MAX_PRODUCTS
             value: ${var.enrichment_max_products}
+          - name: IMAGES_JOB_ID
+            value: ${var.images_job_id}
           - name: ENRICHMENT_DISPATCH
             value: ${var.enrichment_dispatch}
           - name: ENRICHMENT_CONCURRENCY
@@ -239,6 +244,7 @@ scripts:
       LAKEBASE_DATABASE: ${var.postgres_database_name}
       LAKEBASE_SCHEMAS: ${var.lakebase_results_schema},${var.serving_schema}
       ENRICHMENT_JOB_ID: ${var.enrichment_job_id}
+      IMAGES_JOB_ID: ${var.images_job_id}
     content: uv run --project ../.. python ../../scripts/grant_app_access.py
 
 targets:

@@ -28,7 +28,7 @@ Extension layers, each waiting for the table of the task that creates it (the se
 | `workflow` | `product_review.ever_approved_at`, `enrichment.publication` | PUBLISHED, and the published version of the REOPENED product |
 | `team` | `team_member`, `app_limit` | the three users with roles and limits |
 | `runs` | `work_item` | a run with a product at stage 3 of 4 (WRITE, state ENRICHING) and a finished run with failures `BLANK_SCREENSHOT` and `NO_SOURCES_FOUND` |
-| `images` | `enrichment.product_image`, `product_image_set` (created by the load step, `lakebase_load_images.py`) | 5 candidates for one headphones product (clean, back, watermark, small, outlier), none for another |
+| `images` | `enrichment.product_image`, `product_image_set` (created by the load step, `lakebase_load_images.py`) | 5 candidates for one headphones product (clean, back, watermark, small, outlier), none for another; the image API (`/api/products/:ean/images/:id/file/:variant`) serves the pictures `generate_images.py` drew into `BRICKFILL_FIXTURE_IMAGES_DIR` (default: `<tmp>/brickfill-fixture-images`), the same file for every rendition |
 | `signals` | `enrichment.product_signal` | impact on every third product; the `no-signals` profile skips it |
 
 **Task owners:** when your migration creates one of those tables, start the app in fixture mode, check the layer's
