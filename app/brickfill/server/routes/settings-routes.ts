@@ -27,6 +27,7 @@ import {
   timestamp,
   VersionConflict,
 } from '../settings-events';
+import { replyRuleConflict, RuleConflictError, assertScopeFree, catalogTreeLoader } from '../rules/store';
 import { runLakebaseQuery } from './lakebase-query-routes';
 
 interface AppKitWithLakebase {
@@ -201,6 +202,7 @@ export async function setupSettingsRoutes(appkit: AppKitWithLakebase) {
     }
   }
 
+  const loadTree = catalogTreeLoader(appkit.lakebase, S);
   const lockKey = `${schemaName}.settings`;
 
   if (process.env.NODE_ENV !== 'development') {
@@ -329,6 +331,7 @@ export async function setupSettingsRoutes(appkit: AppKitWithLakebase) {
       const next = body.data;
       try {
         const chains = await scopeChains();
+        const tree = await loadTree();
         const row = await withLock(appkit.lakebase.pool, lockKey, async (client) => {
           const current = (
             await client.query(`SELECT * FROM ${S}.category_settings WHERE scope = $1 AND scope_id = $2`, [
@@ -339,6 +342,13 @@ export async function setupSettingsRoutes(appkit: AppKitWithLakebase) {
           // A deactivated row counts as absent: the client sees no setting and sends version 0.
           const active = current?.active === true;
           if ((active ? Number(current.version) : 0) !== next.expectedVersion) throw new VersionConflict();
+          // a key the category's template also sets would be decided twice: refuse (design 4.3)
+          await assertScopeFree(client, S, tree, {
+            scope: scope.data,
+            scopeId: scopeId.data,
+            scopeName: next.scopeName ?? text(current?.scope_name),
+            overrides: next.overrides,
+          });
           await checkResolved(client, chains, {
             scope: {
               key: `${scope.data}:${scopeId.data}`,
@@ -386,6 +396,10 @@ export async function setupSettingsRoutes(appkit: AppKitWithLakebase) {
         });
         res.json(categorySetting(row));
       } catch (error) {
+        if (error instanceof RuleConflictError) {
+          replyRuleConflict(res, error);
+          return;
+        }
         if (error instanceof VersionConflict) {
           sendError(res, 409, 'SETTINGS_VERSION_CONFLICT');
           return;
