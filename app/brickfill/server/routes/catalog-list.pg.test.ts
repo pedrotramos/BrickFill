@@ -97,6 +97,7 @@ describe.skipIf(!enabled)('catalog list API on Postgres', () => {
   let pool: pg.Pool;
   let routes: RecordedRoute[];
   const eanOf = new Map<string, string>(); // fact name -> ean
+  let requestId = 0;
   const all: Fact[] = [];
   const route = (method: string, path: string) => routes.find((r) => r.method === method && r.path === path)!;
 
@@ -144,16 +145,16 @@ describe.skipIf(!enabled)('catalog list API on Postgres', () => {
       );
     }
     if (row.open) {
-      await pool.query(`INSERT INTO ${sql.app}.work_item (ean, state, created_at) VALUES ($1, $2, $3)`, [
-        ean,
-        row.open,
-        at(25),
-      ]);
+      await pool.query(
+        `INSERT INTO ${sql.app}.work_item (request_id, ean, state, created_at) VALUES ($1, $2, $3, $4)`,
+        [requestId, ean, row.open, at(25)]
+      );
     }
     for (const [state, hour, error] of row.items ?? []) {
       await pool.query(
-        `INSERT INTO ${sql.app}.work_item (ean, state, error_code, created_at, finished_at) VALUES ($1, $2, $3, $4, $4)`,
-        [ean, state, error, at(hour)]
+        `INSERT INTO ${sql.app}.work_item (request_id, ean, state, error_code, created_at, finished_at)
+         VALUES ($1, $2, $3, $4, $5, $5)`,
+        [requestId, ean, state, error, at(hour)]
       );
     }
     if (row.review) {
@@ -194,7 +195,17 @@ describe.skipIf(!enabled)('catalog list API on Postgres', () => {
     await pool.query(`CREATE TABLE ${sql.results}.product_enrichment AS ${standIn('_pending_product_enrichment.sql')}`);
     await pool.query(`CREATE TABLE ${sql.results}.validation_issue AS ${standIn('_pending_validation_issue.sql')}`);
     await runMigrations(pool, { directory: migrationsDirectory, schemas });
-    await pool.query(`CREATE TABLE ${sql.app}.work_item AS ${standIn('_pending_work_item.sql')}`);
+    // work_item is the real table of migration 030_runs (BE-6). The matrix states facts its one-open-item index forbids,
+    // so the index is dropped for this throwaway schema (as workflow.pg.test.ts does); every item needs a request.
+    await pool.query(`DROP INDEX ${sql.app}.work_item_one_open_per_ean`);
+    requestId = Number(
+      (
+        await pool.query(
+          `INSERT INTO ${sql.app}.enrichment_request (run_id, product_eans, requested_by, requested_by_id)
+           VALUES (NULL, '{}', 'matrix', 'matrix') RETURNING id`
+        )
+      ).rows[0].id
+    );
     await pool.query(`CREATE TABLE ${sql.results}.publication AS ${standIn('_pending_publication.sql')}`);
     all.push(...matrix, ...extras);
     for (const [index, fact] of all.entries()) await insertFact(fact, index);

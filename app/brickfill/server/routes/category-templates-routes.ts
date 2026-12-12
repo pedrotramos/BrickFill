@@ -9,6 +9,7 @@ import { loadContentManifest } from '../content-manifest';
 import { sendError } from '../http-errors';
 import { reviewer, type Reviewer } from '../identity';
 import { type LockingPool, type Queryable, withLock } from '../lakebase-lock';
+import { assertTemplateFree, catalogTreeLoader, replyRuleConflict, RuleConflictError } from '../rules/store';
 import {
   changes,
   objectValue,
@@ -63,6 +64,7 @@ export async function setupCategoryTemplateRoutes(appkit: AppKitWithLakebase) {
   const { Body, Seed } = templateSchemas(manifest);
   // the settings lock: a template and a category override are read together by the job
   const lockKey = `${schemaName}.settings`;
+  const loadTree = catalogTreeLoader(appkit.lakebase, S);
 
   if (process.env.NODE_ENV !== 'development') {
     for (const statement of ddl(S)) await appkit.lakebase.query(statement);
@@ -162,11 +164,21 @@ export async function setupCategoryTemplateRoutes(appkit: AppKitWithLakebase) {
       }
       const next = body.data;
       try {
+        const tree = await loadTree();
         const row = await withLock(appkit.lakebase.pool, lockKey, async (client) => {
           const current = (await client.query(`SELECT * FROM ${S}.category_template WHERE id = $1`, [id.data])).rows[0];
           if (!current && next.expectedRevision !== 0) throw new VersionConflict();
           if (current && next.expectedRevision === 0) throw new TemplateExists();
           if (current && Number(current.revision) !== next.expectedRevision) throw new VersionConflict();
+          // a key an override of a category it matches also sets would be decided twice: refuse (design 4.3)
+          await assertTemplateFree(client, S, tree, {
+            id: id.data,
+            name: next.name,
+            revision: current ? Number(current.revision) : 0,
+            active: next.active,
+            match: next.match,
+            overrides: next.overrides,
+          });
           const saved = await client.query(
             `INSERT INTO ${S}.category_template
                (id, name, match, overrides, active, revision, updated_by, updated_by_id, updated_at)
@@ -202,6 +214,10 @@ export async function setupCategoryTemplateRoutes(appkit: AppKitWithLakebase) {
         });
         res.json(categoryTemplate(row));
       } catch (error) {
+        if (error instanceof RuleConflictError) {
+          replyRuleConflict(res, error);
+          return;
+        }
         if (error instanceof VersionConflict) {
           sendError(res, 409, 'TEMPLATE_VERSION_CONFLICT');
           return;

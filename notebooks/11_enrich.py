@@ -6,6 +6,11 @@
 # MAGIC attribute values, validates them deterministically and archives screenshots/crops in the evidence Volume.
 # MAGIC Every value needs evidence or is stored as missing. The content language, profile and market come from the job
 # MAGIC parameters, overridden by what the team saved on the app's Settings screen (globally or per category).
+# MAGIC
+# MAGIC Where the products come from (`source`): `scheduled` (default) is the daily batch, or the exact `ean` list; `queue`
+# MAGIC claims the items the app queued (highest priority first). Every run records its items in the app's work queue, so
+# MAGIC the Runs screen shows each product's stage and failure code, and ends before any paid call when the monthly
+# MAGIC credit budget of the app is spent.
 # COMMAND ----------
 
 # The job code lives in ../src (synced with the bundle); no wheel is built or installed.
@@ -28,6 +33,11 @@ dbutils.widgets.text("max_products", "0")
 dbutils.widgets.text("concurrency", "2")
 dbutils.widgets.text("firecrawl_concurrency", "2")
 dbutils.widgets.text("ean", "")
+dbutils.widgets.dropdown("source", "scheduled", ["scheduled", "queue"])
+dbutils.widgets.text("job_max_products", "500")
+dbutils.widgets.text("job_run_id", "0")
+dbutils.widgets.text("lakebase_results_schema", "enrichment")
+dbutils.widgets.text("timezone_id", "UTC")
 dbutils.widgets.text("evidence_volume", "brickfill_evidence")
 dbutils.widgets.text("dismiss_overlays", "false")
 dbutils.widgets.text("focus_max_credits", "6")
@@ -55,6 +65,11 @@ max_products = int(dbutils.widgets.get("max_products"))
 concurrency = int(dbutils.widgets.get("concurrency"))
 firecrawl_concurrency = int(dbutils.widgets.get("firecrawl_concurrency"))
 ean = dbutils.widgets.get("ean").strip()
+source = dbutils.widgets.get("source").strip() or "scheduled"
+job_max_products = int(dbutils.widgets.get("job_max_products").strip() or "500")
+job_run_id = int(dbutils.widgets.get("job_run_id").strip() or "0")
+lakebase_results_schema = dbutils.widgets.get("lakebase_results_schema").strip() or "enrichment"
+timezone_id = dbutils.widgets.get("timezone_id").strip() or "UTC"
 evidence_volume = dbutils.widgets.get("evidence_volume")
 dismiss_overlays = dbutils.widgets.get("dismiss_overlays").strip().lower() == "true"
 focus_max_credits = int(dbutils.widgets.get("focus_max_credits").strip() or "6")
@@ -76,28 +91,42 @@ namespace = f"`{catalog}`.`{schema}`"
 
 # MAGIC %md
 # MAGIC ## Select the products
-# MAGIC - `ean` filled: exactly those EANs (one, or a list separated by `;` or `,`), enriched again even if they already were.
+# MAGIC - `source = queue`: the items the app queued, claimed by priority and age, at most `max_products` (0 = all).
+# MAGIC - `ean` filled: exactly those EANs (one, or a list separated by `;` or `,`, at most `job_max_products`, 500 by
+# MAGIC   default; a longer list is an error), enriched again even if they already were.
 # MAGIC - Otherwise: the products never enriched, grouped by category and subcategory, as many as fit in the review
 # MAGIC   queue: `reviewers` x `products_per_reviewer` minus the products not yet approved or rejected in the app, and
 # MAGIC   at most `max_products` (0 = no cap). `reviewers` = 0 turns the queue limit off.
 # MAGIC
-# MAGIC When nothing fits, the notebook stops here: no model call, no Firecrawl credit. The same Lakebase read loads the
-# MAGIC settings saved in the app; with an endpoint configured, a failed read fails the run.
+# MAGIC The scheduled batch and the `ean` list insert their own items (`DAILY_BATCH`, `OPERATOR`) in the app's queue; a
+# MAGIC product that already has an open item is skipped. When nothing fits, or the monthly credit budget is spent, the
+# MAGIC notebook stops here: no model call, no Firecrawl credit. The same Lakebase read loads the settings saved in the
+# MAGIC app; with an endpoint configured, a failed read fails the run.
 
 # COMMAND ----------
 
-from brickfill.enrich import select_products
+import uuid
+from datetime import UTC, datetime
+
+from brickfill.enrich import begin_run, guarded
 
 # the load task reads this value; it stays empty when the run enriches nothing
 dbutils.jobs.taskValues.set(key="run_id", value="")
-batch = select_products(
+run_id = str(uuid.uuid4())
+batch, tracker = begin_run(
     namespace,
+    source=source,
     ean=ean,
     max_products=max_products,
     capacity=reviewers * products_per_reviewer,
+    job_max_products=job_max_products,
+    job_run_id=job_run_id,
+    run_id=run_id,
     lakebase_endpoint=lakebase_endpoint,
     lakebase_database=lakebase_database,
     lakebase_schema=lakebase_schema,
+    lakebase_results_schema=lakebase_results_schema,
+    timezone=timezone_id,
 )
 seeds = batch.seeds
 print(batch.summary())
@@ -105,12 +134,16 @@ display(spark.createDataFrame([seed.model_dump() for seed in seeds]) if seeds el
 
 # COMMAND ----------
 
+if tracker is not None and tracker.exhausted is not None:
+    budget = tracker.exhausted
+    dbutils.notebook.exit(
+        f"BUDGET_EXHAUSTED: {budget.spent:g} of {budget.limit} credits spent this month; no model call, no Firecrawl credit"
+    )
 if not seeds:
     dbutils.notebook.exit("No products to enrich: the review queue is full or every product is already enriched")
 
 # COMMAND ----------
 
-# MAGIC %md
 # MAGIC ## Settings of each product
 # MAGIC Field by field: subcategory > category > department > category template > app settings > job parameters. The
 # MAGIC same read brings the agent instructions and the attribute requirement choices of the app. An unknown language,
@@ -122,8 +155,9 @@ from brickfill.enrich import RulesResolver
 from brickfill.settings import JobDefaults
 
 resolver = RulesResolver(batch.settings, JobDefaults(content_language, catalog_language, content_profile, market))
-for seed in seeds:
-    resolver(seed)
+with guarded(tracker):  # an unknown language, profile or market ends the claimed products with their code
+    for seed in seeds:
+        resolver(seed)
 print(f"Settings source: {batch.settings.source}")
 display(
     spark.createDataFrame(
@@ -142,36 +176,33 @@ display(
 
 # COMMAND ----------
 
-import uuid
-from datetime import UTC, datetime
-
 from brickfill.enrich import research
 from brickfill.pdf_ocr import SparkDocumentParser
 from brickfill.secrets import firecrawl_api_key
 
-firecrawl_key = firecrawl_api_key(dbutils, catalog=secret_catalog, schema=secret_schema, key=firecrawl_secret_key)
-run_id = str(uuid.uuid4())
 started_at = datetime.now(UTC).replace(tzinfo=None)
-
-outcomes = research(
-    seeds,
-    namespace=namespace,
-    catalog=catalog,
-    schema=schema,
-    run_id=run_id,
-    model_endpoint=model_endpoint,
-    firecrawl_mcp_url=firecrawl_mcp_url,
-    firecrawl_key=firecrawl_key,
-    evidence_volume=evidence_volume,
-    concurrency=concurrency,
-    firecrawl_concurrency=firecrawl_concurrency,
-    use_native_web_search=use_native_web_search,
-    rules_for=resolver,
-    pdf_parser=SparkDocumentParser(spark) if pdf_ocr else None,
-    pdf_parser_max_pages=pdf_ocr_max_pages,
-    dismiss_overlays=dismiss_overlays,
-    focus_max_credits=focus_max_credits,
-)
+with guarded(tracker):
+    firecrawl_key = firecrawl_api_key(dbutils, catalog=secret_catalog, schema=secret_schema, key=firecrawl_secret_key)
+    outcomes = research(
+        seeds,
+        namespace=namespace,
+        catalog=catalog,
+        schema=schema,
+        run_id=run_id,
+        model_endpoint=model_endpoint,
+        firecrawl_mcp_url=firecrawl_mcp_url,
+        firecrawl_key=firecrawl_key,
+        evidence_volume=evidence_volume,
+        concurrency=concurrency,
+        firecrawl_concurrency=firecrawl_concurrency,
+        use_native_web_search=use_native_web_search,
+        rules_for=resolver,
+        pdf_parser=SparkDocumentParser(spark) if pdf_ocr else None,
+        pdf_parser_max_pages=pdf_ocr_max_pages,
+        dismiss_overlays=dismiss_overlays,
+        focus_max_credits=focus_max_credits,
+        tracker=tracker,
+    )
 success_count = sum(1 for _seed, result, _issues, _error in outcomes if result)
 print(f"Run {run_id}: {success_count}/{len(seeds)} products researched")
 
@@ -193,21 +224,23 @@ print({table: len(table_rows) for table, table_rows in rows.items()})
 # MAGIC %md
 # MAGIC ## Write the Delta tables
 # MAGIC `product_enrichment` is written last: it is the marker that publishes the run, so consumers never see a run before its details.
+# MAGIC The products stay open in the app's queue (state `RUNNING`) until the load task has copied them to Lakebase.
 
 # COMMAND ----------
 
 from brickfill.enrich import write_results
 
-write_results(
-    namespace,
-    rows,
-    run_id=run_id,
-    started_at=started_at,
-    model_endpoint=model_endpoint,
-    product_count=len(seeds),
-    success_count=success_count,
-    settings=resolver.record(),
-)
+with guarded(tracker):  # rows not written: the products still open fail instead of waiting for a load that never comes
+    write_results(
+        namespace,
+        rows,
+        run_id=run_id,
+        started_at=started_at,
+        model_endpoint=model_endpoint,
+        product_count=len(seeds),
+        success_count=success_count,
+        settings=resolver.record(),
+    )
 dbutils.jobs.taskValues.set(key="run_id", value=run_id)
 
 # COMMAND ----------
