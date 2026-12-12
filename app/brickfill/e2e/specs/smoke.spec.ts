@@ -1,11 +1,11 @@
 import { expect, test, type Browser } from '@playwright/test';
 import { scan } from '../support/a11y';
 import { PRODUCTS, USERS } from '../support/fixture';
-import { COLOR, editAttributeWithEvidence, openProduct, saveDecision } from '../support/review';
+import { COLOR, approve, editAttributeWithEvidence, openProduct, selectAttribute } from '../support/review';
 
 /**
- * Pre-refactor smoke test (design §11 QA-1): the review path as it works today, so the ProductPage refactor (FE-4)
- * cannot break it unnoticed. It asserts outcomes (the HTTP result and the stored state), not layout.
+ * Smoke test of the review path (design §11 QA-1), now on the workstation (FE-4): open a product, edit a value with
+ * evidence, approve, and the 409 of two sessions. It asserts outcomes (the HTTP result and the stored state), not layout.
  */
 
 interface ReviewState {
@@ -25,10 +25,12 @@ async function sessionAs(browser: Browser, user: string) {
   return { context, page: await context.newPage() };
 }
 
-test('open a product: the review page shows its title and tabs', async ({ page }, testInfo) => {
+test('open a product: the workstation shows its title, the two steps and the decision', async ({ page }, testInfo) => {
   await openProduct(page, PRODUCTS.editAndApprove.ean);
   await expect(page.getByRole('heading', { level: 1, name: PRODUCTS.editAndApprove.title })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Attributes' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Content' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Images' })).toBeVisible();
+  await expect(page.getByTestId('decision-approve')).toBeVisible();
   await testInfo.attach('open-product.png', { body: await page.screenshot(), contentType: 'image/png' });
 });
 
@@ -36,18 +38,19 @@ test('edit an attribute with evidence, then approve the product', async ({ page,
   const { ean } = PRODUCTS.editAndApprove;
   await openProduct(page, ean);
 
-  await editAttributeWithEvidence(page, COLOR.name, {
+  await editAttributeWithEvidence(page, COLOR.code, {
     value: 'Black',
     reason: 'The manufacturer page lists the black finish.',
     sourceUrl: 'https://shop.example.com/p/7900000001065/color',
     excerpt: 'Color: Black',
   });
-  await page.getByRole('tab', { name: 'Attributes' }).click();
-  await expect(page.getByRole('row', { name: /Color/ })).toContainText('Black');
+  await selectAttribute(page, COLOR.code);
+  await expect(page.getByTestId('attribute-value-color')).toHaveText('Black');
   await testInfo.attach('edited.png', { body: await page.screenshot(), contentType: 'image/png' });
 
-  const approved = await saveDecision(page, 'Approved');
+  const approved = await approve(page);
   expect(approved.status()).toBe(200);
+  await expect(page.getByTestId('decision-result')).toBeVisible();
 
   const state = await reviewState(request, ean);
   expect(state.review?.status).toBe('APPROVED');
@@ -68,7 +71,7 @@ test('409: a second session that decides on a stale page is refused and the firs
     await openProduct(second.page, ean);
 
     // the first saves an edit with evidence, which moves the product's last event
-    await editAttributeWithEvidence(first.page, COLOR.name, {
+    await editAttributeWithEvidence(first.page, COLOR.code, {
       value: 'Silver',
       reason: 'Seen on the retailer page.',
       sourceUrl: 'https://shop.example.com/p/7900000001096/color',
@@ -76,10 +79,11 @@ test('409: a second session that decides on a stale page is refused and the firs
     });
 
     // the second still shows the old state and tries to approve it
-    const refused = await saveDecision(second.page, 'Approved');
+    const refused = await approve(second.page);
     expect(refused.status()).toBe(409);
     expect(((await refused.json()) as { code?: string; error?: string }).code ?? '').toMatch(/REVIEW_STALE/);
-    await expect(second.page.getByRole('alert').first()).toBeVisible();
+    await expect(second.page.getByTestId('conflict-dialog')).toBeVisible();
+    await expect(second.page.getByTestId('conflict-dialog')).toContainText(/color/i);
     await testInfo.attach('conflict-second-session.png', {
       body: await second.page.screenshot(),
       contentType: 'image/png',
@@ -95,10 +99,10 @@ test('409: a second session that decides on a stale page is refused and the firs
   }
 });
 
-test('axe runs on the product page and attaches its report', async ({ page }, testInfo) => {
+test('axe runs on the workstation and attaches its report', async ({ page }, testInfo) => {
   await openProduct(page, PRODUCTS.editAndApprove.ean);
-  const summary = await scan(page, testInfo, 'product');
-  // The pre-refactor baseline is recorded, not gated: QA-2 sets zero serious/critical per route.
+  const summary = await scan(page, testInfo, 'workstation');
+  // Recorded, not gated: QA-2 sets zero serious/critical per route.
   testInfo.annotations.push({ type: 'axe', description: JSON.stringify(summary) });
   expect(summary.url).toContain(PRODUCTS.editAndApprove.ean);
 });

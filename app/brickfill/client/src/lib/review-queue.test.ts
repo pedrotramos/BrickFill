@@ -6,6 +6,7 @@ import {
   createQueueContext,
   loadQueueContext,
   markDone,
+  markOpen,
   nextTarget,
   parseQueuePage,
   positionOf,
@@ -84,6 +85,13 @@ describe('what comes after a decision', () => {
 
   it('works for a product that is not in the queue', () => {
     expect(nextTarget(queue(), 'zzz')).toBe('a');
+  });
+
+  it('an undone decision puts the product back among the open ones', () => {
+    const context = markOpen(markDone(queue(), 'b'), 'b');
+    expect(context.done).toEqual([]);
+    expect(nextTarget(context, 'a')).toBe('b');
+    expect(markOpen(queue(), 'b')).toEqual(queue());
   });
 
   it('marking twice changes nothing', () => {

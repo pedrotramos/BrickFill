@@ -1,1 +1,168 @@
-{}
+{
+  "loading": "Carregando o produto…",
+  "backToQueue": "Voltar para a fila",
+  "step": {
+    "content": "Conteúdo",
+    "images": "Imagens"
+  },
+  "hint": {
+    "move": "mover",
+    "accept": "aceitar",
+    "all": "todos os atalhos"
+  },
+  "queue": {
+    "position": "Fila: {{index}} de {{total}}",
+    "progress": "Posição na fila",
+    "outside": "Fora da sua fila",
+    "previous": "Produto anterior",
+    "nextProduct": "Próximo produto"
+  },
+  "identity": {
+    "checkDigitValid": "Dígito verificador do GTIN válido",
+    "copyGtin": "Copiar GTIN",
+    "copied": "GTIN copiado"
+  },
+  "attributes": {
+    "title": "Atributos",
+    "search": "Filtrar atributos",
+    "noValue": "Sem valor",
+    "critical": "Crítico",
+    "confidence": "Confiança do valor",
+    "toCheck": "Para conferir",
+    "checked": "Conferidos",
+    "verified": "Verificados por regra",
+    "allChecked": "Tudo conferido. Nada aqui precisa de você.",
+    "noMatches": "Nenhum atributo encontrado.",
+    "empty": {
+      "title": "Sem atributos",
+      "description": "Este resultado ainda não tem atributos."
+    }
+  },
+  "reason": {
+    "NO_REFERENCE": "Sem referência capturada",
+    "REQUIRED_EMPTY": "Obrigatório, sem valor",
+    "CLEARED": "Limpo, aguardando decisão",
+    "CHECK_FAILED": "Uma verificação falhou",
+    "LOW_CONFIDENCE": "Confiança baixa",
+    "UNVERIFIED": "Não verificado por regra",
+    "more_one": "mais {{count}}",
+    "more_other": "mais {{count}}"
+  },
+  "editorial": {
+    "title": "Texto (editorial)",
+    "productTitle": "Título",
+    "faq_one": "Pergunta e resposta ({{count}})",
+    "faq_other": "Perguntas e respostas ({{count}})"
+  },
+  "evidence": {
+    "title": "Evidência",
+    "description": "Evidência do valor selecionado",
+    "emptyTitle": "Selecione um valor",
+    "emptyDescription": "A evidência, a fonte e o recorte aparecem aqui.",
+    "previous": "Valor anterior",
+    "next": "Próximo valor",
+    "position": "{{index}} de {{count}}"
+  },
+  "decision": {
+    "region": "Decisão",
+    "toResolve_one": "{{count}} pendência para resolver",
+    "toResolve_other": "{{count}} pendências para resolver",
+    "ready": "Nada impede a aprovação.",
+    "loading": "Carregando o que impede a aprovação…",
+    "noPermission": "Seu perfil não pode aprovar nem rejeitar. Peça o perfil de Revisor a um administrador.",
+    "saving": "Salvando…",
+    "skip": "Pular",
+    "skipHint": "Leva este produto para o fim da sua fila. Nada muda nele.",
+    "reject": "Rejeitar",
+    "approve": "Aprovar"
+  },
+  "blockers": {
+    "NO_CONTENT": "O enriquecimento não tem conteúdo para aprovar",
+    "ATTRIBUTE_TO_CHECK": "{{attribute}} ainda precisa ser conferido",
+    "CRITICAL_WITHOUT_EVIDENCE": "{{attribute}} está sem referência",
+    "REQUIRED_MISSING": "{{attribute}} é obrigatório e está vazio",
+    "VALIDATION_ERROR": "Há um erro de validação aberto",
+    "IMAGES_NOT_CONFIRMED": "Confirme as imagens",
+    "IMAGE_PROCESSING": "As imagens ainda estão sendo processadas",
+    "IMAGES_BELOW_MINIMUM": "Imagens: {{selected}} de {{minimum}} necessárias",
+    "RIGHTS_NOT_CLEARED": "Os direitos das imagens não foram liberados",
+    "SAME_PERSON_EDIT": "Outra pessoa precisa aprovar as suas edições"
+  },
+  "reject": {
+    "title": "Por que rejeitar este produto?",
+    "description": "Escolha um motivo. Ele fica registrado na auditoria.",
+    "reason": {
+      "SOURCE_OUTDATED": "Fonte desatualizada",
+      "WRONG_VARIANT": "Variante errada",
+      "VALUE_CONTRADICTS_SOURCE": "Valor contradiz a fonte",
+      "OUT_OF_EDITORIAL_STANDARD": "Fora do padrão editorial",
+      "OTHER": "Outro"
+    },
+    "noteRequired": "Observação (obrigatória para Outro)",
+    "noteOptional": "Observação (opcional)",
+    "suggestRule": "Sugerir como regra para esta categoria",
+    "suggestRuleHint": "Cria um rascunho em Regras com este produto como exemplo. Nada muda até alguém aprovar.",
+    "confirm": "Rejeitar produto",
+    "problem": {
+      "reason": "Escolha um motivo.",
+      "note": "Escreva uma observação para Outro.",
+      "tooLong": "A observação está longa demais."
+    }
+  },
+  "result": {
+    "approved": "Aprovado.",
+    "approvedNext": "Aprovado. A seguir: {{title}}",
+    "rejected": "Rejeitado.",
+    "rejectedNext": "Rejeitado. A seguir: {{title}}",
+    "queueEmpty_one": "Fila vazia. {{count}} produto conferido nesta sessão.",
+    "queueEmpty_other": "Fila vazia. {{count}} produtos conferidos nesta sessão.",
+    "next": "Próximo produto",
+    "undo": "Desfazer",
+    "undoHint": "Desfaz esta decisão por {{seconds}} segundos. A auditoria guarda as duas.",
+    "backToQueue": "Voltar para a fila"
+  },
+  "reopened": {
+    "title": "Reaberto em {{date}}.",
+    "titleUndated": "Reaberto.",
+    "stillLive": "A versão publicada continua no ar."
+  },
+  "compare": {
+    "action": "Comparar com o publicado",
+    "title": "Mudanças desde a versão publicada",
+    "publishedOn": "publicado em {{date}}",
+    "close": "Fechar a comparação",
+    "notPublished": "Este produto ainda não tem versão publicada.",
+    "newEnrichment": "Um enriquecimento mais novo substituiu o que foi publicado.",
+    "noChanges": "Nenhuma edição desde a versão publicada.",
+    "removed": "Antes:",
+    "added": "Agora:"
+  },
+  "images": {
+    "title": "Imagens",
+    "description": "O tour de fotos deste produto é conferido nesta etapa."
+  },
+  "index": {
+    "title": "Conferência",
+    "summary_one": "{{count}} produto para conferir · ordenado por {{order}}",
+    "summary_other": "{{count}} produtos para conferir · ordenados por {{order}}",
+    "byImpact": "impacto",
+    "byTitle": "título",
+    "nothingWaiting": "Nada aguarda decisão.",
+    "start": "Começar a conferir",
+    "resumeTitle": "Continue de onde parou",
+    "continue": "Continuar",
+    "loadFailed": "Não foi possível carregar a fila",
+    "emptyTitle": "Fila vazia",
+    "emptyReviewed_one": "Você conferiu {{count}} produto nesta sessão.",
+    "emptyReviewed_other": "Você conferiu {{count}} produtos nesta sessão.",
+    "emptyDescription": "Todo produto tem uma decisão. Os novos aparecem após o próximo enriquecimento.",
+    "openCatalog": "Abrir o catálogo",
+    "upNext": "A seguir",
+    "openInCatalog": "Abrir no catálogo",
+    "andMore_one": "e mais {{count}}",
+    "andMore_other": "e mais {{count}}"
+  },
+  "notEnriched": {
+    "description": "Este produto ainda não foi enriquecido, então não há nada para conferir."
+  }
+}

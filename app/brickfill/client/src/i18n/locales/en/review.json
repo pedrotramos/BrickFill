@@ -1,1 +1,168 @@
-{}
+{
+  "loading": "Loading the product…",
+  "backToQueue": "Back to the queue",
+  "step": {
+    "content": "Content",
+    "images": "Images"
+  },
+  "hint": {
+    "move": "move",
+    "accept": "accept",
+    "all": "all shortcuts"
+  },
+  "queue": {
+    "position": "Queue {{index}} of {{total}}",
+    "progress": "Position in the queue",
+    "outside": "Not in your queue",
+    "previous": "Previous product",
+    "nextProduct": "Next product"
+  },
+  "identity": {
+    "checkDigitValid": "Valid GTIN check digit",
+    "copyGtin": "Copy GTIN",
+    "copied": "GTIN copied"
+  },
+  "attributes": {
+    "title": "Attributes",
+    "search": "Filter attributes",
+    "noValue": "No value",
+    "critical": "Critical",
+    "confidence": "Confidence of the value",
+    "toCheck": "To check",
+    "checked": "Checked",
+    "verified": "Verified by rule",
+    "allChecked": "Everything is checked. Nothing here needs you.",
+    "noMatches": "No attribute matches.",
+    "empty": {
+      "title": "No attributes",
+      "description": "This result has no attributes yet."
+    }
+  },
+  "reason": {
+    "NO_REFERENCE": "No reference captured",
+    "REQUIRED_EMPTY": "Required, no value",
+    "CLEARED": "Cleared, waiting for a decision",
+    "CHECK_FAILED": "A check failed",
+    "LOW_CONFIDENCE": "Low confidence",
+    "UNVERIFIED": "Not verified by a rule",
+    "more_one": "{{count}} more",
+    "more_other": "{{count}} more"
+  },
+  "editorial": {
+    "title": "Text (editorial)",
+    "productTitle": "Title",
+    "faq_one": "Question and answer ({{count}})",
+    "faq_other": "Questions and answers ({{count}})"
+  },
+  "evidence": {
+    "title": "Evidence",
+    "description": "Evidence of the selected value",
+    "emptyTitle": "Select a value",
+    "emptyDescription": "Its evidence, source and crop appear here.",
+    "previous": "Previous value",
+    "next": "Next value",
+    "position": "{{index}} of {{count}}"
+  },
+  "decision": {
+    "region": "Decision",
+    "toResolve_one": "{{count}} thing to resolve",
+    "toResolve_other": "{{count}} things to resolve",
+    "ready": "Nothing blocks the approval.",
+    "loading": "Loading what blocks the approval…",
+    "noPermission": "Your role cannot approve or reject. Ask an admin for the Reviewer role.",
+    "saving": "Saving…",
+    "skip": "Skip",
+    "skipHint": "Move this product to the end of your queue. Nothing changes on it.",
+    "reject": "Reject",
+    "approve": "Approve"
+  },
+  "blockers": {
+    "NO_CONTENT": "The enrichment has no content to approve",
+    "ATTRIBUTE_TO_CHECK": "{{attribute}} still needs a check",
+    "CRITICAL_WITHOUT_EVIDENCE": "{{attribute}} has no reference",
+    "REQUIRED_MISSING": "{{attribute}} is required and empty",
+    "VALIDATION_ERROR": "A validation error is open",
+    "IMAGES_NOT_CONFIRMED": "Confirm the images",
+    "IMAGE_PROCESSING": "Images are still processing",
+    "IMAGES_BELOW_MINIMUM": "Images: {{selected}} of {{minimum}} needed",
+    "RIGHTS_NOT_CLEARED": "Image rights are not cleared",
+    "SAME_PERSON_EDIT": "A second person must approve your edits"
+  },
+  "reject": {
+    "title": "Why reject this product?",
+    "description": "Pick one reason. It is kept in the audit log.",
+    "reason": {
+      "SOURCE_OUTDATED": "Source outdated",
+      "WRONG_VARIANT": "Wrong variant",
+      "VALUE_CONTRADICTS_SOURCE": "Value contradicts the source",
+      "OUT_OF_EDITORIAL_STANDARD": "Outside the editorial standard",
+      "OTHER": "Other"
+    },
+    "noteRequired": "Note (required for Other)",
+    "noteOptional": "Note (optional)",
+    "suggestRule": "Suggest as a rule for this category",
+    "suggestRuleHint": "Creates a draft in Rules with this product as the example. Nothing changes until someone approves it.",
+    "confirm": "Reject product",
+    "problem": {
+      "reason": "Choose a reason.",
+      "note": "Write a note for Other.",
+      "tooLong": "The note is too long."
+    }
+  },
+  "result": {
+    "approved": "Approved.",
+    "approvedNext": "Approved. Next up: {{title}}",
+    "rejected": "Rejected.",
+    "rejectedNext": "Rejected. Next up: {{title}}",
+    "queueEmpty_one": "Queue empty. {{count}} product reviewed in this session.",
+    "queueEmpty_other": "Queue empty. {{count}} products reviewed in this session.",
+    "next": "Next product",
+    "undo": "Undo",
+    "undoHint": "Take back this decision for {{seconds}} seconds. The audit log keeps both.",
+    "backToQueue": "Back to the queue"
+  },
+  "reopened": {
+    "title": "Reopened on {{date}}.",
+    "titleUndated": "Reopened.",
+    "stillLive": "The published version is still live."
+  },
+  "compare": {
+    "action": "Compare with published",
+    "title": "Changes since the published version",
+    "publishedOn": "published {{date}}",
+    "close": "Close the comparison",
+    "notPublished": "This product has no published version yet.",
+    "newEnrichment": "A newer enrichment replaced the one that was published.",
+    "noChanges": "No edits since the published version.",
+    "removed": "Before:",
+    "added": "Now:"
+  },
+  "images": {
+    "title": "Images",
+    "description": "The photo tour of this product is reviewed in this step."
+  },
+  "index": {
+    "title": "Review",
+    "summary_one": "{{count}} product to review · sorted by {{order}}",
+    "summary_other": "{{count}} products to review · sorted by {{order}}",
+    "byImpact": "impact",
+    "byTitle": "title",
+    "nothingWaiting": "Nothing is waiting for a decision.",
+    "start": "Start reviewing",
+    "resumeTitle": "Continue where you left off",
+    "continue": "Continue",
+    "loadFailed": "The queue could not be loaded",
+    "emptyTitle": "Queue empty",
+    "emptyReviewed_one": "You reviewed {{count}} product in this session.",
+    "emptyReviewed_other": "You reviewed {{count}} products in this session.",
+    "emptyDescription": "Every product has a decision. New ones appear after the next enrichment.",
+    "openCatalog": "Open the catalog",
+    "upNext": "Up next",
+    "openInCatalog": "Open in catalog",
+    "andMore_one": "and {{count}} more",
+    "andMore_other": "and {{count}} more"
+  },
+  "notEnriched": {
+    "description": "This product has not been enriched yet, so there is nothing to review."
+  }
+}

@@ -1,1 +1,168 @@
-{}
+{
+  "loading": "Cargando el producto…",
+  "backToQueue": "Volver a la cola",
+  "step": {
+    "content": "Contenido",
+    "images": "Imágenes"
+  },
+  "hint": {
+    "move": "mover",
+    "accept": "aceptar",
+    "all": "todos los atajos"
+  },
+  "queue": {
+    "position": "Cola: {{index}} de {{total}}",
+    "progress": "Posición en la cola",
+    "outside": "Fuera de tu cola",
+    "previous": "Producto anterior",
+    "nextProduct": "Producto siguiente"
+  },
+  "identity": {
+    "checkDigitValid": "Dígito de control del GTIN válido",
+    "copyGtin": "Copiar GTIN",
+    "copied": "GTIN copiado"
+  },
+  "attributes": {
+    "title": "Atributos",
+    "search": "Filtrar atributos",
+    "noValue": "Sin valor",
+    "critical": "Crítico",
+    "confidence": "Confianza del valor",
+    "toCheck": "Por revisar",
+    "checked": "Revisados",
+    "verified": "Verificados por regla",
+    "allChecked": "Todo revisado. Nada aquí te necesita.",
+    "noMatches": "Ningún atributo coincide.",
+    "empty": {
+      "title": "Sin atributos",
+      "description": "Este resultado todavía no tiene atributos."
+    }
+  },
+  "reason": {
+    "NO_REFERENCE": "Sin referencia capturada",
+    "REQUIRED_EMPTY": "Obligatorio, sin valor",
+    "CLEARED": "Borrado, a la espera de decisión",
+    "CHECK_FAILED": "Falló una comprobación",
+    "LOW_CONFIDENCE": "Confianza baja",
+    "UNVERIFIED": "No verificado por una regla",
+    "more_one": "{{count}} más",
+    "more_other": "{{count}} más"
+  },
+  "editorial": {
+    "title": "Texto (editorial)",
+    "productTitle": "Título",
+    "faq_one": "Pregunta y respuesta ({{count}})",
+    "faq_other": "Preguntas y respuestas ({{count}})"
+  },
+  "evidence": {
+    "title": "Evidencia",
+    "description": "Evidencia del valor seleccionado",
+    "emptyTitle": "Selecciona un valor",
+    "emptyDescription": "Aquí aparecen su evidencia, la fuente y el recorte.",
+    "previous": "Valor anterior",
+    "next": "Valor siguiente",
+    "position": "{{index}} de {{count}}"
+  },
+  "decision": {
+    "region": "Decisión",
+    "toResolve_one": "{{count}} punto por resolver",
+    "toResolve_other": "{{count}} puntos por resolver",
+    "ready": "Nada impide la aprobación.",
+    "loading": "Cargando lo que impide la aprobación…",
+    "noPermission": "Tu rol no puede aprobar ni rechazar. Pide el rol de Revisor a un administrador.",
+    "saving": "Guardando…",
+    "skip": "Omitir",
+    "skipHint": "Lleva este producto al final de tu cola. No cambia nada en él.",
+    "reject": "Rechazar",
+    "approve": "Aprobar"
+  },
+  "blockers": {
+    "NO_CONTENT": "El enriquecimiento no tiene contenido que aprobar",
+    "ATTRIBUTE_TO_CHECK": "{{attribute}} todavía debe revisarse",
+    "CRITICAL_WITHOUT_EVIDENCE": "{{attribute}} no tiene referencia",
+    "REQUIRED_MISSING": "{{attribute}} es obligatorio y está vacío",
+    "VALIDATION_ERROR": "Hay un error de validación abierto",
+    "IMAGES_NOT_CONFIRMED": "Confirma las imágenes",
+    "IMAGE_PROCESSING": "Las imágenes siguen procesándose",
+    "IMAGES_BELOW_MINIMUM": "Imágenes: {{selected}} de {{minimum}} necesarias",
+    "RIGHTS_NOT_CLEARED": "Los derechos de las imágenes no están liberados",
+    "SAME_PERSON_EDIT": "Otra persona debe aprobar tus ediciones"
+  },
+  "reject": {
+    "title": "¿Por qué rechazas este producto?",
+    "description": "Elige un motivo. Queda registrado en la auditoría.",
+    "reason": {
+      "SOURCE_OUTDATED": "Fuente desactualizada",
+      "WRONG_VARIANT": "Variante equivocada",
+      "VALUE_CONTRADICTS_SOURCE": "El valor contradice la fuente",
+      "OUT_OF_EDITORIAL_STANDARD": "Fuera del estándar editorial",
+      "OTHER": "Otro"
+    },
+    "noteRequired": "Nota (obligatoria para Otro)",
+    "noteOptional": "Nota (opcional)",
+    "suggestRule": "Sugerir como regla para esta categoría",
+    "suggestRuleHint": "Crea un borrador en Reglas con este producto como ejemplo. Nada cambia hasta que alguien lo apruebe.",
+    "confirm": "Rechazar producto",
+    "problem": {
+      "reason": "Elige un motivo.",
+      "note": "Escribe una nota para Otro.",
+      "tooLong": "La nota es demasiado larga."
+    }
+  },
+  "result": {
+    "approved": "Aprobado.",
+    "approvedNext": "Aprobado. Sigue: {{title}}",
+    "rejected": "Rechazado.",
+    "rejectedNext": "Rechazado. Sigue: {{title}}",
+    "queueEmpty_one": "Cola vacía. {{count}} producto revisado en esta sesión.",
+    "queueEmpty_other": "Cola vacía. {{count}} productos revisados en esta sesión.",
+    "next": "Producto siguiente",
+    "undo": "Deshacer",
+    "undoHint": "Deshace esta decisión durante {{seconds}} segundos. La auditoría guarda ambas.",
+    "backToQueue": "Volver a la cola"
+  },
+  "reopened": {
+    "title": "Reabierto el {{date}}.",
+    "titleUndated": "Reabierto.",
+    "stillLive": "La versión publicada sigue en vivo."
+  },
+  "compare": {
+    "action": "Comparar con lo publicado",
+    "title": "Cambios desde la versión publicada",
+    "publishedOn": "publicado el {{date}}",
+    "close": "Cerrar la comparación",
+    "notPublished": "Este producto todavía no tiene versión publicada.",
+    "newEnrichment": "Un enriquecimiento más reciente reemplazó al que se publicó.",
+    "noChanges": "Ninguna edición desde la versión publicada.",
+    "removed": "Antes:",
+    "added": "Ahora:"
+  },
+  "images": {
+    "title": "Imágenes",
+    "description": "El recorrido de fotos de este producto se revisa en este paso."
+  },
+  "index": {
+    "title": "Revisión",
+    "summary_one": "{{count}} producto por revisar · ordenado por {{order}}",
+    "summary_other": "{{count}} productos por revisar · ordenados por {{order}}",
+    "byImpact": "impacto",
+    "byTitle": "título",
+    "nothingWaiting": "Nada espera una decisión.",
+    "start": "Empezar a revisar",
+    "resumeTitle": "Continúa donde lo dejaste",
+    "continue": "Continuar",
+    "loadFailed": "No se pudo cargar la cola",
+    "emptyTitle": "Cola vacía",
+    "emptyReviewed_one": "Revisaste {{count}} producto en esta sesión.",
+    "emptyReviewed_other": "Revisaste {{count}} productos en esta sesión.",
+    "emptyDescription": "Todos los productos tienen una decisión. Los nuevos aparecen tras el próximo enriquecimiento.",
+    "openCatalog": "Abrir el catálogo",
+    "upNext": "A continuación",
+    "openInCatalog": "Abrir en el catálogo",
+    "andMore_one": "y {{count}} más",
+    "andMore_other": "y {{count}} más"
+  },
+  "notEnriched": {
+    "description": "Este producto todavía no fue enriquecido, así que no hay nada que revisar."
+  }
+}
