@@ -75,7 +75,6 @@ function loadReviewState(ean: string) {
   return dedupedRead(url, () => api.request(url, ReviewStateSchema, { fallbackKey: 'errors:REVIEW_LOAD_FAILED' }));
 }
 
-
 /** What this person may do, to say so on a disabled button; the server decides (it refuses with 403 anyway). */
 function useCapabilities(): { decide: boolean; act: boolean } {
   const [held, setHeld] = useState<string[] | null>(null);
