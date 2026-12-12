@@ -9,6 +9,7 @@ import { recordingAppkit, runChain, type Method, type RecordedRoute } from '../a
 import { runMigrations } from '../db/migrate';
 import type { EnrichmentConfig, EnrichmentRun, JobRunner } from '../enrichment-job';
 import { setupEnrichmentRoutes, type EnrichmentModule } from '../routes/enrichment-routes';
+import { setupMeRoutes } from '../routes/me-routes';
 import { refreshEventLog } from './events';
 
 /**
@@ -380,6 +381,38 @@ describe.skipIf(!enabled)('enrichment plan, queue API, dispatcher, reconciler an
       expect(reply.body!.limits).toMatchObject({ userUsed: 3, userLimit: 5, userRemaining: 2 });
       expect((reply.body!.willRun as unknown[]).length + (reply.body!.reopens as unknown[]).length).toBe(2);
       expect(reply.body!.skipped).toEqual([expect.objectContaining({ ean: AWAITING, reason: 'USER_LIMIT' })]);
+    });
+
+    describe('/api/me and the plan count the same, whatever the rows look like', () => {
+      const me = async () => {
+        const recorded = recordingAppkit({ query: (t: string, p?: unknown[]) => pool.query(t, p), pool });
+        setupMeRoutes(recorded.appkit as never, authz, { env, now: () => new Date(clock) });
+        const route = recorded.routes.find((r) => r.path === '/api/me')!;
+        return (await runChain(route.handlers, { headers: RUI })).body as Loose;
+      };
+      const legacy = (eans: string[]) =>
+        pool.query(
+          `INSERT INTO ${A}.enrichment_request (run_id, product_eans, requested_by, requested_by_id, requested_at, state)
+           VALUES (1, $1::text[], 'rui@x.com', 'rui@x.com', '2026-12-10T13:00:00Z', 'SUCCEEDED')`,
+          [eans]
+        );
+      const queued = async (eans: string[]) => {
+        const r = await request('rui@x.com');
+        for (const ean of eans) await item(r, ean, 'SUCCEEDED', { created_at: '2026-12-10T12:00:00Z' });
+      };
+      const cases: [string, () => Promise<void>, number][] = [
+        ['legacy rows only', () => legacy([E(21), E(22)]), 2],
+        ['work items only', () => queued([E(21), E(22), E(23)]), 3],
+        ['both, with a product in each', async () => (await queued([E(21), E(22)]), await legacy([E(22), E(23)])), 3],
+      ];
+      for (const [label, seed, expected] of cases) {
+        it(label, async () => {
+          await seed();
+          const planned = await plan(RUI, { eans: [NEW1] });
+          expect(planned.body!.limits).toMatchObject({ userUsed: expected });
+          expect((await me()).limits).toMatchObject({ usedToday: expected });
+        });
+      }
     });
 
     it('starts again at the next local midnight', async () => {
@@ -954,8 +987,26 @@ describe.skipIf(!enabled)('enrichment plan, queue API, dispatcher, reconciler an
       await item(r, E(21), 'QUEUED', { reserved_credits: 8 });
       await item(r, E(22), 'RUNNING', { job_run_id: 6001, reserved_credits: 8 });
       await item(r, E(23), 'SUCCEEDED', { job_run_id: 6001 });
-      const reply = await callWith('post', '/api/runs/:id/cancel', { id: String(r) }, RUI);
+      const reply = await callWith('post', '/api/runs/:id/cancel', { id: String(r) }, RUI, {
+        reason: 'wrong products',
+      });
       expect(reply.status).toBe(200);
+      // audited in the same transaction: who, which run, why
+      const audit = await rows(
+        `SELECT event_type, actor, actor_id, reason, request_id, object_kind, object_id, after_value, product_ean
+         FROM ${A}.audit_event WHERE request_id = $1 AND event_type = 'RUN_CANCEL_REQUESTED'`,
+        [String(r)]
+      );
+      expect(audit).toHaveLength(1);
+      expect(audit[0]).toMatchObject({
+        actor: 'rui@x.com',
+        reason: 'wrong products',
+        request_id: String(r),
+        object_kind: 'RUN',
+        object_id: String(r),
+        product_ean: null,
+      });
+      expect(JSON.parse(String(audit[0]!.after_value))).toMatchObject({ cancelled: 1, stopping: 1 });
       const after = await rows(
         `SELECT ean, state, cancel_requested, reserved_credits, error_code, error_params FROM ${A}.work_item WHERE request_id = $1 ORDER BY ean`,
         [r]
@@ -989,7 +1040,13 @@ describe.skipIf(!enabled)('enrichment plan, queue API, dispatcher, reconciler an
       expect(denied.status).toBe(403);
       expect(denied.body).toMatchObject({ code: 'FORBIDDEN', capability: 'enrich.cancel.any' });
       expect(await states(E(21))).toEqual({ [E(21)]: 'QUEUED' });
+      const audited = () =>
+        rows(`SELECT 1 FROM ${A}.audit_event WHERE request_id = $1 AND event_type = 'RUN_CANCEL_REQUESTED'`, [
+          String(r),
+        ]);
+      expect(await audited()).toHaveLength(0); // a refused cancel writes nothing
       expect((await callWith('post', '/api/runs/:id/cancel', { id: String(r) }, ANA)).status).toBe(200);
+      expect(await audited()).toHaveLength(1);
       const done = await request('rui@x.com');
       await item(done, E(22), 'SUCCEEDED');
       const again = await callWith('post', '/api/runs/:id/cancel', { id: String(done) }, RUI);

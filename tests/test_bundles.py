@@ -147,3 +147,23 @@ def test_settings_editors_description_does_not_claim_everyone_can_edit():
     description = yaml.safe_load(APP_BUNDLE.read_text())["variables"]["settings_editors"]["description"]
     assert "every app user" not in description
     assert "app_admins" in description
+
+
+def test_app_bundle_wires_the_enrichment_queue_variables_with_dispatch_on():
+    """ENRICHMENT_DISPATCH / _CONCURRENCY / _STALE_AFTER_MINUTES are read by the dispatcher (server/enrichment-job.ts).
+
+    Databricks Apps rejects an empty env value, so each has a non-empty default; the defaults keep dispatch ON.
+    """
+    document = yaml.safe_load(APP_BUNDLE.read_text())
+    variables = document["variables"]
+    assert variables["enrichment_dispatch"]["default"] == "on"
+    assert variables["enrichment_concurrency"]["default"] == "2"
+    assert variables["enrichment_stale_after_minutes"]["default"] == "45"
+    for name in variables.values():
+        assert name["default"] != ""
+    env = _app_env()
+    assert env["ENRICHMENT_DISPATCH"] == "${var.enrichment_dispatch}"
+    assert env["ENRICHMENT_CONCURRENCY"] == "${var.enrichment_concurrency}"
+    assert env["ENRICHMENT_STALE_AFTER_MINUTES"] == "${var.enrichment_stale_after_minutes}"
+    description = variables["enrichment_dispatch"]["description"]
+    assert "off" in description and "none" in description
