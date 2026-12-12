@@ -15,6 +15,7 @@ import { getAuthz, setupAuthz, type Authz } from '../authz';
 import { setupMeRoutes } from './me-routes';
 import { setupTeamRoutes } from './team-routes';
 import { setupRulesRoutes } from './rules-routes';
+import { setupCatalogListRoutes } from './catalog-list-routes';
 
 /** What every step receives: the AppKit instance (after its plugins are ready) and the reviewers' screenshot root. */
 export interface RegistryContext {
@@ -83,6 +84,7 @@ export const routeSteps: RegistryStep[] = [
   { name: 'team', run: ({ appkit }) => setupTeamRoutes(appkit as never, installedAuthz()) },
   { name: 'rules', run: ({ appkit }) => setupRulesRoutes(appkit as never) },
   { name: 'criticality', run: ({ appkit }) => setupCriticalityRoutes(appkit as never) },
+  { name: 'catalog-list', run: ({ appkit }) => setupCatalogListRoutes(appkit as never) },
   // <registry:routes:end>
 ];
 

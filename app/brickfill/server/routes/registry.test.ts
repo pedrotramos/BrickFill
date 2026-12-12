@@ -33,6 +33,7 @@ describe('route registry', () => {
       'team',
       'rules',
       'criticality',
+      'catalog-list',
     ]);
   });
 
