@@ -397,8 +397,8 @@ class _FakeSpark:
 
 
 def test_destination_columns_added_after_a_release_are_altered_into_an_existing_table():
-    spark = _FakeSpark(publish.DESTINATION_COLUMNS)
     added = {"images_json": "STRING", "image_count": "INT"}
+    spark = _FakeSpark([c for c in publish.DESTINATION_COLUMNS if c not in added])
     publish.ensure_destination_columns(DESTINATION, columns=added, session=spark)
     assert len(spark.statements) == 1
     assert (
@@ -408,8 +408,8 @@ def test_destination_columns_added_after_a_release_are_altered_into_an_existing_
 
 
 def test_ensure_destination_columns_is_idempotent_and_case_insensitive():
-    spark = _FakeSpark([*publish.DESTINATION_COLUMNS, "Images_Json"])
     added = {"images_json": "STRING", "image_count": "INT"}
+    spark = _FakeSpark([*(c for c in publish.DESTINATION_COLUMNS if c not in added), "Images_Json"])
     publish.ensure_destination_columns(DESTINATION, columns=added, session=spark)
     publish.ensure_destination_columns(DESTINATION, columns=added, session=spark)
     assert len(spark.statements) == 1 and "image_count INT" in spark.statements[0]
@@ -446,6 +446,10 @@ class _Frame:
 
     def select(self, *_):
         return self
+
+    @property
+    def schema(self):  # the destination already has every column: ensure_destination_columns alters nothing
+        return types.SimpleNamespace(fieldNames=lambda: list(publish.DESTINATION_COLUMNS))
 
     def createOrReplaceTempView(self, name):
         self.view = name
@@ -940,7 +944,7 @@ def test_run_copies_the_images_of_the_published_products_before_the_merge_and_on
     assert workspace.uploads == [f"{PUBLISHED}/{ean}/01-{SHA_A[:8]}.jpg"]
     assert events.index("copy") < events.index(f"view:{publish.IMAGE_VIEW}") < events.index("merge")
     assert events.index("merge") < events.index("marker")
-    assert [row["ean"] for row in spark.views[publish.IMAGE_VIEW]] == [ean]
+    assert [row[0] for row in spark.views[publish.IMAGE_VIEW]] == [ean]  # tuples in _IMAGE_VIEW_SCHEMA order
     # the destination is stamped with the contract version and upgraded before anything is copied
     assert any("SET TBLPROPERTIES ('brickfill.publish_contract_version' = '2')" in s for s in spark.statements)
 

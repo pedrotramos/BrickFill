@@ -67,3 +67,58 @@ uv run python scripts/export_contract_doc.py
 uv run python scripts/export_content_manifest.py
 uv run pytest
 ```
+
+## Publication (destination table)
+
+The **BrickFill · Publish approved** job writes what reviewers approved to the destination Delta table
+(`destination_table`). That table is the second contract, the one the retailer's integration reads. It is versioned
+on its own: `PUBLISH_CONTRACT_VERSION` in `src/brickfill/publish.py`, stamped on every run in the table property
+`brickfill.publish_contract_version`.
+
+| Version | Change |
+| --- | --- |
+| 1 | One row per approved product: content, `attributes_json` with the source and evidence of every value, approval. |
+| 2 | Images: `images_json`, `image_count`, `primary_image_path`, `images_version`. |
+
+**Upgrades in place.** `CREATE TABLE IF NOT EXISTS` keeps a table it finds, so the job ALTERs into an existing
+destination the columns added after the first release (`ensure_destination_columns`, idempotent). A table created by
+version 1 gains the four image columns on the first run of version 2. The MERGE rewrites every product it publishes, so the
+next run fills the image columns of every approved product; a reopened product keeps `NULL` image columns until it is
+approved again.
+
+### Image columns
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `images_json` | `STRING` | JSON array ordered by `position`, cover first; `[]` without images |
+| `image_count` | `INT` | Number of published images; `0` without images |
+| `primary_image_path` | `STRING` | Path of the cover (position 1); `NULL` without images |
+| `images_version` | `STRING` | Hash of the ordered set (paths and content hashes): it changes exactly when the images change |
+
+Each element of `images_json`:
+
+| Field | Meaning |
+| --- | --- |
+| `position` | 1..n; 1 is the cover |
+| `role` | `COVER` for position 1, else `null` |
+| `angle` | What the photo shows (`FRONT`, `BACK`, `SIDE`, `ANGLE`, `DETAIL`, `IN_USE`, ...), `null` for an upload |
+| `path` | File in the published images Volume: `/Volumes/<catalog>/<schema>/brickfill_published_images/<gtin>/<NN>-<sha8>.<ext>` |
+| `sha256` | Content hash of the source image (its first 8 characters name the file) |
+| `width`, `height`, `format` | Of the published file (`jpeg` by default, `webp` when `images.format` says so) |
+| `source_url`, `source_page_url`, `source_tier` | Where the image was found; `null` for an upload |
+| `origin` | `SCRAPED` or `UPLOADED` |
+| `rights` | `CLEARED` or `NOT_CHECKED` (a `FLAGGED` image is never published) |
+| `alt` | `"<title> - <angle label>"` in the product's content language, a fixed template (no model) |
+
+### Which images publish
+
+- Only products published from their approved result get images. A product that was **reopened** (changed or
+  enriched again after its approval) keeps its whole published row, images included, until it is approved again.
+- The set is the one a reviewer **confirmed** for that result in the app: each image's decision (selected, order,
+  rejection, rights) wins over the agent's proposal. An unconfirmed set publishes no image: the agent's proposal alone
+  never publishes anything.
+- An image publishes when it is selected, not rejected and has a normalized rendition. `FLAGGED` rights never publish.
+  With the job parameter `images_require_rights_cleared=true`, `NOT_CHECKED` images are held back too.
+- Files are copied before the MERGE and are write-once and content-named. A crash between the copy and the MERGE
+  leaves unreferenced files, never a row pointing to a missing file. Re-running the job copies nothing. Consumers get
+  `READ` on the published images Volume only, never on the evidence Volume.
