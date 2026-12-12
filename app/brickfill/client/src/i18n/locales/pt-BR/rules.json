@@ -191,22 +191,6 @@
       "quantity": "1 unidade"
     }
   },
-  "test": {
-    "title": "Testar antes de salvar",
-    "description": "Rode suas regras de rascunho em alguns produtos reais e compare os resultados. Opcional: você pode salvar sem testar.",
-    "count": "Produtos para testar",
-    "run": "Rodar teste",
-    "noChanges": "Altere uma regra para testá-la.",
-    "unavailable": "Testar um rascunho ainda não está disponível neste servidor. Você ainda pode salvar.",
-    "estimate": "Custo estimado: de {{min}} a {{max}} créditos",
-    "estimateUnknown": "O custo ainda não é conhecido.",
-    "confirmTitle": "Rodar as regras de rascunho em {{count}} produtos?",
-    "confirmDescription": "Isso gasta créditos. As regras salvas não mudam e nada é publicado.",
-    "confirm": "Rodar teste em {{count}}",
-    "cancel": "Cancelar",
-    "started": "Teste iniciado. Acompanhe em Execuções.",
-    "planning": "Estimando…"
-  },
   "images": {
     "empty": "Ainda não há regras de imagem para esta categoria.",
     "emptyHint": "Quando o pipeline de imagens definir mais regras (proporção, fundo, número de imagens), elas aparecem aqui com a origem.",
@@ -244,5 +228,15 @@
   "source": {
     "pointer": "Idioma do conteúdo, perfil editorial e mercado são definidos para todo o espaço de trabalho, ou para uma categoria, nos padrões do espaço de trabalho.",
     "open": "Abrir padrões do espaço de trabalho"
+  },
+  "pending": {
+    "partialTitle": "Salvo em parte",
+    "noneTitle": "Não salvo",
+    "partial": "{{saved}} foi salvo. {{pending}} não: {{keys}} continuam no seu rascunho. Pressione Salvar para tentar de novo.",
+    "none": "{{pending}} não foi salvo: {{keys}} continuam no seu rascunho. Pressione Salvar para tentar de novo.",
+    "record": {
+      "template": "O modelo",
+      "scope": "A exceção da categoria"
+    }
   }
 }

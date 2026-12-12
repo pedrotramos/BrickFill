@@ -93,6 +93,5 @@
   "CATALOG_LOAD_FAILED": "No se pudo cargar el catálogo. Inténtalo de nuevo.",
   "INVALID_RULE_TARGET": "Eso no es un departamento, categoría o subcategoría válido.",
   "RULE_TARGET_NOT_FOUND": "Este departamento, categoría o subcategoría no está en el catálogo.",
-  "RULES_LOAD_FAILED": "No se pudieron cargar las reglas. Inténtalo de nuevo.",
-  "RULES_TEST_FAILED": "No se pudo iniciar la prueba. Inténtalo de nuevo."
+  "RULES_LOAD_FAILED": "No se pudieron cargar las reglas. Inténtalo de nuevo."
 }

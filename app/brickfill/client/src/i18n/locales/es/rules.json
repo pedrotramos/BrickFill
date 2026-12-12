@@ -191,22 +191,6 @@
       "quantity": "1 unidad"
     }
   },
-  "test": {
-    "title": "Probar antes de guardar",
-    "description": "Ejecuta tus reglas en borrador con algunos productos reales y compara los resultados. Opcional: siempre puedes guardar sin probar.",
-    "count": "Productos a probar",
-    "run": "Ejecutar prueba",
-    "noChanges": "Cambia una regla para probarla.",
-    "unavailable": "Probar un borrador aún no está disponible en este servidor. Aun así puedes guardar.",
-    "estimate": "Costo estimado: de {{min}} a {{max}} créditos",
-    "estimateUnknown": "El costo aún no se conoce.",
-    "confirmTitle": "¿Ejecutar las reglas en borrador con {{count}} productos?",
-    "confirmDescription": "Esto gasta créditos. Las reglas guardadas no cambian y no se publica nada.",
-    "confirm": "Ejecutar prueba con {{count}}",
-    "cancel": "Cancelar",
-    "started": "Prueba iniciada. Síguela en Ejecuciones.",
-    "planning": "Estimando…"
-  },
   "images": {
     "empty": "Todavía no hay reglas de imagen para esta categoría.",
     "emptyHint": "Cuando el pipeline de imágenes defina más reglas (proporción, fondo, número de imágenes), aparecerán aquí con su origen.",
@@ -244,5 +228,15 @@
   "source": {
     "pointer": "El idioma del contenido, el perfil editorial y el mercado se definen para todo el espacio de trabajo, o para una categoría, en los valores del espacio de trabajo.",
     "open": "Abrir valores del espacio de trabajo"
+  },
+  "pending": {
+    "partialTitle": "Guardado en parte",
+    "noneTitle": "No guardado",
+    "partial": "{{saved}} se guardó. {{pending}} no: {{keys}} siguen en tu borrador. Pulsa Guardar para reintentar.",
+    "none": "{{pending}} no se guardó: {{keys}} siguen en tu borrador. Pulsa Guardar para reintentar.",
+    "record": {
+      "template": "La plantilla",
+      "scope": "La excepción de la categoría"
+    }
   }
 }

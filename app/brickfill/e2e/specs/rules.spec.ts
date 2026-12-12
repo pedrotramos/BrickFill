@@ -17,9 +17,9 @@ const SMARTPHONES = 'S-SMART';
 test.use({ extraHTTPHeaders: { 'X-Dev-User': USERS.requester } });
 const asAdmin = { extraHTTPHeaders: { 'X-Dev-User': USERS.admin } };
 
-// Fixture mode counts reads (300 a minute, refilled 5 a second) per address, so every spec shares one bucket. This
-// file reads a lot (a screen is three or four requests, each made twice by StrictMode in dev); the cool-down after its
-// last test hands the specs that follow a full bucket back instead of a flaky 429 in them.
+// Fixture mode counts reads (300 a minute, refilled 5 a second) per address, so every spec shares one bucket, and this
+// file reads a lot. Without this pause the specs that follow flaked on 429 in 3 of 3 full runs (QA-2 will give fixture
+// mode a per-user bucket: delete it then).
 const COOL_DOWN_MS = 30_000;
 test.afterAll(async () => {
   await new Promise((resolve) => setTimeout(resolve, COOL_DOWN_MS));
@@ -103,6 +103,58 @@ test.describe('editing as the admin', () => {
     await expect(page.getByTestId('rules-save-bar')).toHaveCount(0);
     await expect(page.getByTestId('rule-origin-title_max_length')).toContainText('From: Profile');
     await expect(maxLength).toHaveValue('150');
+  });
+
+  test('a save of two records whose second request fails says what is saved and what is pending, and a retry finishes it', async ({
+    page,
+    request,
+  }) => {
+    const template = await request.put('/api/category-templates/blenders', {
+      headers: { 'X-Dev-User': USERS.admin },
+      data: {
+        name: 'Blenders',
+        match: {
+          department_ids: [],
+          category_ids: [],
+          subcategory_ids: [BLENDERS],
+          department_names: [],
+          category_names: [],
+          subcategory_names: [],
+          synonyms: [],
+        },
+        overrides: { title_order: ['brand', 'model'] },
+        active: true,
+        expectedRevision: 0,
+      },
+    });
+    expect(template.status()).toBe(200);
+    await openRules(page, BLENDERS, 'title');
+    // one change held by the template (its own record) and one that becomes the category's override
+    await page.getByRole('button', { name: /Move up: Model/ }).click();
+    await page.getByRole('spinbutton', { name: 'Title: maximum length' }).fill('45');
+    await expect(page.getByTestId('rules-save-bar')).toContainText('2 changes');
+    await expect(page.getByTestId('rules-save-bar')).toContainText('Blenders');
+
+    await page.route('**/api/settings/subcategory/S-BLEND', (route) =>
+      route.fulfill({ status: 500, json: { code: 'SETTINGS_SAVE_FAILED', error: 'x' } })
+    );
+    await page.getByTestId('rules-save').click();
+    const pending = page.getByTestId('rules-pending');
+    await expect(pending).toBeVisible();
+    await expect(pending).toContainText('The template was saved');
+    await expect(pending).toContainText("The category's override was not");
+    await expect(pending).toContainText('Title: maximum length');
+    // nothing typed is lost: the failed change is still a draft, the saved one no longer is
+    await expect(page.getByTestId('rules-save-bar')).toContainText('1 change');
+    await expect(page.getByRole('spinbutton', { name: 'Title: maximum length' })).toHaveValue('45');
+    await expect(page.getByTestId('rule-origin-title_order')).toContainText('rev 2');
+
+    await page.unroute('**/api/settings/subcategory/S-BLEND');
+    await page.getByTestId('rules-save').click();
+    await expect(page.getByTestId('rules-save-bar')).toHaveCount(0);
+    await expect(page.getByTestId('rules-pending')).toHaveCount(0);
+    await expect(page.getByRole('spinbutton', { name: 'Title: maximum length' })).toHaveValue('45');
+    await expect(page.getByTestId('rule-origin-title_max_length')).toContainText('From: Subcategory');
   });
 
   test('Discard drops the draft, and leaving with unsaved changes asks first', async ({ page }) => {

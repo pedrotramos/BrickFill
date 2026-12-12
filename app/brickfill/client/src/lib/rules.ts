@@ -342,3 +342,42 @@ export function formatRuleValue(value: unknown): string {
   if (isRecord(value)) return JSON.stringify(value);
   return String(value);
 }
+
+export interface SaveResult {
+  /** Records written, in order. */
+  saved: ('template' | 'scope')[];
+  /** The record whose request failed (the ones after it were not attempted), with the keys it was to carry. */
+  failed: { record: 'template' | 'scope'; keys: string[]; error: unknown } | null;
+}
+
+/**
+ * One Save is up to two requests (the template, then the category's override), not a transaction. This runs them in
+ * order, stops at the first failure and reports what is saved and what is still pending, so the screen never has to
+ * guess and never drops a change.
+ */
+export async function runSave(
+  plan: SavePlan,
+  writers: {
+    template: (plan: NonNullable<SavePlan['template']>) => Promise<unknown>;
+    scope: (plan: NonNullable<SavePlan['scope']>) => Promise<unknown>;
+  }
+): Promise<SaveResult> {
+  const saved: SaveResult['saved'] = [];
+  if (plan.template) {
+    try {
+      await writers.template(plan.template);
+      saved.push('template');
+    } catch (error) {
+      return { saved, failed: { record: 'template', keys: plan.template.keys, error } };
+    }
+  }
+  if (plan.scope) {
+    try {
+      await writers.scope(plan.scope);
+      saved.push('scope');
+    } catch (error) {
+      return { saved, failed: { record: 'scope', keys: plan.scope.keys, error } };
+    }
+  }
+  return { saved, failed: null };
+}

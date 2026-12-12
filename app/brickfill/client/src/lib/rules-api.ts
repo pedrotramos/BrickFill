@@ -141,48 +141,6 @@ export const saveCriticality = (
     'errors:REVIEW_SAVE_FAILED'
   );
 
-// --- "Test before saving" ----------------------------------------------------------------------------------------------
-
-export interface RuleTestPlan {
-  willRun: number;
-  creditsMin: number | null;
-  creditsMax: number | null;
-}
-
-/** The server may not offer the test yet (404/405/501): the screen then says so instead of failing. */
-export class RuleTestUnavailable extends Error {}
-
-/** `POST /api/rules/:categoryId/test { n, overrides, dryRun }`: dry run returns the plan; the real run starts it. */
-export async function planRuleTest(categoryId: string, input: { n: number; overrides: Record<string, unknown> }) {
-  try {
-    const body = await request<Record<string, unknown>>(
-      `/api/rules/${encodeURIComponent(categoryId)}/test`,
-      { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ ...input, dryRun: true }) },
-      'errors:RULES_TEST_FAILED'
-    );
-    const estimate = (body.estimate && typeof body.estimate === 'object' ? body.estimate : {}) as Record<
-      string,
-      unknown
-    >;
-    const number = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
-    return {
-      willRun: number(body.willRun) ?? input.n,
-      creditsMin: number(estimate.creditsMin),
-      creditsMax: number(estimate.creditsMax),
-    } satisfies RuleTestPlan;
-  } catch (error) {
-    if (error instanceof RulesApiError && [404, 405, 501].includes(error.status)) throw new RuleTestUnavailable();
-    throw error;
-  }
-}
-
-export const runRuleTest = (categoryId: string, input: { n: number; overrides: Record<string, unknown> }) =>
-  request<{ requestId?: string }>(
-    `/api/rules/${encodeURIComponent(categoryId)}/test`,
-    { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ ...input, dryRun: false }) },
-    'errors:RULES_TEST_FAILED'
-  );
-
 let templatesInFlight: Promise<TemplatesState> | null = null;
 
 /**

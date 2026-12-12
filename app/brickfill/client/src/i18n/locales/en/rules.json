@@ -191,22 +191,6 @@
       "quantity": "1 unit"
     }
   },
-  "test": {
-    "title": "Test before saving",
-    "description": "Run your draft rules on a few real products and compare the results. Optional: you can always save without it.",
-    "count": "Products to test",
-    "run": "Run test",
-    "noChanges": "Change a rule to test it.",
-    "unavailable": "Testing a draft is not available on this server yet. You can still save.",
-    "estimate": "Estimated cost: {{min}} to {{max}} credits",
-    "estimateUnknown": "Cost is not known yet.",
-    "confirmTitle": "Run the draft rules on {{count}} products?",
-    "confirmDescription": "This spends credits. The saved rules do not change, and nothing is published.",
-    "confirm": "Run test on {{count}}",
-    "cancel": "Cancel",
-    "started": "Test started. Follow it in Runs.",
-    "planning": "Estimating…"
-  },
   "images": {
     "empty": "No image rules apply to this category yet.",
     "emptyHint": "When the image pipeline defines more rules (aspect ratio, background, number of images), they appear here with their origin.",
@@ -244,5 +228,15 @@
   "source": {
     "pointer": "Content language, editorial profile and market are set for the whole workspace, or for one category, in the workspace defaults.",
     "open": "Open workspace defaults"
+  },
+  "pending": {
+    "partialTitle": "Saved in part",
+    "noneTitle": "Not saved",
+    "partial": "{{saved}} was saved. {{pending}} was not: {{keys}} are still in your draft. Press Save to try again.",
+    "none": "{{pending}} was not saved: {{keys}} stay in your draft. Press Save to try again.",
+    "record": {
+      "template": "The template",
+      "scope": "The category's override"
+    }
   }
 }

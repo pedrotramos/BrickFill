@@ -6,8 +6,6 @@ import {
   loadExplain,
   loadTemplatesOnce,
   parseCriticality,
-  planRuleTest,
-  RuleTestUnavailable,
 } from './rules-api';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -99,32 +97,5 @@ describe('loadTemplatesOnce', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     await loadTemplatesOnce();
     expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe('planRuleTest', () => {
-  it('reads the cost range and the count', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => json({ willRun: 18, estimate: { creditsMin: 90, creditsMax: 180 } }))
-    );
-    await expect(planRuleTest('S-HEAD', { n: 20, overrides: {} })).resolves.toEqual({
-      willRun: 18,
-      creditsMin: 90,
-      creditsMax: 180,
-    });
-  });
-
-  it('says "unavailable" when the server has no such route yet, and still reports other failures', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => json({ error: 'nope' }, 404))
-    );
-    await expect(planRuleTest('S-HEAD', { n: 20, overrides: {} })).rejects.toBeInstanceOf(RuleTestUnavailable);
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => json({ code: 'INTERNAL_ERROR', error: 'x' }, 500))
-    );
-    await expect(planRuleTest('S-HEAD', { n: 20, overrides: {} })).rejects.toMatchObject({ status: 500 });
   });
 });

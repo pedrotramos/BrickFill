@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
   Alert,
@@ -22,6 +22,7 @@ import { parseConflict, type ConflictInfo } from '../../lib/api/client';
 import { errorText } from '../../lib/api-errors';
 import {
   planSave,
+  runSave,
   rulesBySection,
   sectionFromParam,
   sectionOfKey,
@@ -41,19 +42,27 @@ import { AttributesPage } from '../../pages/rules/AttributesPage';
 import { LeaveGuard } from './LeaveGuard';
 import { LivePreview, type PreviewChange } from './LivePreview';
 import { RuleRow } from './RuleRow';
-import { RuleTest } from './RuleTest';
 import { SaveBar } from './SaveBar';
 import { SectionTabs } from './SectionTabs';
 import { useRulesData, type RulesData } from './use-rules';
-
-const sameJson = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /** Labels and help of a rule key: the Rules namespace first, the key as written for one it does not know yet. */
 function useRuleText() {
   const { t, i18n } = useTranslation();
   return {
-    label: (key: string) => (i18n.exists(`rules:keys.${key}.label`) ? t(`rules:keys.${key}.label`) : key),
-    help: (key: string) => (i18n.exists(`rules:keys.${key}.help`) ? t(`rules:keys.${key}.help`) : null),
+    // Rules namespace first, then the settings labels (where the image rules' labels arrive), then the key as written
+    label: (key: string) =>
+      i18n.exists(`rules:keys.${key}.label`)
+        ? t(`rules:keys.${key}.label`)
+        : i18n.exists(`settings:overrides.${key}.label`)
+          ? t(`settings:overrides.${key}.label`)
+          : key,
+    help: (key: string) =>
+      i18n.exists(`rules:keys.${key}.help`)
+        ? t(`rules:keys.${key}.help`)
+        : i18n.exists(`settings:overrides.${key}.help`)
+          ? t(`settings:overrides.${key}.help`)
+          : null,
   };
 }
 
@@ -90,21 +99,12 @@ export function CategoryRules({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [keyConflict, setKeyConflict] = useState<string | null>(null);
+  const [pending, setPending] = useState<{
+    record: 'template' | 'scope';
+    saved: ('template' | 'scope')[];
+    keys: string[];
+  } | null>(null);
   const [conflict, setConflict] = useState<ConflictInfo | null>(null);
-
-  // after a reload a draft value the server now has is no longer a change
-  useEffect(() => {
-    if (!data) return;
-    setDraft((current) => {
-      const next = Object.fromEntries(
-        Object.entries(current).filter(([key, value]) => {
-          const rule = data.explain.effective.find((item) => item.key === key);
-          return rule ? value === null || !sameJson(value, rule.value) : false;
-        })
-      );
-      return Object.keys(next).length === Object.keys(current).length ? current : next;
-    });
-  }, [data]);
 
   const plan = useMemo(
     () =>
@@ -115,7 +115,7 @@ export function CategoryRules({
   );
   const dirtyKeys = Object.keys(draft);
   const dirty = dirtyKeys.length > 0;
-  const changedSections = useMemo(() => new Set<RuleSection>(dirtyKeys.map(sectionOfKey)), [dirtyKeys.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const changedSections = new Set<RuleSection>(dirtyKeys.map(sectionOfKey));
 
   const writes = data
     ? [
@@ -152,51 +152,57 @@ export function CategoryRules({
     if (!data || (!plan.scope && !plan.template)) return;
     setSaving(true);
     setSaveError(null);
-    try {
-      const note = reason.trim() || undefined;
-      if (plan.template && data.templateFull) {
+    setPending(null);
+    setKeyConflict(null);
+    const note = reason.trim() || undefined;
+    const result = await runSave(plan, {
+      template: (item) => {
         const full = data.templateFull;
-        await putTemplateOverrides(plan.template.id, {
+        if (!full) throw new Error('template unavailable');
+        return putTemplateOverrides(item.id, {
           name: full.name,
           match: full.match,
           active: full.active,
-          overrides: plan.template.overrides,
-          expectedRevision: plan.template.expectedRevision,
+          overrides: item.overrides,
+          expectedRevision: item.expectedRevision,
           reason: note,
         });
-      }
-      if (plan.scope) {
-        await putScopeOverrides(plan.scope.scope, plan.scope.scopeId, { ...plan.scope.body, reason: note });
-      }
-      setReason('');
-      setDraft({});
-      await reload();
-    } catch (caught) {
-      const kind = conflictKind(caught);
-      const keys = keyConflictOf(caught);
-      if (keys) {
+      },
+      scope: (item) => putScopeOverrides(item.scope, item.scopeId, { ...item.body, reason: note }),
+    });
+    if (!result.failed) setReason('');
+    // what was written is no longer a change; what failed stays in the draft, so nothing typed is lost
+    const writtenKeys = new Set([
+      ...(result.saved.includes('template') ? (plan.template?.keys ?? []) : []),
+      ...(result.saved.includes('scope') ? (plan.scope?.keys ?? []) : []),
+    ]);
+    setDraft((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !writtenKeys.has(key))));
+    if (result.failed) {
+      const { error, record, keys } = result.failed;
+      const kind = conflictKind(error);
+      const collision = keyConflictOf(error);
+      if (collision) {
         setKeyConflict(
           t('rules:conflict.keysDescription', {
-            keys: keys.keys.map((key) => text.label(key)).join(', '),
-            template: data.templateFull?.name ?? keys.templateId,
-            revision: keys.templateRevision,
+            keys: collision.keys.map((key) => text.label(key)).join(', '),
+            template: data.templateFull?.name ?? collision.templateId,
+            revision: collision.templateRevision,
           })
         );
-      } else if (kind === 'version') {
-        setConflict(
-          parseConflict(
-            (caught as RulesApiError).body && typeof (caught as RulesApiError).body === 'object'
-              ? ((caught as RulesApiError).body as { conflict?: unknown }).conflict
-              : null
-          )
-        );
+      } else if (kind === 'version' && error instanceof RulesApiError) {
+        const body = error.body && typeof error.body === 'object' ? (error.body as { conflict?: unknown }) : {};
+        setConflict(parseConflict(body.conflict));
       } else {
-        setSaveError(errorText(caught, 'errors:SETTINGS_SAVE_FAILED'));
+        setSaveError(errorText(error, 'errors:SETTINGS_SAVE_FAILED'));
       }
-      await reload();
-    } finally {
-      setSaving(false);
+      setPending({
+        record,
+        saved: result.saved,
+        keys: keys.map((key) => text.label(key)),
+      });
     }
+    setSaving(false);
+    await reload();
   };
 
   if (!data) {
@@ -250,6 +256,26 @@ export function CategoryRules({
           <AlertDescription>{keyConflict}</AlertDescription>
         </Alert>
       ) : null}
+      {pending ? (
+        <Alert data-testid="rules-pending" variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>
+            {pending.saved.length ? t('rules:pending.partialTitle') : t('rules:pending.noneTitle')}
+          </AlertTitle>
+          <AlertDescription>
+            {pending.saved.length
+              ? t('rules:pending.partial', {
+                  saved: t(`rules:pending.record.${pending.saved[0]}`),
+                  pending: t(`rules:pending.record.${pending.record}`),
+                  keys: pending.keys.join(', '),
+                })
+              : t('rules:pending.none', {
+                  pending: t(`rules:pending.record.${pending.record}`),
+                  keys: pending.keys.join(', '),
+                })}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {saveError ? (
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
@@ -271,6 +297,7 @@ export function CategoryRules({
             setReason('');
             setSaveError(null);
             setKeyConflict(null);
+            setPending(null);
           }}
           onReason={setReason}
           onSave={() => void save()}
@@ -371,7 +398,6 @@ function SectionBody({
     const rule = explain.effective.find((item) => item.key === key);
     return rule ? [{ key, label: text.label(key), before: rule.value, after: value }] : [];
   });
-  const overrides = Object.fromEntries(Object.entries(draft).filter(([, value]) => value !== null));
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
@@ -434,12 +460,6 @@ function SectionBody({
       </Card>
       <div className="space-y-4 lg:sticky lg:top-4">
         <LivePreview changes={changes} max={max} order={order} showTitle={section === 'title'} />
-        <RuleTest
-          allowed={data.canEdit}
-          categoryId={explain.target.id}
-          hasChanges={changes.length > 0}
-          overrides={overrides}
-        />
       </div>
     </div>
   );

@@ -93,6 +93,5 @@
   "CATALOG_LOAD_FAILED": "The catalog could not be loaded. Try again.",
   "INVALID_RULE_TARGET": "That is not a valid department, category or subcategory.",
   "RULE_TARGET_NOT_FOUND": "This department, category or subcategory is not in the catalog.",
-  "RULES_LOAD_FAILED": "The rules could not be loaded. Try again.",
-  "RULES_TEST_FAILED": "The test could not be started. Try again."
+  "RULES_LOAD_FAILED": "The rules could not be loaded. Try again."
 }
