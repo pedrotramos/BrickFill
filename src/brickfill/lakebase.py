@@ -129,8 +129,23 @@ def pending_review_count(connection: Any, app_schema: str, results_schema: str, 
         states = ", ".join(f"'{state}'" for state in PENDING_STATES)
         query = f"SELECT count(*) FROM ({fragment}) w WHERE w.workflow_state IN ({states})"
     else:
-        query = f"SELECT count(*) FROM {pg_identifier(results_schema)}.product_enrichment WHERE run_id IS NOT NULL"
+        query = legacy_pending_query(
+            results_schema, serving_schema, table_exists(connection, serving_schema, "products")
+        )
     return int(connection.execute(query).fetchone()[0])
+
+
+def legacy_pending_query(results_schema: str, serving_schema: str, catalog: bool) -> str:
+    """Count of the products with a result, each counted once however many times it was enriched (the queue holds
+    the latest result of a product). With the serving products (``catalog``), only the ones the catalog still lists,
+    as the app shows them; without it, every product with a result."""
+    results = pg_identifier(results_schema)
+    listed = (
+        f" AND e.ean IN (SELECT b.ean FROM ({_PRODUCTS_BASE.replace('{{serving}}', pg_identifier(serving_schema))}) b)"
+        if catalog
+        else ""
+    )
+    return f"SELECT count(DISTINCT e.ean) FROM {results}.product_enrichment e WHERE e.run_id IS NOT NULL{listed}"
 
 
 def connect(endpoint: str, database: str) -> Any:
