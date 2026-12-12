@@ -31,12 +31,13 @@ export function OriginChip({ rule }: { rule: Pick<ExplainRule, 'key' | 'origin' 
   return (
     <div className="space-y-0.5" data-testid={`rule-origin-${rule.key}`} data-layer={origin.layer}>
       {link ? (
+        // no aria-label: the name is what the link shows, then a hidden hint (WCAG 2.5.3, label in name)
         <Link
-          aria-label={`${text}. ${t('rules:origin.open')}`}
           className={`${shared} touch-min -mx-1 px-1 text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
           to={link}
         >
           {body}
+          <span className="sr-only">. {t('rules:origin.open')}</span>
         </Link>
       ) : (
         <span className={`${shared} text-muted-foreground`}>{body}</span>
