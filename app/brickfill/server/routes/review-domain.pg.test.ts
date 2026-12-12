@@ -193,7 +193,7 @@ describe.skipIf(!enabled)('review domain on Postgres', () => {
       `CREATE TABLE ${R}.publication (ean TEXT PRIMARY KEY, run_id TEXT, decision_updated_at TIMESTAMPTZ,
          published_at TIMESTAMPTZ, publish_job_run_id BIGINT)`
     );
-    // the loader (BE-6 follow-up) adds these two; the app must also work without them
+    // the loader adds these two (an older results table lacks them): the ALTER is a no-op on the current baseline
     await pool.query(
       `ALTER TABLE ${R}.attribute_requirement_source ADD COLUMN IF NOT EXISTS unit TEXT,
          ADD COLUMN IF NOT EXISTS attribute_role TEXT`

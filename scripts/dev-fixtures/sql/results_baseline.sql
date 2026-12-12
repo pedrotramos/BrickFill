@@ -14,4 +14,4 @@ CREATE TABLE IF NOT EXISTS {{results}}.product_fact (run_id TEXT NOT NULL, ean T
 
 CREATE TABLE IF NOT EXISTS {{results}}.validation_issue (run_id TEXT NOT NULL, ean TEXT NOT NULL, row_id INT NOT NULL, issue_code TEXT, severity TEXT, field TEXT, message TEXT, created_at TIMESTAMP, params_json TEXT, PRIMARY KEY (ean, run_id, row_id));
 
-CREATE TABLE IF NOT EXISTS {{results}}.attribute_requirement_source (subcategory_id TEXT NOT NULL, attribute_id TEXT NOT NULL, attribute_name TEXT, category_id TEXT, subcategory TEXT, source_required BOOLEAN, required BOOLEAN, sort_order INT, synced_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY (subcategory_id, attribute_id));
+CREATE TABLE IF NOT EXISTS {{results}}.attribute_requirement_source (subcategory_id TEXT NOT NULL, attribute_id TEXT NOT NULL, attribute_name TEXT, category_id TEXT, subcategory TEXT, source_required BOOLEAN, required BOOLEAN, sort_order INT, unit TEXT, attribute_role TEXT, synced_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY (subcategory_id, attribute_id));
