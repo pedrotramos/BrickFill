@@ -5,6 +5,7 @@ import { useTranslation } from '../../i18n/react';
 import { isBusy, type CatalogProduct } from '../../lib/catalog-query';
 import { CATALOG_VIEWS, type CatalogView } from '../../lib/catalog-url';
 import { formatNumber } from '../../lib/formatters';
+import { altText } from '../images/alt-text';
 import { ChoiceRows } from '../images/ChoiceRows';
 import { TOUCH_BUTTON } from '../images/touch';
 import { WorkflowBadge } from '../WorkflowBadge';
@@ -69,7 +70,7 @@ function SelectToggle({
   );
 }
 
-function Photo({ url, title }: { url: string | null; title: string }) {
+function Photo({ url, alt }: { url: string | null; alt: string }) {
   const { t } = useTranslation();
   const [failed, setFailed] = useState(false);
   if (!url || failed) {
@@ -85,7 +86,7 @@ function Photo({ url, title }: { url: string | null; title: string }) {
   }
   return (
     <img
-      alt={title}
+      alt={alt}
       className="size-full bg-white object-contain"
       data-testid="gallery-photo"
       decoding="async"
@@ -121,7 +122,7 @@ export function CatalogGallery({
   onTogglePage,
   busy = false,
 }: CatalogGalleryProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const picked = new Set(selected);
   const selectable = rows.some((product) => !isBusy(product));
   return (
@@ -159,7 +160,14 @@ export function CatalogGallery({
               key={product.ean}
             >
               <div className="relative aspect-square w-full overflow-hidden rounded-xl border bg-white">
-                <Photo title={product.title} url={product.images.primaryThumbUrl} />
+                <Photo
+                  alt={altText(t, (key) => i18n.exists(key), {
+                    title: product.title,
+                    role: product.images.primaryRole,
+                    position: product.images.primaryPosition,
+                  })}
+                  url={product.images.primaryThumbUrl}
+                />
                 <span className="absolute top-0 left-0 z-10">
                   <SelectToggle
                     checked={picked.has(product.ean)}
