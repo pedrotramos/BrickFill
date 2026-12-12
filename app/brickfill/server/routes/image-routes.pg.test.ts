@@ -1154,9 +1154,36 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
   });
 
   describe('blockers (the provider registered for computeBlockers)', () => {
-    it('a product that never had images has no image blocker', async () => {
+    const setMinimum = (minimum: number) =>
+      pool.query(
+        `INSERT INTO ${A}.category_settings (scope, scope_id, overrides, updated_by, updated_by_id)
+         VALUES ('category', 'cat-1', $1, 't', 't')`,
+        [JSON.stringify({ images_min_images: minimum, images_required: minimum > 0 })]
+      );
+
+    it('a product that never had images and whose rules ask for none has no image blocker', async () => {
       const ean = await product();
+      await setMinimum(0);
       expect(await blockersOf(ean)).toEqual([]);
+    });
+
+    it('a product that never had images, in a category that requires them, is blocked: below the minimum, nothing else', async () => {
+      const ean = await product();
+      await setMinimum(2);
+      const run = await currentRun(pool, R, ean);
+      const { blockers } = await computeBlockers(pool, { S: A, results: R }, ean, run, { approver: 'x@x.com' });
+      expect(blockers.map((b) => b.code)).toEqual(['IMAGES_BELOW_MINIMUM']);
+      expect(blockers[0]).toMatchObject({ params: { selected: 0, minimum: 2 } });
+    });
+
+    it('a product whose images were all rejected is below the minimum too', async () => {
+      const ean = await product();
+      await setMinimum(1);
+      const ids = await gallery(ean);
+      for (const id of ids) {
+        expect((await reject(ean, id, { reasonCode: 'WRONG_PRODUCT' })).status).toBe(200);
+      }
+      expect(await blockersOf(ean)).toContain('IMAGES_BELOW_MINIMUM');
     });
 
     it('unconfirmed set -> IMAGES_NOT_CONFIRMED; confirmed on this run -> none', async () => {

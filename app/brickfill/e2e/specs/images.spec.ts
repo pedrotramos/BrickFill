@@ -29,6 +29,14 @@ interface ApiGallery {
   images: ApiImage[];
 }
 
+interface ControlledGallery {
+  images: {
+    id: string;
+    status?: string;
+    source?: { captureRef?: string | null };
+  }[];
+}
+
 async function gallery(request: APIRequestContext, ean = IMAGES.withCandidates): Promise<ApiGallery> {
   const response = await request.get(`/api/products/${ean}/images`);
   expect(response.status()).toBe(200);
@@ -184,6 +192,7 @@ test.describe('the set of a product with candidates', () => {
   });
 
   test('shows the proposed set: cover, order, one candidate, consistency with its outlier, rejected by BrickFill', async () => {
+    await expect(page.getByTestId('images-summary')).toContainText('5 candidates');
     await expect(page.getByTestId('images-summary')).toContainText('2 selected');
     await expect(page.getByTestId('images-summary')).toContainText('recommended 3 to 5');
     await expect(page.getByTestId('images-missing')).toBeVisible();
@@ -212,6 +221,10 @@ test.describe('the set of a product with candidates', () => {
       'src',
       new RegExp(`/images/${await idOf(first)}/file/preview`)
     );
+    const orderList = page.getByTestId('images-order-list');
+    const orderInstructions = await orderList.getAttribute('aria-describedby');
+    expect(orderInstructions).toBeTruthy();
+    await expect(page.locator(`#${orderInstructions}`)).toContainText(/Space/);
   });
 
   test('the step is in the address: a link opens Images, switching writes it, a reload keeps it', async () => {
@@ -237,6 +250,10 @@ test.describe('the set of a product with candidates', () => {
     await expect(candidate).toHaveAttribute('width', /\d+/);
     await expect(candidate).toHaveAttribute('height', /\d+/);
     await expect(tiles(page, 'order').first().locator('img')).toHaveAttribute('loading', 'eager');
+    await expect(page.getByTestId('cover-picture').locator('img')).toHaveAttribute(
+      'alt',
+      /Lumen Echo H6 White, Wired.*cover/i
+    );
     const box = await tiles(page, 'order').first().boundingBox();
     expect(Math.abs((box?.width ?? 0) - (box?.height ?? 1))).toBeLessThan(2);
   });
@@ -459,14 +476,70 @@ test.describe('the set of a product with candidates', () => {
   });
 });
 
+test.describe('controlled gallery responses', () => {
+  test.use({ extraHTTPHeaders: { 'X-Dev-User': USERS.reviewer } });
+
+  async function interceptGallery(page: Page, mutate: (body: ControlledGallery) => void) {
+    await page.route(`**/api/products/${IMAGES.withCandidates}/images`, async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as ControlledGallery;
+      mutate(body);
+      await route.fulfill({ response, json: body });
+    });
+  }
+
+  test('source evidence includes the stored full-page capture link', async ({ page }) => {
+    await interceptGallery(page, (body) => {
+      body.images[0]!.source = {
+        ...body.images[0]!.source,
+        captureRef: 'https://capture.example.com/full-page.png',
+      };
+    });
+    await openImages(page);
+    await expect(page.getByTestId('image-source').getByRole('link', { name: /capture/i })).toHaveAttribute(
+      'href',
+      'https://capture.example.com/full-page.png'
+    );
+  });
+
+  test('a failed tile offers retry and its source link', async ({ page }) => {
+    let failedId = '';
+    await interceptGallery(page, (body) => {
+      failedId = body.images[0]!.id;
+      body.images[0]!.status = 'FAILED';
+    });
+    await openImages(page);
+    const failed = page.getByTestId(`image-tile-${failedId}`);
+    await expect(failed).toContainText('Could not process');
+    await expect.soft(failed.getByRole('button', { name: /retry/i })).toBeVisible();
+    await expect.soft(failed.getByRole('link', { name: /source/i })).toBeVisible();
+  });
+});
+
 test.describe('a product with no candidates', () => {
   test.use({ extraHTTPHeaders: { 'X-Dev-User': USERS.reviewer } });
 
-  test('says so, offers to attach images, and a file the server cannot take is reported, not lost', async ({
+  test('says so, blocks approval when images are required, and reports a file the server cannot take', async ({
     page,
+    request,
   }) => {
     await openImages(page, IMAGES.withoutCandidates);
     await expect(page.getByTestId('images-empty')).toContainText('No usable images found');
+    await expect(page.getByTestId('images-empty')).toContainText('requires an image before approval');
+    await expect.soft(page.getByTestId('decision-approve')).toBeDisabled();
+
+    const bundle = (await (await request.get(`/api/products/${IMAGES.withoutCandidates}/review`)).json()) as {
+      runId: string | null;
+      lastEventId: string | null;
+    };
+    const approval = await request.put(`/api/products/${IMAGES.withoutCandidates}/review`, {
+      data: { status: 'APPROVED', runId: bundle.runId, basedOnEventId: bundle.lastEventId },
+    });
+    expect.soft(approval.status()).toBe(409);
+    expect.soft(((await approval.json()) as { blockers?: { code: string }[] }).blockers?.map((item) => item.code)).toContain(
+      'IMAGES_BELOW_MINIMUM'
+    );
+
     await expect(page.getByTestId('image-upload')).toBeVisible();
     // a type the server does not take is refused before it is sent
     await page
@@ -510,6 +583,10 @@ test.describe('the Catalog gallery', () => {
     await expect(page.getByTestId(`catalog-tile-${IMAGES.withCandidates}`).locator('img')).toHaveAttribute(
       'loading',
       'lazy'
+    );
+    await expect(page.getByTestId(`catalog-tile-${IMAGES.withCandidates}`).locator('img')).toHaveAttribute(
+      'alt',
+      /Lumen Echo H6 White, Wired/
     );
     await page.reload();
     await expect(page.getByTestId('catalog-gallery-grid')).toBeVisible();
