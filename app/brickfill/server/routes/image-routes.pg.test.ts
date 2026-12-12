@@ -41,7 +41,7 @@ interface Body {
   problem?: string;
   set?: Record<string, unknown>;
   images?: Image[];
-  blockers?: { code: string }[];
+  blockers?: { code: string; target?: unknown; messageCode?: string }[];
   conflict?: { latestEventId: string | null };
   [key: string]: unknown;
 }
@@ -1134,6 +1134,22 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
       expect(await blockersOf(ean)).toEqual(['RIGHTS_NOT_CLEARED']);
       await rights(ean, a!, { state: 'CLEARED' });
       expect(await blockersOf(ean)).toEqual([]);
+    });
+
+    it('the review bundle of the workstation lists the blocker of an unconfirmed set, and drops it once confirmed', async () => {
+      const ean = await product();
+      const [a] = await gallery(ean);
+      const bundle = async () =>
+        (await call('get', '/api/products/:ean/review', { ean })).body?.blockers?.map((b) => [
+          b.code,
+          b.target,
+          b.messageCode,
+        ]);
+      expect(await bundle()).toEqual([
+        ['IMAGES_NOT_CONFIRMED', { kind: 'images', key: 'set' }, 'blockers.IMAGES_NOT_CONFIRMED'],
+      ]);
+      await putSet(ean, [{ id: a!, selected: true, position: 1 }], { confirm: true });
+      expect(await bundle()).toEqual([]);
     });
 
     it('the approval of the review route is blocked until the set is confirmed, then goes through', async () => {
