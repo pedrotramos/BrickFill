@@ -47,7 +47,6 @@ import { ImageRestorePopover } from './ImageRejectPopover';
 import { ImageTile } from './ImageTile';
 import { ImageUpload } from './ImageUpload';
 import { StorefrontPreview } from './StorefrontPreview';
-import { TOUCH_BUTTON } from './touch';
 import { useCanAct, useGallery } from './use-gallery';
 
 type ViewMode = 'normalized' | 'original';
@@ -102,6 +101,8 @@ export function ImageGallery({ ean }: { ean: string }) {
   const tiles = useRef(new Map<string, HTMLDivElement>());
   const pendingFocus = useRef<string | null>(null);
   const rejectedRef = useRef<HTMLDetailsElement>(null);
+  // the list of rejected images exists only while it is open: a closed <details> still lays its buttons out
+  const [rejectedToggled, setRejectedToggled] = useState<boolean | null>(null);
 
   const say = (announcement: Announcement) =>
     setLive((current) => ({ text: t(announcement.key, announcement.params), tick: current.tick + 1 }));
@@ -115,6 +116,8 @@ export function ImageGallery({ ean }: { ean: string }) {
   const candidates = images.filter((image) => !image.rejected && !inOrder.has(image.id));
   const rejected = shelves(images).rejected;
   const status = g.gallery ? galleryStatus(g.gallery) : null;
+  // open by itself when every image was rejected (that is what there is to look at), otherwise as the person left it
+  const rejectedOpen = rejectedToggled ?? status === 'allRejected';
 
   // the image in focus: the one last touched, else the cover, else the first candidate
   const fallbackId = order[0] ?? candidates[0]?.id ?? null;
@@ -404,7 +407,7 @@ export function ImageGallery({ ean }: { ean: string }) {
         <AlertTitle>{t('images:state.errorTitle')}</AlertTitle>
         <AlertDescription>
           <p>{g.loadError}</p>
-          <Button className={`mt-2 ${TOUCH_BUTTON}`} size="sm" variant="outline" onClick={() => void g.reload()}>
+          <Button className="mt-2" size="sm" variant="outline" onClick={() => void g.reload()}>
             {t('images:state.retry')}
           </Button>
         </AlertDescription>
@@ -498,7 +501,6 @@ export function ImageGallery({ ean }: { ean: string }) {
           {saveState}
           <Button
             aria-disabled={confirmBlocked}
-            className={TOUCH_BUTTON}
             data-testid="images-confirm"
             disabled={confirmBlocked && !confirmed}
             title={
@@ -522,7 +524,7 @@ export function ImageGallery({ ean }: { ean: string }) {
           <Info className="h-4 w-4" />
           <AlertDescription className="flex flex-wrap items-center gap-3">
             {t('images:save.draft')}
-            <Button className={TOUCH_BUTTON} size="sm" variant="outline" onClick={g.reviewConflict}>
+            <Button size="sm" variant="outline" onClick={g.reviewConflict}>
               {t('images:save.review')}
             </Button>
           </AlertDescription>
@@ -533,7 +535,7 @@ export function ImageGallery({ ean }: { ean: string }) {
           <AlertCircle className="h-4 w-4" />
           <AlertDescription className="flex flex-wrap items-center gap-3">
             {g.saveError}
-            <Button className={TOUCH_BUTTON} size="sm" variant="outline" onClick={g.retrySave}>
+            <Button size="sm" variant="outline" onClick={g.retrySave}>
               {t('images:save.retry')}
             </Button>
           </AlertDescription>
@@ -550,7 +552,7 @@ export function ImageGallery({ ean }: { ean: string }) {
           <Info className="h-4 w-4" />
           <AlertDescription className="flex flex-wrap items-center gap-3">
             {t('images:state.slow')}
-            <Button className={TOUCH_BUTTON} size="sm" variant="outline" onClick={() => void g.reload()}>
+            <Button size="sm" variant="outline" onClick={() => void g.reload()}>
               {t('images:state.retry')}
             </Button>
           </AlertDescription>
@@ -581,15 +583,15 @@ export function ImageGallery({ ean }: { ean: string }) {
           <EmptyContent className="w-full max-w-md">
             {allRejected ? (
               <Button
-                className={TOUCH_BUTTON}
                 data-testid="images-review-rejected"
                 variant="outline"
                 onClick={() => {
-                  const details = rejectedRef.current;
-                  if (!details) return;
-                  details.open = true;
-                  details.scrollIntoView({ block: 'center' });
-                  details.querySelector('summary')?.focus();
+                  setRejectedToggled(true);
+                  window.requestAnimationFrame(() => {
+                    const details = rejectedRef.current;
+                    details?.scrollIntoView({ block: 'center' });
+                    details?.querySelector('summary')?.focus();
+                  });
                 }}
               >
                 {t('images:state.reviewRejected')}
@@ -749,7 +751,7 @@ export function ImageGallery({ ean }: { ean: string }) {
           ) : (
             <>
               <Button
-                className={`w-full ${TOUCH_BUTTON}`}
+                className="w-full"
                 data-testid="images-details-open"
                 variant="outline"
                 onClick={() => setDetailsOpen(true)}
@@ -782,44 +784,51 @@ export function ImageGallery({ ean }: { ean: string }) {
         <details
           className="group rounded-xl border bg-card"
           data-testid="images-rejected"
-          open={allRejected}
+          open={rejectedOpen}
           ref={rejectedRef}
+          onToggle={(event) => setRejectedToggled(event.currentTarget.open)}
         >
           <summary
-            className={`flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-xl px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring ${TOUCH_BUTTON}`}
+            className={`flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-xl px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring`}
           >
             {t('images:rejected.titleCount', { count: rejected.length })}
           </summary>
-          <ul className="divide-y border-t">
-            {rejected.map((image) => (
-              <li className="flex flex-wrap items-center gap-3 p-3" data-testid={`rejected-${image.id}`} key={image.id}>
-                <div className="size-14 shrink-0 overflow-hidden rounded-lg border bg-white">
-                  <ImagePicture size={112} src={variantUrl(ean, image.id, 'thumb')} />
-                </div>
-                <div className="min-w-0 flex-1 basis-48">
-                  <p className="text-sm font-medium">
-                    {image.rejectedByAgent
-                      ? t('images:rejected.byAgent', { reason: reasonName(image.rejectReason) })
-                      : t('images:rejected.byPerson', {
-                          by: image.rejectedBy ?? '—',
-                          reason: reasonName(image.rejectReason),
-                        })}
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {image.source.host ?? t('images:source.uploaded')}
-                  </p>
-                </div>
-                {canAct ? (
-                  <ImageRestorePopover
-                    busy={g.busy}
-                    error={g.actionError}
-                    testId={`restore-${image.id}`}
-                    onSubmit={(reason) => void restore(image.id, reason)}
-                  />
-                ) : null}
-              </li>
-            ))}
-          </ul>
+          {rejectedOpen ? (
+            <ul className="divide-y border-t">
+              {rejected.map((image) => (
+                <li
+                  className="flex flex-wrap items-center gap-3 p-3"
+                  data-testid={`rejected-${image.id}`}
+                  key={image.id}
+                >
+                  <div className="size-14 shrink-0 overflow-hidden rounded-lg border bg-white">
+                    <ImagePicture size={112} src={variantUrl(ean, image.id, 'thumb')} />
+                  </div>
+                  <div className="min-w-0 flex-1 basis-48">
+                    <p className="text-sm font-medium">
+                      {image.rejectedByAgent
+                        ? t('images:rejected.byAgent', { reason: reasonName(image.rejectReason) })
+                        : t('images:rejected.byPerson', {
+                            by: image.rejectedBy ?? '—',
+                            reason: reasonName(image.rejectReason),
+                          })}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {image.source.host ?? t('images:source.uploaded')}
+                    </p>
+                  </div>
+                  {canAct ? (
+                    <ImageRestorePopover
+                      busy={g.busy}
+                      error={g.actionError}
+                      testId={`restore-${image.id}`}
+                      onSubmit={(reason) => void restore(image.id, reason)}
+                    />
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </details>
       ) : null}
 

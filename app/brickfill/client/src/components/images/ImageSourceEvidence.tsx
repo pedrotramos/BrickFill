@@ -2,14 +2,14 @@ import { ExternalLink } from 'lucide-react';
 import { useTranslation } from '../../i18n/react';
 import type { GalleryImage } from '../../lib/images';
 import { safeUrl } from '../../lib/safe-url';
-import { TOUCH_BUTTON } from './touch';
+import { TOUCH } from './touch';
 
 const TIERS = [1, 2, 3, 4];
 
 function LinkOut({ href, children, testId }: { href: string; children: string; testId: string }) {
   return (
     <a
-      className={`${TOUCH_BUTTON} inline-flex min-h-9 items-center gap-1 rounded-md border px-3 text-sm hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none`}
+      className={`${TOUCH} inline-flex min-h-9 items-center gap-1 rounded-md border px-3 text-sm hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none`}
       data-testid={testId}
       href={href}
       rel="noopener noreferrer"

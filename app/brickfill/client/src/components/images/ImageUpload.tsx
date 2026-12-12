@@ -3,7 +3,6 @@ import { Upload } from 'lucide-react';
 import { Button } from '@databricks/appkit-ui/react';
 import { useTranslation } from '../../i18n/react';
 import { uploadProblem } from '../../lib/images';
-import { TOUCH_BUTTON } from './touch';
 
 /**
  * Attach pictures of your own: choose, drop or paste. The same limits as evidence files are checked here for a quick
@@ -99,7 +98,6 @@ export function ImageUpload({
           </p>
         </div>
         <Button
-          className={TOUCH_BUTTON}
           data-testid="image-upload-choose"
           disabled={!canAct || sending !== null}
           size="sm"

@@ -4,7 +4,6 @@ import { useTranslation } from '../../i18n/react';
 import { checkDisplay, type GalleryImage, type Level, type RightsState } from '../../lib/images';
 import { ImageSourceEvidence } from './ImageSourceEvidence';
 import { treatmentText } from './treatment-text';
-import { TOUCH_BUTTON } from './touch';
 
 const LEVEL_ICON = { pass: CircleCheck, warn: TriangleAlert, fail: CircleX } as const;
 const LEVEL_COLOR: Record<Level, string> = { pass: 'text-success', warn: 'text-warning', fail: 'text-destructive' };
@@ -118,7 +117,6 @@ export function ImageDetails({
         <div className="flex flex-wrap gap-2">
           {next.map(({ state, label, Icon }) => (
             <Button
-              className={TOUCH_BUTTON}
               data-testid={`rights-${state.toLowerCase()}`}
               disabled={!canAct || busy}
               key={state}

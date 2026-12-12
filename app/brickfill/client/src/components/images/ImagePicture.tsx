@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { ImageOff, RefreshCw } from 'lucide-react';
 import { useTranslation } from '../../i18n/react';
-import { TOUCH_BUTTON } from './touch';
 
 /**
  * One picture of an image, in a frame whose size never changes (no layout shift): width and height are set, the
@@ -36,7 +35,7 @@ export function ImagePicture({
         {t('images:tile.failed')}
         {retry ? (
           <button
-            className={`mt-1 inline-flex items-center gap-1 rounded-md border bg-background px-3 py-1.5 text-foreground ${TOUCH_BUTTON}`}
+            className={`mt-1 inline-flex items-center gap-1 rounded-md border bg-background px-3 py-1.5 text-foreground`}
             data-testid="image-retry"
             type="button"
             onClick={() => {

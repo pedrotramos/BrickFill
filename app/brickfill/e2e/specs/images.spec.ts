@@ -5,6 +5,7 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from '@
 import { scan } from '../support/a11y';
 import { USERS } from '../support/fixture';
 import { openProduct, waitForScreen } from '../support/review';
+import { fadingControls, touchTargetFailures } from '../support/touch';
 
 /**
  * The Images step (FE-5): the proposed set, reorder by keyboard, buttons and mouse with the live-region sentences,
@@ -131,6 +132,7 @@ async function openCatalogGallery(page: Page, path = '/catalog?view=gallery') {
 // it a dozen times: the specs that run after it (smoke, workstation) would start with an empty bucket and fail on the
 // limiter, not on what they test. A minute refills it (5 a second), so this file waits that long when it is done.
 test.afterAll(async () => {
+  test.setTimeout(120_000);
   await new Promise((resolve) => setTimeout(resolve, 60_000));
 });
 
@@ -160,33 +162,6 @@ const settled = (page: Page) =>
         .map((animation) => animation.finished.catch(() => undefined))
     )
   );
-
-/** Every visible, enabled interactive element inside `root` (not a hand-picked few), with its box. */
-async function interactiveBoxes(page: Page, roots: string[]) {
-  return page.evaluate((selectors) => {
-    const query =
-      'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=option],[role=radio],[role=checkbox],[role=tab],[role=switch],[role=link],[tabindex]:not([tabindex="-1"])';
-    const found: { name: string; width: number; height: number }[] = [];
-    for (const selector of selectors) {
-      for (const root of Array.from(document.querySelectorAll(selector))) {
-        for (const element of Array.from(root.querySelectorAll<HTMLElement>(query))) {
-          const style = getComputedStyle(element);
-          if (style.visibility === 'hidden' || style.display === 'none' || element.closest('[aria-hidden="true"]'))
-            continue;
-          if ((element as HTMLButtonElement).disabled || element.getAttribute('aria-disabled') === 'true') continue;
-          const box = element.getBoundingClientRect();
-          if (box.width === 0 || box.height === 0) continue;
-          found.push({
-            name: `${element.tagName.toLowerCase()}[${element.getAttribute('data-testid') ?? element.getAttribute('role') ?? element.textContent?.trim().slice(0, 24)}]`,
-            width: Math.round(box.width),
-            height: Math.round(box.height),
-          });
-        }
-      }
-    }
-    return found;
-  }, roots);
-}
 
 test.describe('the set of a product with candidates', () => {
   test.describe.configure({ mode: 'serial' });
@@ -593,29 +568,13 @@ test.describe('gates of the Images step', () => {
     expect(consoleCsp).toEqual([]);
   });
 
-  test('no control of the step fades: no opacity or "all" transition on any button', async ({ page }) => {
+  test('no control of the step fades: no opacity or "all" transition on any interactive element', async ({ page }) => {
     await openImages(page);
+    expect(await fadingControls(page, { root: '[data-testid=images-gallery]' })).toEqual([]);
     await page.getByTestId('image-reject').click();
-    const offenders = await page.evaluate(() => {
-      const out: string[] = [];
-      const roots = [
-        document.querySelector('[data-testid=images-gallery]'),
-        document.querySelector('[data-testid=image-reject-popover]'),
-      ];
-      for (const root of roots) {
-        for (const element of Array.from(
-          root?.querySelectorAll<HTMLElement>('button,[role=radio],a,summary,[data-slot=popover-trigger]') ?? []
-        )) {
-          const property = getComputedStyle(element).transitionProperty;
-          if (/\ball\b|opacity/.test(property))
-            out.push(
-              `${element.tagName} ${element.getAttribute('data-testid') ?? element.textContent?.slice(0, 20)}: ${property}`
-            );
-        }
-      }
-      return out;
-    });
-    expect(offenders).toEqual([]);
+    await expect(page.getByTestId('image-reject-popover')).toBeVisible();
+    await settled(page);
+    expect(await fadingControls(page, { root: '[data-testid=image-reject-popover]' })).toEqual([]);
   });
 });
 
@@ -627,7 +586,7 @@ test.describe('on a phone', () => {
     isMobile: true,
   });
 
-  test('the order is a snap carousel, details open in a sheet, and every visible control is at least 44 x 44', async ({
+  test('the order is a snap carousel, details open in a sheet, and every visible interactive element is a 44 x 44 target', async ({
     page,
   }, testInfo) => {
     await openImages(page);
@@ -636,34 +595,25 @@ test.describe('on a phone', () => {
     expect(await rail.evaluate((node) => getComputedStyle(node).scrollSnapType)).toContain('x');
     await page.screenshot({ path: testInfo.outputPath('phone-images.png'), fullPage: true });
 
-    const roots = ['[data-testid=images-gallery]'];
-    const small = (await interactiveBoxes(page, roots)).filter((box) => box.width < 44 || box.height < 44);
-    expect(small, 'interactive elements under 44 x 44').toEqual([]);
+    // e2e/support/touch.ts: every visible interactive element, with a 44 x 44 hit area around its centre
+    expect(await touchTargetFailures(page, { root: '[data-testid=images-gallery]' }), 'the step').toEqual([]);
 
-    // the reject popover and the details sheet are portaled: enumerate them too
+    // the reject popover and the details sheet are portaled: scan them where they are
     await page.getByTestId('image-reject').click();
     await expect(page.getByTestId('image-reject-popover')).toBeVisible();
-    await settled(page);
-    const popover = (await interactiveBoxes(page, ['[data-testid=image-reject-popover]'])).filter(
-      (b) => b.width < 44 || b.height < 44
+    expect(await touchTargetFailures(page, { root: '[data-testid=image-reject-popover]' }), 'reject popover').toEqual(
+      []
     );
-    expect(popover, 'reject popover controls under 44 x 44').toEqual([]);
     await page.keyboard.press('Escape');
 
     await page.getByTestId('images-details-open').click();
     await expect(page.getByTestId('images-details')).toBeVisible();
-    await settled(page);
-    const sheet = (await interactiveBoxes(page, ['[data-testid=images-details]'])).filter(
-      (b) => b.width < 44 || b.height < 44
-    );
-    expect(sheet, 'details sheet controls under 44 x 44').toEqual([]);
+    expect(await touchTargetFailures(page, { root: '[data-testid=images-details]' }), 'details sheet').toEqual([]);
   });
 
-  test('the Catalog gallery is 44 px everywhere too', async ({ page }) => {
+  test('the Catalog gallery is a 44 x 44 target everywhere too', async ({ page }) => {
     await openCatalogGallery(page);
-    const small = (await interactiveBoxes(page, ['[data-testid=catalog-gallery]'])).filter(
-      (box) => box.width < 44 || box.height < 44
-    );
-    expect(small, 'interactive elements under 44 x 44').toEqual([]);
+    expect(await touchTargetFailures(page, { root: '[data-testid=catalog-gallery]' })).toEqual([]);
+    expect(await fadingControls(page, { root: '[data-testid=catalog-gallery]' })).toEqual([]);
   });
 });

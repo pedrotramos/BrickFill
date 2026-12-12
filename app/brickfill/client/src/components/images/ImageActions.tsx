@@ -3,7 +3,6 @@ import { Button, Kbd } from '@databricks/appkit-ui/react';
 import { useTranslation } from '../../i18n/react';
 import type { GalleryImage, RejectDraft } from '../../lib/images';
 import { ImageRejectPopover } from './ImageRejectPopover';
-import { TOUCH_BUTTON } from './touch';
 
 /**
  * What can be done with the image in focus, as visible buttons next to the keys (WCAG 2.5.7: every drag has a button).
@@ -50,7 +49,6 @@ export function ImageActions({
         {selected ? (
           <>
             <Button
-              className={TOUCH_BUTTON}
               data-testid="image-cover"
               disabled={off || position === 1}
               size="sm"
@@ -63,7 +61,6 @@ export function ImageActions({
               <Kbd className="hidden md:inline-flex">P</Kbd>
             </Button>
             <Button
-              className={TOUCH_BUTTON}
               data-testid="image-earlier"
               disabled={off || position === 1}
               size="sm"
@@ -75,7 +72,6 @@ export function ImageActions({
               {t('images:actions.earlier')}
             </Button>
             <Button
-              className={TOUCH_BUTTON}
               data-testid="image-later"
               disabled={off || position === total}
               size="sm"
@@ -87,7 +83,6 @@ export function ImageActions({
               <ChevronRight aria-hidden />
             </Button>
             <Button
-              className={TOUCH_BUTTON}
               data-testid="image-remove"
               disabled={off}
               size="sm"
@@ -102,7 +97,6 @@ export function ImageActions({
         ) : (
           <>
             <Button
-              className={TOUCH_BUTTON}
               data-testid="image-add"
               disabled={off || !image.ready || full}
               size="sm"
@@ -113,7 +107,6 @@ export function ImageActions({
               {t('images:actions.add')}
             </Button>
             <Button
-              className={TOUCH_BUTTON}
               data-testid="image-cover"
               disabled={off || !image.ready || full}
               size="sm"
@@ -134,14 +127,7 @@ export function ImageActions({
           onOpenChange={onRejectOpenChange}
           onSubmit={onReject}
         >
-          <Button
-            className={TOUCH_BUTTON}
-            data-testid="image-reject"
-            disabled={!canAct}
-            size="sm"
-            type="button"
-            variant="outline"
-          >
+          <Button data-testid="image-reject" disabled={!canAct} size="sm" type="button" variant="outline">
             <X aria-hidden />
             {t('images:actions.reject')}
             <Kbd className="hidden md:inline-flex">X</Kbd>

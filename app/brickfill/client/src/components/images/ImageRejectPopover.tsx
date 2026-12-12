@@ -3,7 +3,7 @@ import { Button, Label, Popover, PopoverContent, PopoverTrigger, Textarea } from
 import { useTranslation } from '../../i18n/react';
 import { NOTE_MAX_LENGTH, REJECT_REASONS, rejectProblem, restoreProblem, type RejectDraft } from '../../lib/images';
 import { ChoiceRows } from './ChoiceRows';
-import { TOUCH, TOUCH_BUTTON } from './touch';
+import { TOUCH } from './touch';
 
 /**
  * Reject with a reason (design 4.6, rule 8): the six reasons as whole rows, a note that "Other" requires. Inline popover,
@@ -100,23 +100,10 @@ export function ImageRejectPopover({
             </p>
           ) : null}
           <div className="flex justify-end gap-2">
-            <Button
-              className={TOUCH_BUTTON}
-              size="sm"
-              type="button"
-              variant="ghost"
-              onClick={() => onOpenChange(false)}
-            >
+            <Button size="sm" type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               {t('images:reject.cancel')}
             </Button>
-            <Button
-              className={TOUCH_BUTTON}
-              data-testid="image-reject-confirm"
-              disabled={busy}
-              size="sm"
-              type="submit"
-              variant="destructive"
-            >
+            <Button data-testid="image-reject-confirm" disabled={busy} size="sm" type="submit" variant="destructive">
               {busy ? t('common:actions.saving') : t('images:reject.submit')}
             </Button>
           </div>
@@ -156,7 +143,7 @@ export function ImageRestorePopover({
       }}
     >
       <PopoverTrigger asChild>
-        <Button className={TOUCH_BUTTON} data-testid={testId} size="sm" type="button" variant="outline">
+        <Button data-testid={testId} size="sm" type="button" variant="outline">
           {t('images:rejected.restore')}
         </Button>
       </PopoverTrigger>
@@ -190,16 +177,10 @@ export function ImageRestorePopover({
             </p>
           ) : null}
           <div className="flex justify-end gap-2">
-            <Button className={TOUCH_BUTTON} size="sm" type="button" variant="ghost" onClick={() => setOpen(false)}>
+            <Button size="sm" type="button" variant="ghost" onClick={() => setOpen(false)}>
               {t('images:reject.cancel')}
             </Button>
-            <Button
-              className={TOUCH_BUTTON}
-              data-testid="image-restore-confirm"
-              disabled={busy}
-              size="sm"
-              type="submit"
-            >
+            <Button data-testid="image-restore-confirm" disabled={busy} size="sm" type="submit">
               {t('images:rejected.restoreSubmit')}
             </Button>
           </div>

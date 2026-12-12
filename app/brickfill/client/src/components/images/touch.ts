@@ -1,7 +1,8 @@
 /**
- * Every control of the gallery is at least 44 x 44 on a touch screen by its own classes (WCAG 2.5.5), not by a global
- * rule: a tile, a button, a link and a popover trigger all carry them. Buttons never fade: AppKit's `transition: all`
- * is replaced here by colour transitions only.
+ * The app's global coarse-pointer rule (index.css) gives every button, tab, option, summary and trigger a 44 px minimum
+ * height, and its transition rule keeps those from fading. These classes are only for what that rule does not name: the
+ * custom radio and checkbox rows (`role=radio` / `role=checkbox`), the flex-laid-out links and the text areas of this
+ * screen. A button never needs them.
  */
 export const TOUCH = '[@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11';
 export const NO_FADE = 'transition-colors!';
