@@ -226,7 +226,8 @@ describe('links and memory', () => {
 
   it('only takes a batch id that looks like one the server made', () => {
     expect(parseBatchId(ID)).toBe(ID);
-    expect(parseBatchId(ID.toUpperCase())).toBeNull();
+    expect(parseBatchId('0000000a-0000-4000-8000-00000000000b')).not.toBeNull();
+    expect(parseBatchId('0000000A-0000-4000-8000-00000000000B')).toBeNull();
     expect(parseBatchId('../../etc')).toBeNull();
     expect(parseBatchId('')).toBeNull();
     expect(parseBatchId(null)).toBeNull();
