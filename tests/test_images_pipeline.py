@@ -634,6 +634,186 @@ def test_the_catalog_view_reads_the_newest_enrichment_row_of_a_product():
     assert "PARTITION BY ean ORDER BY created_at DESC" in (ROOT / "src/brickfill/prepare.py").read_text()
 
 
+# --- QA round 2: a correction never outranks another run, and always outranks its own original ---------------------
+
+OLD_RUN = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+NEW_RUN = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+
+
+@pytest.fixture
+def prepare(monkeypatch):
+    for name in ("pyspark", "pyspark.sql", "pyspark.sql.types"):
+        monkeypatch.setitem(sys.modules, name, MagicMock())
+    monkeypatch.setitem(
+        sys.modules, "databricks.sdk.runtime", types.SimpleNamespace(dbutils=MagicMock(), spark=MagicMock())
+    )
+    monkeypatch.delitem(sys.modules, "brickfill.prepare", raising=False)
+    import brickfill.prepare as module
+
+    yield module
+    sys.modules.pop("brickfill.prepare", None)
+
+
+def _catalog_db(prepare, rows):
+    """SQLite with the Delta tables the views read and ``product_catalog`` built from the checked-in view SQL."""
+    import sqlite3
+
+    from brickfill.lakebase_load import ENRICHMENT_COLUMNS
+
+    db = sqlite3.connect(":memory:")
+    db.execute(
+        "CREATE TABLE product_input (product_id, ean, source_title, brand, department_id, department, category_id, "
+        "category, subcategory_id, subcategory)"
+    )
+    db.execute(f"INSERT INTO product_input VALUES ('p', '{EAN}', 't', 'b', 'd', 'd', 'c', 'c', 's', 's')")
+    columns = [c for c in ENRICHMENT_COLUMNS if c not in ("product_id", "source_title", "source_brand", "department_id",
+        "department", "category_id", "category", "subcategory_id", "subcategory", "error_count", "warning_count",
+        "required_count", "filled_required_count", "required_coverage")]  # fmt: skip
+    db.execute(f"CREATE TABLE product_enrichment ({', '.join(columns)}, revision)")
+    db.execute("CREATE TABLE validation_issue (run_id, ean, severity)")
+    db.execute("CREATE TABLE product_attribute (run_id, ean, required, applicable, attribute_value)")
+    for run_id, created, status, score, revision in rows:
+        names = ", ".join(columns) + ", revision"
+        values = {c: None for c in columns} | {
+            "run_id": run_id, "ean": EAN, "status": status, "quality_score": score, "created_at": created,
+            "generated_title": f"title of {run_id[:1]}",
+        }  # fmt: skip
+        db.execute(
+            f"INSERT INTO product_enrichment ({names}) VALUES ({', '.join('?' * (len(columns) + 1))})",
+            [*values.values(), revision],
+        )
+    db.execute(f"CREATE VIEW product_catalog AS {prepare.product_catalog_select('main')}")
+    db.execute(f"CREATE VIEW enrichment_summary AS {prepare.enrichment_summary_select('main')}")
+    return db
+
+
+def _newest(db):
+    return db.execute("SELECT run_id, status, quality_score FROM enrichment_summary").fetchall()
+
+
+def test_an_old_run_repaired_after_a_newer_run_does_not_outrank_it(prepare):
+    rows = [
+        (OLD_RUN, "2026-12-01 09:00:00", "ENRICHED", 0.8, 0),
+        (NEW_RUN, "2026-12-05 09:00:00", "ENRICHED", 0.7, 0),
+        (OLD_RUN, "2026-12-01 09:00:00", "REVIEW_REQUIRED", 0.6, 1),  # the correction keeps its original's created_at
+    ]
+    assert _newest(_catalog_db(prepare, rows)) == [(NEW_RUN, "ENRICHED", 0.7)]
+
+
+def test_the_correction_outranks_its_own_original_and_a_second_repair_outranks_the_first(prepare):
+    original = (OLD_RUN, "2026-12-01 09:00:00", "ENRICHED", 0.8, 0)
+    first = (OLD_RUN, "2026-12-01 09:00:00", "REVIEW_REQUIRED", 0.6, 1)
+    second = (OLD_RUN, "2026-12-01 09:00:00", "REVIEW_REQUIRED", 0.5, 2)
+    assert _newest(_catalog_db(prepare, [original, first])) == [(OLD_RUN, "REVIEW_REQUIRED", 0.6)]
+    assert _newest(_catalog_db(prepare, [second, original, first])) == [(OLD_RUN, "REVIEW_REQUIRED", 0.5)]
+
+
+def test_rows_written_before_the_revision_column_have_none_and_rank_as_revision_zero(prepare):
+    rows = [(OLD_RUN, "2026-12-01 09:00:00", "ENRICHED", 0.8, None), (OLD_RUN, "2026-12-01 09:00:00", "X", 0.6, 1)]
+    assert _newest(_catalog_db(prepare, rows)) == [(OLD_RUN, "X", 0.6)]
+
+
+def test_the_revision_column_is_added_to_existing_delta_tables(prepare):
+    assert prepare.ADDED_COLUMNS["product_enrichment"]["revision"] == "INT"
+
+
+def test_a_corrected_row_keeps_the_original_time_and_counts_revisions():
+    from brickfill.quality import rescored_row
+
+    original = {
+        "run_id": OLD_RUN, "ean": EAN, "quality_score": 0.8, "status": "ENRICHED", "revision": None,
+        "created_at": datetime(2026, 12, 1, 9, 0, tzinfo=UTC), "result_json": _seed_result_json(),
+    }  # fmt: skip
+    error = [
+        {
+            "issue_code": "NO_IMAGE_CANDIDATE",
+            "severity": "ERROR",
+            "field": "images",
+            "message": "m",
+            "params_json": "{}",
+        }
+    ]
+    first = rescored_row(original, error, now=NOW)
+    assert first["created_at"] == original["created_at"] and first["revision"] == 1
+    assert first["status"] == "REVIEW_REQUIRED" and first["quality_score"] < 0.8
+    assert rescored_row(first, error, now=NOW) is None  # nothing changed versus the newest row of that run
+    warning = [{**error[0], "severity": "WARNING"}]
+    second = rescored_row(first, warning, now=NOW)
+    assert second["revision"] == 2 and second["created_at"] == original["created_at"]
+
+
+def _seed_result_json() -> str:
+    from conftest import make_result
+
+    return make_result().json_for_storage()
+
+
+def test_the_pipeline_repairing_an_old_run_leaves_the_newer_run_on_top(tmp_path, prepare):
+    from brickfill.content.loader import default_rules
+
+    rules = default_rules()
+    store = MemoryImageStore()
+    _seed_enrichment(store, rules)  # RUN, created 2026-12-12 08:00
+    newer = {
+        **store.enrichments[0],
+        "run_id": NEW_RUN,
+        "created_at": datetime(2026, 12, 13, 8, 0, tzinfo=UTC),
+        "revision": 0,
+    }
+    store.enrichments.append(newer)
+    pipeline, _ = _pipeline(tmp_path, store, Fetcher({}), VisionStub())
+    pipeline.run(RUN, [ProductInput(EAN, FACTS, rules)])
+    fixed = [r for r in store.enrichments if r["run_id"] == RUN and r.get("revision") == 1]
+    assert len(fixed) == 1 and fixed[0]["created_at"] == store.enrichments[0]["created_at"]
+    rows = [
+        (r["run_id"], r["created_at"].isoformat(), r["status"], r["quality_score"], r.get("revision") or 0)
+        for r in store.enrichments
+    ]
+    db = _catalog_db(prepare, [(a, b, c, d, e) for a, b, c, d, e in rows])
+    assert [r[0] for r in _newest(db)] == [NEW_RUN]
+
+
+def _loaded_runs(prepare, rows, requested):
+    """What the load step copies to Postgres for ``requested`` (its Spark SQL run on the SQLite stand-in)."""
+    from brickfill.lakebase_load import ENRICHMENT_COLUMNS, _load_table, ddl_statements, source_queries
+
+    db = _catalog_db(prepare, rows)
+    query = source_queries("main", requested)["product_enrichment"]
+    found = db.execute(query).fetchall()
+    names = [d[0] for d in db.execute(query).description]
+    with pg_support.database() as (connection, schemas):
+        results = f'"{schemas.results}"'
+        for statement in ddl_statements(results):
+            connection.execute(statement)
+        connection.execute(f"DELETE FROM {results}.product_enrichment")
+        typed = [tuple(row[names.index(c)] for c in ENRICHMENT_COLUMNS) for row in found]
+        _load_table(connection, results, "product_enrichment", list(ENRICHMENT_COLUMNS), _fix(typed))
+        return connection.execute(f"SELECT run_id, status FROM {results}.product_enrichment").fetchall()
+
+
+def _fix(rows):
+    from brickfill.lakebase_load import ENRICHMENT_COLUMNS
+
+    columns = list(ENRICHMENT_COLUMNS)
+    out = []
+    for row in rows:
+        row = list(row)
+        for name in ("error_count", "warning_count", "required_count", "filled_required_count"):
+            row[columns.index(name)] = int(row[columns.index(name)] or 0)
+        row[columns.index("created_at")] = None  # SQLite hands back text; the timestamp is not under test
+        out.append(tuple(row))
+    return out
+
+
+def test_the_load_copies_the_right_run_after_a_repair_of_an_older_run(prepare):
+    original = (OLD_RUN, "2026-12-01 09:00:00", "ENRICHED", 0.8, 0)
+    newer = (NEW_RUN, "2026-12-05 09:00:00", "ENRICHED", 0.7, 0)
+    fixed = (OLD_RUN, "2026-12-01 09:00:00", "REVIEW_REQUIRED", 0.6, 1)
+    assert _loaded_runs(prepare, [original, newer, fixed], NEW_RUN) == [(NEW_RUN, "ENRICHED")]
+    assert _loaded_runs(prepare, [original, newer, fixed], OLD_RUN) == []  # a retry of the superseded run loads nothing
+    assert _loaded_runs(prepare, [original, fixed], OLD_RUN) == [(OLD_RUN, "REVIEW_REQUIRED")]
+
+
 # --- uploads mode: no network, no model --------------------------------------------------------------------------
 
 
