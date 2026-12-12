@@ -109,7 +109,12 @@ export function encodeCatalogCursor(sort: string, keys: Keys): string {
   return Buffer.from(JSON.stringify({ s: sort, k: keys })).toString('base64url');
 }
 
-/** The keys a cursor carries, or null when it is not one this server made for this sort. */
+/**
+ * The keys a cursor carries, or null when it is not one this server made for this sort. Only the shape is checked: a
+ * cursor is a position in a list the caller may already read (`catalog.read`), not a credential, so a hand-made one
+ * can only choose where a page starts. It is deliberately not signed (a signature would break cursors across restarts
+ * and instances); the keys reach SQL as parameters, never as text.
+ */
 export function decodeCatalogCursor(cursor: string, sort: string): CatalogCursor | null {
   if (cursor.length === 0 || cursor.length > MAX_CURSOR || !/^[A-Za-z0-9_-]+$/.test(cursor)) return null;
   let value: unknown;
@@ -172,7 +177,9 @@ export function parseCatalogQuery(input: Record<string, unknown>): ParsedCatalog
   }
 
   const q = rawQ.trim();
-  const words = fold(q).split(/\s+/).filter(Boolean).slice(0, MAX_WORDS);
+  const words = fold(q).split(/\s+/).filter(Boolean);
+  // never drop the tail of a search silently: the list would then show products that do not match what was typed
+  if (words.length > MAX_WORDS) return refuse('INVALID_CATALOG_QUERY', `Search at most ${MAX_WORDS} words.`);
   const digitsOnly = /^[\d\s.-]+$/.test(q) ? q.replace(/\D/g, '') : '';
   return {
     ok: true,
