@@ -17,6 +17,8 @@ import { setupTeamRoutes } from './team-routes';
 import { setupRosterRoutes } from './roster-routes';
 import { setupRulesRoutes } from './rules-routes';
 import { setupCatalogListRoutes } from './catalog-list-routes';
+import { setupImageRoutes } from './image-routes';
+import { imageRoutesDeps } from '../images/deps';
 
 /** What every step receives: the AppKit instance (after its plugins are ready) and the reviewers' screenshot root. */
 export interface RegistryContext {
@@ -87,6 +89,11 @@ export const routeSteps: RegistryStep[] = [
   { name: 'rules', run: ({ appkit }) => setupRulesRoutes(appkit as never) },
   { name: 'criticality', run: ({ appkit }) => setupCriticalityRoutes(appkit as never) },
   { name: 'catalog-list', run: ({ appkit }) => setupCatalogListRoutes(appkit as never) },
+  {
+    name: 'images',
+    run: ({ appkit, manualEvidenceRoot }) =>
+      setupImageRoutes(appkit as never, imageRoutesDeps(appkit as never, manualEvidenceRoot)),
+  },
   // <registry:routes:end>
 ];
 
