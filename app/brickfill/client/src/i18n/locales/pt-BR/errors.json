@@ -73,5 +73,9 @@
   "EDITORIAL_RULE_FAILED": "O texto quebra uma regra editorial (tamanho, emojis ou links).",
   "INVALID_CHECK": "Conferência de atributo inválida.",
   "INVALID_CRITICALITY": "Criticidade inválida.",
-  "RULE_CONFLICT": "Outra pessoa alterou esta regra. Recarregue e tente de novo."
+  "RULE_CONFLICT": "Outra pessoa alterou esta regra. Recarregue e tente de novo.",
+  "INVALID_PAGING": "O tamanho ou a posição da página não é válido. Recarregue o catálogo.",
+  "INVALID_CATALOG_QUERY": "Esses filtros não são válidos. Limpe-os e tente novamente.",
+  "SIGNALS_UNAVAILABLE": "A ordenação por impacto precisa de sinais de impacto, que este catálogo não tem.",
+  "CATALOG_LOAD_FAILED": "Não foi possível carregar o catálogo. Tente novamente."
 }

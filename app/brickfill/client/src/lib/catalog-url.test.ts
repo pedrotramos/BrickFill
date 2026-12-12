@@ -10,6 +10,7 @@ import {
   serializeCatalogView,
   toProductsQuery,
   toSelectAllBody,
+  viewForState,
   withoutFilter,
   type CatalogView,
 } from './catalog-url';
@@ -176,5 +177,41 @@ describe('active filters (removable chips)', () => {
     expect(withoutFilter(base, 'category')).toEqual({ ...base, category: '' });
     expect(withoutFilter(base, 'sub')).toEqual({ ...base, sub: null });
     expect(withoutFilter(base, 'tab')).toEqual({ ...base, tab: 'all', sub: null });
+  });
+});
+
+describe('viewForState (every Overview number links to a filtered catalog)', () => {
+  it('maps each of the eight states to the tab and chip that list exactly it', () => {
+    expect(viewForState('NOT_ENRICHED')).toEqual({ tab: 'not_enriched', sub: null });
+    expect(viewForState('AWAITING_REVIEW')).toEqual({ tab: 'review', sub: 'awaiting' });
+    expect(viewForState('IN_REVIEW')).toEqual({ tab: 'review', sub: 'in_review' });
+    expect(viewForState('REOPENED')).toEqual({ tab: 'review', sub: 'reopened' });
+    expect(viewForState('PUBLISHED')).toEqual({ tab: 'published', sub: null });
+    expect(viewForState('REJECTED')).toEqual({ tab: 'rejected', sub: null });
+    expect(viewForState('APPROVED')).toEqual({ tab: 'approved', sub: null });
+    expect(viewForState('ENRICHING')).toEqual({ tab: 'enriching', sub: null });
+  });
+
+  it('every link it makes reads back to the same view', () => {
+    for (const state of [
+      'NOT_ENRICHED',
+      'ENRICHING',
+      'AWAITING_REVIEW',
+      'IN_REVIEW',
+      'APPROVED',
+      'PUBLISHED',
+      'REOPENED',
+      'REJECTED',
+    ]) {
+      const target = viewForState(state)!;
+      expect(parseCatalogSearch(catalogHref(target).split('?')[1] ?? '')).toEqual({
+        ...DEFAULT_CATALOG_VIEW,
+        ...target,
+      });
+    }
+  });
+
+  it('an unknown state has no link', () => {
+    expect(viewForState('FUTURE_STATE')).toBeNull();
   });
 });

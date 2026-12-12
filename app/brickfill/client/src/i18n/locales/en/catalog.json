@@ -1,62 +1,125 @@
 {
-  "title": "Products and enrichment quality",
-  "subtitle": "Search by GTIN, title, brand or category and open a product to review its evidence.",
+  "title": "Catalog",
+  "subtitle": "Every product and where it stands. Pick a state, search by name or GTIN, select products to enrich.",
+  "refresh": "Refresh catalog",
+  "tabs": {
+    "label": "Product states",
+    "all": "All",
+    "not_enriched": "Not enriched",
+    "enriching": "Enriching",
+    "review": "Needs review",
+    "approved": "Approved",
+    "published": "Published",
+    "rejected": "Rejected"
+  },
+  "subs": {
+    "label": "Needs review, by state",
+    "all": "All",
+    "awaiting": "Awaiting review",
+    "in_review": "In review",
+    "reopened": "Reopened"
+  },
+  "search": {
+    "label": "Search products",
+    "placeholder": "Name or GTIN, with or without spaces",
+    "gtin": "Reading this as GTIN {{gtin}}",
+    "clear": "Clear search"
+  },
   "filters": {
     "title": "Filters",
-    "searchLabel": "Search products",
-    "searchPlaceholder": "GTIN, product, brand or category",
-    "statusLabel": "Filter by status",
-    "allStatuses": "All statuses",
-    "reviewLabel": "Filter by review",
-    "allReviews": "All reviews",
-    "review": {
-      "ENRICHED": "Ever enriched",
-      "APPROVED": "Approved",
-      "REJECTED": "Rejected",
-      "IN_REVIEW": "In review",
-      "AWAITING": "Awaiting review"
-    },
     "categoryLabel": "Filter by category",
     "allCategories": "All categories",
-    "issueLabel": "Filter by validation issue",
-    "allIssues": "All validation issues",
     "sortLabel": "Sort order",
-    "show": "More filters",
-    "hide": "Fewer filters",
+    "show": "Filters",
+    "hide": "Hide filters",
     "active_one": "{{count}} active",
-    "active_other": "{{count}} active"
+    "active_other": "{{count}} active",
+    "activeList": "Active filters",
+    "remove": "Remove filter: {{filter}}",
+    "searchChip": "Search: {{value}}",
+    "categoryChip": "Category: {{value}}"
   },
   "sort": {
-    "queue": "Review queue first",
-    "qualityAsc": "Lowest quality first",
-    "qualityDesc": "Highest quality first"
-  },
-  "refresh": "Refresh catalog",
-  "loadError": "The catalog could not be loaded",
-  "empty": {
-    "title": "No products found",
-    "description": "Adjust the search or clear the filters to see other SKUs.",
-    "firstPage": "Back to the first page"
+    "title": "Name, A to Z",
+    "updated": "Recently changed",
+    "coverage": "Required coverage, lowest first",
+    "quality_asc": "Quality, lowest first",
+    "quality_desc": "Quality, highest first",
+    "impact": "Impact, highest first",
+    "impactUnavailable": "Impact ranking needs impact signals, which this catalog does not have. Showing the list by name."
   },
   "table": {
+    "label": "Products",
     "product": "Product",
-    "category": "Category",
-    "status": "Status",
-    "quality": "Quality",
-    "coverage": "Coverage",
+    "state": "State",
+    "required": "Required",
+    "images": "Images",
+    "impact": "Impact",
     "updated": "Updated",
     "gtin": "GTIN {{gtin}}",
-    "openProduct": "Open {{title}}",
-    "issueCounts": "Errors: {{errors}} · Warnings: {{warnings}}"
+    "open": "Open {{title}}",
+    "selectPage": "Select the products on this page",
+    "selectRow": "Select {{title}}",
+    "requiredValue": "{{covered}} of {{total}} required attributes",
+    "requiredNone": "Not measured yet",
+    "imagesNone": "No images",
+    "images_one": "{{count}} image",
+    "images_other": "{{count}} images",
+    "imagesIssues_one": "{{count}} image needs a check",
+    "imagesIssues_other": "{{count}} images need a check",
+    "impactValue": "Impact {{score}}",
+    "impactMetric": "Impact {{score}} ({{metric}})",
+    "busy": "Being enriched now: it cannot be selected",
+    "noThumbnail": "No photo yet"
   },
-  "pagination": {
-    "label": "Product list pages",
-    "showing_one": "Showing {{from}}–{{to}} of {{total}} product",
-    "showing_other": "Showing {{from}}–{{to}} of {{total}} products",
-    "pageSizeLabel": "Products per page",
-    "perPage": "{{size}} per page",
-    "previous": "Previous page",
-    "next": "Next page",
-    "page": "Page {{page}} of {{pages}}"
+  "list": {
+    "showing_one": "Showing {{shown}} of {{total}} product",
+    "showing_other": "Showing {{shown}} of {{total}} products",
+    "loadMore": "Show more",
+    "loadingMore": "Loading…",
+    "updating": "Updating the list…"
+  },
+  "selection": {
+    "selected_one": "{{count}} selected",
+    "selected_other": "{{count}} selected",
+    "region": "Selection",
+    "pageSelected_one": "{{count}} product on this page is selected.",
+    "pageSelected_other": "All {{count}} products on this page are selected.",
+    "selectAll": "Select all {{total}} that match this filter",
+    "selectingAll": "Selecting…",
+    "allSelected_one": "{{count}} matching product is selected.",
+    "allSelected_other": "All {{count}} matching products are selected.",
+    "capped": "The first {{count}} of {{matching}} matching products are selected: one request enriches at most {{count}}.",
+    "leftOut_one": "{{count}} product already being enriched was left out.",
+    "leftOut_other": "{{count}} products already being enriched were left out.",
+    "limit": "At most {{max}} products per request.",
+    "review": "Review in sequence",
+    "reviewTitle": "Open the first product to check in your selection",
+    "clear": "Clear selection",
+    "pick": "Select products to enrich them.",
+    "needsRole": "You need the Requester role to enrich.",
+    "needsRoleLink": "See who can grant it",
+    "enrichOff": "Enrichment is not enabled for this app.",
+    "failed": "Could not select every matching product."
+  },
+  "empty": {
+    "title": "No products match",
+    "description_one": "{{count}} filter is active. Remove it to see more products.",
+    "description_other": "{{count}} filters are active. Remove them to see more products.",
+    "clear": "Clear filters",
+    "noFilters": "There are no products in this view yet."
+  },
+  "notSynced": {
+    "title": "The catalog is not synced yet",
+    "description": "No products have reached Lakebase. Run the product sync, then refresh. The setup guide in “How it works” lists the steps."
+  },
+  "error": {
+    "title": "The catalog could not be loaded",
+    "retry": "Try again"
+  },
+  "status": {
+    "loading": "Loading products",
+    "loaded_one": "{{count}} product",
+    "loaded_other": "{{count}} products"
   }
 }

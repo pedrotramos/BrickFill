@@ -1,32 +1,66 @@
 {
-  "title": "Quality you can act on",
-  "subtitle": "Track coverage, evidence and the queue that needs human review.",
-  "updatedAt": "Updated {{date}}",
-  "refresh": "Refresh summary",
-  "loadError": "The summary could not be loaded",
-  "metrics": {
-    "products": {
-      "title": "Products",
-      "detail": "SKUs in the catalog"
-    },
-    "enriched": {
-      "title": "Ready",
-      "detail": "Enriched with no blocking errors"
-    },
-    "review": {
-      "title": "Needs review",
-      "detail": "Conflict, missing data or a failed rule"
-    },
-    "quality": {
-      "title": "Average quality",
-      "detail_one": "Of {{products}} enriched product · required coverage {{coverage}}",
-      "detail_other": "Of {{products}} enriched products · required coverage {{coverage}}",
-      "empty": "No product enriched yet"
-    }
+  "title": "Overview",
+  "subtitle": "Where the catalog stands today and what needs a person next.",
+  "updatedAt": "Source data from {{time}}",
+  "notUpdated": "No source data yet",
+  "refresh": "Refresh overview",
+  "stale": "The source data is from {{time}}, more than 2 hours ago. Refresh before you act on these numbers.",
+  "loadError": "The overview could not be loaded",
+  "retry": "Try again",
+  "resume": {
+    "heading": "Continue where you left off",
+    "position": "{{position}} of {{total}} in your queue",
+    "cta": "Continue review",
+    "startHeading": "Start reviewing",
+    "startDescription": "The next product in the queue is ready.",
+    "startCta": "Start review"
   },
-  "nextAction": {
-    "heading": "Start with the products that need review",
-    "description": "Open the catalog, check the sources and record every correction with its evidence.",
-    "cta": "Open the review queue"
+  "queue": {
+    "heading": "Your queue",
+    "label_one": "product to review",
+    "label_other": "products to review",
+    "open": "See them in the catalog",
+    "emptyTitle": "Nothing to review",
+    "emptyDescription": "Every enriched product has a decision. Enrich more products to fill the queue.",
+    "emptyAction": "See not enriched products"
+  },
+  "flow": {
+    "heading_one": "Where {{count}} product is",
+    "heading_other": "Where {{count}} products are",
+    "bar": "Products by state: {{summary}}",
+    "legend": "Products by state",
+    "segment": "{{label}}: {{count}}",
+    "empty": "No products yet"
+  },
+  "reviewFirst": {
+    "headingImpact": "Review first, by impact",
+    "headingOldest": "Review first, oldest first",
+    "seeAll": "See in catalog",
+    "open": "Open",
+    "openTitle": "Open {{title}}",
+    "impact": "Impact {{score}}",
+    "hintNoSignals": "Ranking by impact is off: this catalog has no impact signals. Provide the optional signals view to turn it on.",
+    "empty": "Nothing waits for a decision."
+  },
+  "exceptions": {
+    "heading": "Needs you",
+    "description": "Enrichments that failed, grouped by code.",
+    "count_one": "{{count}} product",
+    "count_other": "{{count}} products",
+    "open": "Open runs",
+    "empty": "No failed enrichments."
+  },
+  "coverage": {
+    "heading": "Required attributes by category",
+    "description": "Average share of required attributes filled with evidence. Products not enriched yet are not counted.",
+    "enriched": "{{enriched}} of {{products}} enriched",
+    "none": "Not measured",
+    "uncategorized": "No category",
+    "value": "{{category}}: {{coverage}} required coverage",
+    "empty": "No categories yet."
+  },
+  "empty": {
+    "title": "No products yet",
+    "description": "The catalog is empty: the product sync has not delivered products to Lakebase yet. Run it, then refresh."
   }
 }

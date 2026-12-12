@@ -1,32 +1,66 @@
 {
-  "title": "Calidad lista para decidir",
-  "subtitle": "Sigue la cobertura, las evidencias y la cola que necesita revisión humana.",
-  "updatedAt": "Actualizado el {{date}}",
+  "title": "Resumen",
+  "subtitle": "Cómo está el catálogo hoy y qué necesita a una persona ahora.",
+  "updatedAt": "Datos de origen de las {{time}}",
+  "notUpdated": "Aún sin datos de origen",
   "refresh": "Actualizar resumen",
+  "stale": "Los datos de origen son de {{time}}, de hace más de 2 horas. Actualiza antes de actuar según estas cifras.",
   "loadError": "No se pudo cargar el resumen",
-  "metrics": {
-    "products": {
-      "title": "Productos",
-      "detail": "SKU en el catálogo"
-    },
-    "enriched": {
-      "title": "Listos",
-      "detail": "Enriquecidos sin errores bloqueantes"
-    },
-    "review": {
-      "title": "Por revisar",
-      "detail": "Conflicto, dato ausente o regla incumplida"
-    },
-    "quality": {
-      "title": "Calidad media",
-      "detail_one": "De {{products}} producto enriquecido · cobertura obligatoria {{coverage}}",
-      "detail_other": "De {{products}} productos enriquecidos · cobertura obligatoria {{coverage}}",
-      "empty": "Ningún producto enriquecido todavía"
-    }
+  "retry": "Reintentar",
+  "resume": {
+    "heading": "Continúa donde lo dejaste",
+    "position": "{{position}} de {{total}} en tu cola",
+    "cta": "Continuar la revisión",
+    "startHeading": "Empieza a revisar",
+    "startDescription": "El siguiente producto de la cola está listo.",
+    "startCta": "Iniciar revisión"
   },
-  "nextAction": {
-    "heading": "Empieza por los productos que requieren revisión",
-    "description": "Abre el catálogo, revisa las fuentes y registra cada corrección con su evidencia.",
-    "cta": "Abrir la cola de revisión"
+  "queue": {
+    "heading": "Tu cola",
+    "label_one": "producto por revisar",
+    "label_other": "productos por revisar",
+    "open": "Verlos en el catálogo",
+    "emptyTitle": "Nada por revisar",
+    "emptyDescription": "Todo producto enriquecido tiene una decisión. Enriquece más productos para llenar la cola.",
+    "emptyAction": "Ver productos sin enriquecer"
+  },
+  "flow": {
+    "heading_one": "Dónde está {{count}} producto",
+    "heading_other": "Dónde están {{count}} productos",
+    "bar": "Productos por estado: {{summary}}",
+    "legend": "Productos por estado",
+    "segment": "{{label}}: {{count}}",
+    "empty": "Aún sin productos"
+  },
+  "reviewFirst": {
+    "headingImpact": "Revisar primero, por impacto",
+    "headingOldest": "Revisar primero, los más antiguos",
+    "seeAll": "Ver en el catálogo",
+    "open": "Abrir",
+    "openTitle": "Abrir {{title}}",
+    "impact": "Impacto {{score}}",
+    "hintNoSignals": "El orden por impacto está desactivado: este catálogo no tiene señales de impacto. Aporta la vista opcional de señales para activarlo.",
+    "empty": "Nada espera una decisión."
+  },
+  "exceptions": {
+    "heading": "Te necesita",
+    "description": "Enriquecimientos que fallaron, agrupados por código.",
+    "count_one": "{{count}} producto",
+    "count_other": "{{count}} productos",
+    "open": "Abrir ejecuciones",
+    "empty": "Ningún enriquecimiento falló."
+  },
+  "coverage": {
+    "heading": "Atributos obligatorios por categoría",
+    "description": "Promedio de atributos obligatorios completados con evidencia. Los productos aún sin enriquecer no se cuentan.",
+    "enriched": "{{enriched}} de {{products}} enriquecidos",
+    "none": "Sin medir",
+    "uncategorized": "Sin categoría",
+    "value": "{{category}}: cobertura obligatoria de {{coverage}}",
+    "empty": "Aún sin categorías."
+  },
+  "empty": {
+    "title": "Aún sin productos",
+    "description": "El catálogo está vacío: la sincronización de productos aún no entregó productos a Lakebase. Ejecútala y actualiza."
   }
 }
