@@ -42,7 +42,7 @@ from brickfill.images.store import (
     valid_ean,
 )
 from brickfill.images.vision import CheckedModel, ProductFacts, ProductVision, VisionImage, VisionUsage, score_images
-from brickfill.quality import MeasuredImage, image_issue_rows
+from brickfill.quality import IMAGE_ISSUE_CODES, MeasuredImage, image_issue_rows, rescored_row
 
 log = logging.getLogger(__name__)
 
@@ -250,8 +250,7 @@ class ImagePipeline:
         report.products += 1
         if not candidates:
             report.no_candidates.append(ean)
-            self.store.append_product([], self._set_row(run_id, ean, now, 0, 0, [], {}))
-            self._issues(run_id, product, [], now)
+            self._finish(run_id, product, [], [], self._set_row(run_id, ean, now, 0, 0, [], {}), now, report)
             return
 
         rows: list[dict[str, Any]] = []
@@ -291,28 +290,48 @@ class ImagePipeline:
             outliers,
             selection.rules if selection else self._rules.as_dict(),
         )
-        self.store.append_product(rows, image_set)
-        report.images += len(rows)
         report.files = self._written
         report.usage = report.usage.plus(scores.usage)
-        self._issues(
-            run_id,
-            product,
-            [
-                MeasuredImage(
-                    i.measured.width, i.measured.height, i.measured.background_uniform, i.measured.background_lightness
-                )
-                for i in proposed
-            ],
-            now,
-        )
+        measured = [
+            MeasuredImage(
+                i.measured.width, i.measured.height, i.measured.background_uniform, i.measured.background_lightness
+            )
+            for i in proposed
+        ]
+        self._finish(run_id, product, rows, measured, image_set, now, report)
 
-    def _issues(self, run_id: str, product: ProductInput, measured: list[MeasuredImage], now: datetime) -> None:
-        if product.rules is None:
-            return
-        rows = image_issue_rows(product.ean, run_id, product.rules, measured, now=now)
-        if rows:
-            self.store.append_issues(rows)
+    def _finish(
+        self,
+        run_id: str,
+        product: ProductInput,
+        rows: list[dict[str, Any]],
+        measured: list[MeasuredImage],
+        image_set: dict[str, Any],
+        now: datetime,
+        report: RunReport,
+    ) -> None:
+        """The product's writes, the marker last: image rows, the measured issues, the rescored result, the set row.
+
+        Each write is skipped when its rows are already there, so a task killed between two of them finds the product
+        still pending (no marker), repeats only what is missing and ends with one copy of everything.
+        """
+        ean, store = product.ean, self.store
+        if rows and not store.has_outcome(run_id, ean):
+            store.append_images(rows)
+            report.images += len(rows)
+        if product.rules is not None:
+            stored = store.issue_rows(run_id, ean)
+            if not any(r["issue_code"] in IMAGE_ISSUE_CODES for r in stored):
+                fresh = image_issue_rows(ean, run_id, product.rules, measured, now=now)
+                if fresh:
+                    store.append_issues(fresh)
+                    stored = [*stored, *fresh]
+            # the score and the status stored by the enrich task did not know the image issues: version the result
+            enrichment = store.enrichment_row(run_id, ean)
+            corrected = rescored_row(enrichment, stored, now=now) if enrichment else None
+            if corrected is not None:
+                store.append_enrichment(corrected)
+        store.append_set(image_set)
 
     # -- download, measure, dedupe ----------------------------------------------------------------------------------
 

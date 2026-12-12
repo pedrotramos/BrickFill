@@ -586,7 +586,7 @@ def test_the_number_of_scoring_calls_per_product_is_pinned(tmp_path, count, call
 
     def distinct(i: int) -> bytes:
         small = Image.frombytes("RGB", (60, 60), random.Random(100 + i).randbytes(60 * 60 * 3))
-        return gen.jpeg(small.resize((1200, 1200), Image.Resampling.NEAREST))
+        return gen.jpeg(small.resize((1000, 1000), Image.Resampling.NEAREST))
 
     urls = [URL.format(f"n{i}") for i in range(count)]
     store = _store(urls)

@@ -43,7 +43,7 @@ from brickfill.models import (
     parse_eans,
 )
 from brickfill.pdf_evidence import DocumentParser
-from brickfill.quality import quality_score, validate_enrichment
+from brickfill.quality import enrichment_status, quality_score, validate_enrichment
 from brickfill.research import canonicalize_url
 from brickfill.runs import DEFAULT_JOB_MAX_PRODUCTS, RunStore, RunTracker, cap_eans, start_run
 from brickfill.secrets import firecrawl_api_key
@@ -759,7 +759,7 @@ def build_rows(
     visual_rows: list[dict[str, Any]] = []
 
     for seed, result, issues, _error in outcomes:
-        status = "REVIEW_REQUIRED" if any(issue.severity == Severity.ERROR for issue in issues) else "ENRICHED"
+        status = enrichment_status(issues)
         score = quality_score(result, issues) if result else 0.0
         if result:
             visual_rows.extend(evidence_rows(result, run_id))

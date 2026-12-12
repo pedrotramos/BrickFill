@@ -110,6 +110,47 @@ def _measured_image_issues(rules: EffectiveRules, issues: _Issues, measured: Seq
         issues.add("NO_IMAGE_CANDIDATE", Severity.ERROR, "images")
 
 
+IMAGE_ISSUE_CODES = frozenset(
+    {"IMAGE_DIMENSIONS_UNKNOWN", "IMAGE_RESOLUTION", "IMAGE_BACKGROUND_UNVERIFIED", "NO_IMAGE_CANDIDATE"}
+)
+
+
+def enrichment_status(issues: Sequence[ValidationIssue]) -> str:
+    """``REVIEW_REQUIRED`` when any issue is an error, else ``ENRICHED`` (the status the enrich task stores)."""
+    return "REVIEW_REQUIRED" if any(issue.severity == Severity.ERROR for issue in issues) else "ENRICHED"
+
+
+def issues_from_rows(rows: Sequence[dict[str, Any]]) -> list[ValidationIssue]:
+    """The issues of stored ``validation_issue`` rows (Delta shape)."""
+    return [
+        ValidationIssue(
+            code=row["issue_code"],
+            severity=Severity(row["severity"]),
+            field=row.get("field") or "",
+            message=row.get("message") or "",
+            params=json.loads(row["params_json"]) if row.get("params_json") else {},
+        )
+        for row in rows
+    ]
+
+
+def rescored_row(
+    enrichment: dict[str, Any], issue_rows: Sequence[dict[str, Any]], *, now: datetime
+) -> dict[str, Any] | None:
+    """The product's stored result with its score and status recomputed from ``issue_rows`` (every issue of the run,
+    the measured image ones included), as a new row for the append-only ``product_enrichment``: ``created_at`` is
+    ``now``, so the catalog view (latest row per product) and the load step read it. None when nothing changes (or for a
+    product whose research failed, which has no result to score)."""
+    if not enrichment.get("result_json"):
+        return None
+    issues = issues_from_rows(issue_rows)
+    score = quality_score(ProductEnrichment.model_validate_json(enrichment["result_json"]), issues)
+    status = enrichment_status(issues)
+    if score == enrichment.get("quality_score") and status == enrichment.get("status"):
+        return None
+    return {**enrichment, "quality_score": score, "status": status, "created_at": now}
+
+
 def image_issue_rows(
     ean: str, run_id: str, rules: EffectiveRules, measured: Sequence[MeasuredImage], *, now: datetime
 ) -> list[dict[str, Any]]:

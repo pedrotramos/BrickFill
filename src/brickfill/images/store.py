@@ -221,7 +221,12 @@ class ImageArchive:
 
 
 class ImageStore(Protocol):
-    """What the pipeline needs from Delta (a Spark-backed store in the job, a memory store in tests)."""
+    """What the pipeline needs from Delta (a Spark-backed store in the job, a memory store in tests).
+
+    A product's writes go in this order: image rows, measured issues, the corrected result, and the ``product_image_set``
+    marker last. Each write is skipped when its rows already exist, so a task killed between two of them is repaired by the
+    next run without duplicating anything.
+    """
 
     def pending(self, run_id: str, eans: Sequence[str]) -> dict[str, list[dict[str, Any]]]:
         """``{ean: candidate rows}`` of the products of the run that have no ``product_image_set`` yet (an empty list
@@ -230,12 +235,24 @@ class ImageStore(Protocol):
     def has_image(self, ean: str, image_id: str, origin: str) -> bool:
         """A successful row for the key already exists (a failed attempt does not count)."""
 
-    def append_product(self, images: list[dict[str, Any]], image_set: dict[str, Any]) -> None:
-        """The product's outcome rows, then its set row (the marker) last."""
+    def has_outcome(self, run_id: str, ean: str) -> bool:
+        """The run already wrote outcome rows (anything but ``CANDIDATE``) for the product."""
+
+    def issue_rows(self, run_id: str, ean: str) -> list[dict[str, Any]]:
+        """Every ``validation_issue`` row of the product for the run (the enrich task's and the measured ones)."""
+
+    def enrichment_row(self, run_id: str, ean: str) -> dict[str, Any] | None:
+        """The newest ``product_enrichment`` row of the product for the run."""
 
     def append_images(self, images: list[dict[str, Any]]) -> None: ...
 
     def append_issues(self, issues: list[dict[str, Any]]) -> None: ...
+
+    def append_enrichment(self, row: dict[str, Any]) -> None:
+        """A corrected ``product_enrichment`` row (a new version; the table stays append-only)."""
+
+    def append_set(self, image_set: dict[str, Any]) -> None:
+        """The marker: the product is done for the run. Always the last write."""
 
 
 class MemoryImageStore:
@@ -245,6 +262,7 @@ class MemoryImageStore:
         self.images: list[dict[str, Any]] = []
         self.sets: list[dict[str, Any]] = []
         self.issues: list[dict[str, Any]] = []
+        self.enrichments: list[dict[str, Any]] = []
 
     def add(self, rows: Iterable[dict[str, Any]]) -> None:
         self.images.extend(dict(row) for row in rows)
@@ -266,15 +284,27 @@ class MemoryImageStore:
             for r in self.images
         )
 
-    def append_product(self, images: list[dict[str, Any]], image_set: dict[str, Any]) -> None:
-        self.images.extend(dict(r) for r in images)
-        self.sets.append(dict(image_set))
+    def has_outcome(self, run_id: str, ean: str) -> bool:
+        return any(r["ean"] == ean and r["run_id"] == run_id and r["status"] != "CANDIDATE" for r in self.images)
+
+    def issue_rows(self, run_id: str, ean: str) -> list[dict[str, Any]]:
+        return [dict(r) for r in self.issues if r["ean"] == ean and r["run_id"] == run_id]
+
+    def enrichment_row(self, run_id: str, ean: str) -> dict[str, Any] | None:
+        rows = [r for r in self.enrichments if r["ean"] == ean and r["run_id"] == run_id]
+        return dict(max(rows, key=lambda r: r["created_at"])) if rows else None
 
     def append_images(self, images: list[dict[str, Any]]) -> None:
         self.images.extend(dict(r) for r in images)
 
     def append_issues(self, issues: list[dict[str, Any]]) -> None:
         self.issues.extend(dict(r) for r in issues)
+
+    def append_enrichment(self, row: dict[str, Any]) -> None:
+        self.enrichments.append(dict(row))
+
+    def append_set(self, image_set: dict[str, Any]) -> None:
+        self.sets.append(dict(image_set))
 
 
 def _struct(columns: Mapping[str, str]):
@@ -383,12 +413,42 @@ class DeltaImageStore:
                 f"{self.namespace}.{table}"
             )
 
+    def has_outcome(self, run_id: str, ean: str) -> bool:
+        if not self._exists("product_image"):
+            return False
+        rows = self.spark.sql(
+            f"SELECT 1 FROM {self.namespace}.product_image "
+            "WHERE run_id = :run_id AND ean = :ean AND status <> 'CANDIDATE' LIMIT 1",
+            args={"run_id": run_id, "ean": ean},
+        ).collect()
+        return bool(rows)
+
+    def issue_rows(self, run_id: str, ean: str) -> list[dict[str, Any]]:
+        if not self._exists("validation_issue"):
+            return []
+        rows = self.spark.sql(
+            f"SELECT * FROM {self.namespace}.validation_issue WHERE run_id = :run_id AND ean = :ean",
+            args={"run_id": run_id, "ean": ean},
+        ).collect()
+        return [row.asDict() for row in rows]
+
+    def enrichment_row(self, run_id: str, ean: str) -> dict[str, Any] | None:
+        rows = self.spark.sql(
+            f"SELECT * FROM {self.namespace}.product_enrichment WHERE run_id = :run_id AND ean = :ean "
+            "ORDER BY created_at DESC LIMIT 1",
+            args={"run_id": run_id, "ean": ean},
+        ).collect()
+        return rows[0].asDict() if rows else None
+
     def append_images(self, images: list[dict[str, Any]]) -> None:
         self._append(images, image_schema(), "product_image")
 
     def append_issues(self, issues: list[dict[str, Any]]) -> None:
         self._append(issues, issue_schema(), "validation_issue")
 
-    def append_product(self, images: list[dict[str, Any]], image_set: dict[str, Any]) -> None:
-        self.append_images(images)
-        self._append([image_set], set_schema(), "product_image_set")  # the marker goes last
+    def append_enrichment(self, row: dict[str, Any]) -> None:
+        table = f"{self.namespace}.product_enrichment"
+        self._append([row], self.spark.table(table).schema, "product_enrichment")
+
+    def append_set(self, image_set: dict[str, Any]) -> None:
+        self._append([image_set], set_schema(), "product_image_set")
