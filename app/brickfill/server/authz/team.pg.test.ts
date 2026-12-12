@@ -69,6 +69,9 @@ describe.skipIf(!enabled)('roles, limits and budget on Postgres', () => {
     await pool.query(`TRUNCATE ${A}.team_member`);
     await pool.query(`DELETE FROM ${A}.app_limit`);
     await pool.query(`DROP TRIGGER IF EXISTS audit_event_append_only ON ${A}.audit_event`);
+    // work_item is the real table of 030_runs (BE-6) and references enrichment_request: these tests exercise the
+    // legacy shape (no queue table) and their own stand-in, so it goes first
+    await pool.query(`DROP TABLE IF EXISTS ${A}.work_item`);
     await pool.query(`TRUNCATE ${A}.audit_event, ${A}.enrichment_request RESTART IDENTITY`);
     await pool.query(
       `CREATE TRIGGER audit_event_append_only BEFORE UPDATE OR DELETE OR TRUNCATE ON ${A}.audit_event

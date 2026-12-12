@@ -159,21 +159,22 @@ async def _run_one(
     required_overrides: dict[tuple[str, str], bool] | None = None,
     tracker: RunTracker | None = None,
 ) -> tuple[ProductSeed, ProductEnrichment | None, list[ValidationIssue], str | None]:
-    """Research one product. With a ``tracker`` it reports SEARCH (sources, pages and the model), WRITE (the content is
-    in hand), CAPTURE (the paid screenshots) and VERIFY (the checks), and stops between stages when the app cancels."""
+    """Research one product. With a ``tracker`` it reports SEARCH (sources, pages and the model), CAPTURE (the paid
+    screenshots), WRITE (the content is checked against the rules) and VERIFY (the visual checks), and stops between
+    stages when the app cancels."""
     async with semaphore:
         try:
             await _stage(tracker, seed.ean, "SEARCH")
             # spark.sql blocks; run it off the event loop so the other products keep waiting on the model in parallel
             definitions = await asyncio.to_thread(_definitions, namespace, seed, required_overrides)
             result = await agent.enrich(seed, definitions, rules)
-            await _stage(tracker, seed.ean, "WRITE")
-            issues = validate_enrichment(seed, result, definitions, rules)
             if agent.capture_collector is not None:
                 await _stage(tracker, seed.ean, "CAPTURE")
                 await asyncio.to_thread(agent.capture_collector.attach, result)
                 # values on the page that the full screenshot did not show: open their section and capture the window
                 await agent.capture_collector.focus(result)
+            await _stage(tracker, seed.ean, "WRITE")
+            issues = validate_enrichment(seed, result, definitions, rules)
             await _stage(tracker, seed.ean, "VERIFY")
             if agent.capture_collector is not None:
                 issues.extend(visual_issues(result))

@@ -17,6 +17,7 @@ from unittest.mock import MagicMock
 
 import pg_support
 import pytest
+from network_denial import NetworkDenied, deny_network  # noqa: F401 - the autouse guard applies to this module
 
 from brickfill import runs
 from brickfill.failures import Failure, FailureCode, RunCancelled
@@ -979,3 +980,29 @@ def test_the_load_closes_the_runs_items_as_succeeded_once_the_results_are_loaded
     row = work(connection, schemas, item_id)
     assert (row["state"], row["stage"]) == ("SUCCEEDED", "DONE")
     assert complete() == 0  # idempotent
+
+
+# --- the tests of this feature are offline ---------------------------------------------------------------------
+
+
+def test_a_connection_to_a_public_host_is_refused_at_once():
+    import socket
+
+    with pytest.raises(NetworkDenied):
+        socket.create_connection(("93.184.215.14", 443), timeout=1)
+    with pytest.raises(NetworkDenied):
+        socket.getaddrinfo("gtm-ai-agent.cloud.databricks.com", 443)
+
+
+def test_loopback_stays_reachable_for_the_throwaway_postgres():
+    import socket
+
+    with socket.socket() as server:
+        server.bind(("127.0.0.1", 0))
+        server.listen(1)
+        with socket.create_connection(server.getsockname(), timeout=1):
+            pass
+
+
+def test_the_enrich_module_loads_with_the_runtime_stubbed_and_no_workspace_discovery(enrich):
+    assert sys.modules["databricks.sdk.runtime"].spark is enrich.spark

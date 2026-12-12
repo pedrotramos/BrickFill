@@ -8,9 +8,10 @@ import sys
 from pathlib import Path
 
 import pytest
-from brickfill.failures import Action, FailureCode, RunCancelled, Scope, classify_failure
+from network_denial import deny_network  # noqa: F401 - the autouse guard applies to this module
 
 from brickfill import failures
+from brickfill.failures import Action, FailureCode, RunCancelled, Scope, classify_failure
 
 ROOT = Path(__file__).resolve().parents[1]
 GENERATED = ROOT / "app" / "brickfill" / "config" / "failure-codes.json"
