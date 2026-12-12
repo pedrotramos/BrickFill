@@ -11,7 +11,8 @@ nothing, because the app creates and owns it. The identity running this script m
 (Lakebase project owner or databricks_superuser).
 
 When ENRICHMENT_JOB_ID is set (bundle variable enrichment_job_id), it also gives the app CAN_MANAGE_RUN on the
-enrichment job, so the Enrich buttons can start it. The identity running the script must manage that job.
+enrichment job, so the Enrich buttons can start it. Likewise IMAGES_JOB_ID (bundle variable images_job_id) for the images job that
+normalizes uploaded pictures. The identity running the script must manage those jobs.
 """
 
 from __future__ import annotations
@@ -61,11 +62,11 @@ def _required(name: str) -> str:
     return value
 
 
-def grant_enrichment_job(workspace: WorkspaceClient, principal: str) -> None:
-    """CAN_MANAGE_RUN on the enrichment job, so the Enrich buttons of the app can start it (additive, idempotent)."""
-    job_id = os.environ.get("ENRICHMENT_JOB_ID", "").strip()
+def grant_job(workspace: WorkspaceClient, principal: str, variable: str, label: str, why: str) -> None:
+    """CAN_MANAGE_RUN on the job whose id is in ``variable``, so the app can start it (additive, idempotent)."""
+    job_id = os.environ.get(variable, "").strip()
     if not job_id or job_id.lower() == "none":
-        print("Enrichment job: ENRICHMENT_JOB_ID is not set; the Enrich buttons stay hidden")
+        print(f"{label} job: {variable} is not set; {why}")
         return
     workspace.jobs.update_permissions(
         job_id,
@@ -73,7 +74,17 @@ def grant_enrichment_job(workspace: WorkspaceClient, principal: str) -> None:
             AccessControlRequest(service_principal_name=principal, permission_level=JobPermissionLevel.CAN_MANAGE_RUN)
         ],
     )
-    print(f"Enrichment job {job_id}: CAN_MANAGE_RUN")
+    print(f"{label} job {job_id}: CAN_MANAGE_RUN")
+
+
+def grant_enrichment_job(workspace: WorkspaceClient, principal: str) -> None:
+    """The Enrich buttons of the app start the enrichment job."""
+    grant_job(workspace, principal, "ENRICHMENT_JOB_ID", "Enrichment", "the Enrich buttons stay hidden")
+
+
+def grant_images_job(workspace: WorkspaceClient, principal: str) -> None:
+    """Image uploads start the images job (mode uploads)."""
+    grant_job(workspace, principal, "IMAGES_JOB_ID", "Images", "image uploads stay off")
 
 
 def main() -> None:
@@ -97,6 +108,7 @@ def main() -> None:
             print(f"Lakebase: USAGE, SELECT on schema {name}")
         connection.commit()
     grant_enrichment_job(workspace, principal)
+    grant_images_job(workspace, principal)
     print("Done. Restart the app if it was started before these grants: databricks bundle run app")
 
 

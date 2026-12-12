@@ -97,6 +97,30 @@ class ImageSettings:
     allowed_roles: tuple[str, ...] = DEFAULT_ALLOWED_ROLES
     timeout_seconds: float = 90.0
 
+    @classmethod
+    def from_rules(cls, rules: Any, *, enabled: bool = True, timeout_seconds: float = 90.0) -> ImageSettings:
+        """The settings a product's ``images.*`` rules (``ContentProfile.images``) give.
+
+        ``enabled`` is the ``collect_images`` job parameter and ``timeout_seconds`` a per-product cap of the task: neither
+        is turned off or changed by a rule (the ``images_enabled`` rule is only the default of the parameter).
+        """
+        return cls(
+            enabled=enabled,
+            max_candidates=rules.max_candidates,
+            reject_below=rules.reject_below,
+            min_side=rules.min_side,
+            min_sharpness=float(rules.min_sharpness),
+            canvas=rules.canvas,
+            fill_ratio=rules.fill_percent / 100,
+            background=rules.background,
+            allow_non_white=rules.allow_non_white,
+            format=rules.format,
+            max_images=rules.max_images,
+            min_consistency=rules.min_consistency,
+            allowed_roles=tuple(rules.allowed_roles),
+            timeout_seconds=timeout_seconds,
+        )
+
     def select_rules(self) -> SelectRules:
         return SelectRules(
             reject_below=self.reject_below,
@@ -243,6 +267,19 @@ class ImagePipeline:
             log.warning("progress of %s not written: %s", ean, type(exc).__name__)
 
     def _product(self, run_id: str, product: ProductInput, candidates: list[dict[str, Any]], report: RunReport) -> None:
+        """One product, with the ``images.*`` rules of its category when it has any (the task's settings otherwise)."""
+        saved = (self.settings, self._rules, self._normalize)
+        if product.rules is not None:
+            self.settings = ImageSettings.from_rules(
+                product.rules.profile.images, enabled=saved[0].enabled, timeout_seconds=saved[0].timeout_seconds
+            )
+            self._rules, self._normalize = self.settings.select_rules(), self.settings.normalize_settings()
+        try:
+            self._process(run_id, product, candidates, report)
+        finally:
+            self.settings, self._rules, self._normalize = saved
+
+    def _process(self, run_id: str, product: ProductInput, candidates: list[dict[str, Any]], report: RunReport) -> None:
         ean, now = product.ean, self.now()
         # the validated EAN is the only one that reaches a path; a row without a URL is not a candidate
         candidates = [{**c, "ean": ean} for c in candidates if isinstance(c.get("source_url"), str) and c["source_url"]]

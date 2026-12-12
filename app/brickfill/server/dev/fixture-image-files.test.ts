@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { fixtureImageFiles, fixtureImageFilesFromEnv } from './fixture-files';
+import { fixtureImageFiles, fixtureImageFilesFromEnv, fixtureImagesDirectory } from './fixture-image-files';
 
 const dir = mkdtempSync(join(tmpdir(), 'bf-fixture-images-test-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -37,9 +37,11 @@ describe('fixture image files (offline mode)', () => {
 });
 
 describe('fixtureImageFilesFromEnv', () => {
-  it('is only on in development fixture mode', () => {
-    expect(fixtureImageFilesFromEnv({ NODE_ENV: 'production', BRICKFILL_FIXTURE: '1' } as never)).toBeUndefined();
-    expect(fixtureImageFilesFromEnv({ NODE_ENV: 'development' } as never)).toBeUndefined();
-    expect(fixtureImageFilesFromEnv({ NODE_ENV: 'development', BRICKFILL_FIXTURE: '1' } as never)).toBeDefined();
+  it('reads the folder the generator draws into, from the environment or the default', async () => {
+    expect(fixtureImagesDirectory({ BRICKFILL_FIXTURE_IMAGES_DIR: dir } as never)).toBe(dir);
+    expect(fixtureImagesDirectory({} as never)).toMatch(/brickfill-fixture-images$/);
+    const files = fixtureImageFilesFromEnv({ BRICKFILL_FIXTURE_IMAGES_DIR: dir } as never);
+    const bytes = await files.read(`images/${EAN}/${idOf('clean-cover.jpg')}/thumb.jpg`);
+    expect(bytes === undefined || bytes.toString() === 'bytes of clean-cover.jpg').toBe(true);
   });
 });

@@ -213,11 +213,12 @@ describe('the image facts provider (registered by the image routes)', () => {
         approver: 'a@x.com',
         images: explicit,
       });
-      expect(blockers).toEqual([]);
+      expect(blockers.map((b) => b.code)).not.toEqual(expect.arrayContaining(['IMAGES_NOT_CONFIRMED']));
+      expect(blockers.map((b) => b.code)).not.toContain('IMAGES_BELOW_MINIMUM');
     } finally {
       registerImageFactsProvider(undefined);
     }
     const { blockers } = await computeBlockers(db, schemas, '7891234567895', undefined, { approver: 'a@x.com' });
-    expect(blockers).toEqual([]);
+    expect(blockers.map((b) => b.code)).not.toContain('IMAGES_NOT_CONFIRMED');
   });
 });

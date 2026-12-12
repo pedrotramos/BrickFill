@@ -183,11 +183,12 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
     return id;
   }
   /** A gallery: images 1 and 2 proposed as the set (cover first), 3 a CHECK, 4 a POOR the agent rejected. */
-  async function gallery(ean: string, withSet = true) {
-    await image(ean, { n: 1, selected: true, position: 1 });
-    await image(ean, { n: 2, selected: true, position: 2 });
-    await image(ean, { n: 3, verdict: 'CHECK' });
-    await image(ean, { n: 4, verdict: 'POOR' });
+  async function gallery(ean: string, withSet = true, base = 0) {
+    const n = (i: number) => base + i;
+    await image(ean, { n: n(1), selected: true, position: 1 });
+    await image(ean, { n: n(2), selected: true, position: 2 });
+    await image(ean, { n: n(3), verdict: 'CHECK' });
+    await image(ean, { n: n(4), verdict: 'POOR' });
     if (withSet) {
       await pool.query(
         `INSERT INTO ${R}.product_image_set (ean, run_id, consistency_score, selected_count, outliers, rules, pipeline_version, created_at)
@@ -195,7 +196,7 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
         [ean]
       );
     }
-    return [1, 2, 3, 4].map(imageId);
+    return [1, 2, 3, 4].map((i) => imageId(n(i)));
   }
 
   async function call(
@@ -213,7 +214,8 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
       params,
     })) as Reply;
   }
-  const list = (ean: string, headers = RITA) => call('get', '/api/products/:ean/images', { ean }, { headers });
+  const list = (ean: string, headers: Record<string, string> = RITA) =>
+    call('get', '/api/products/:ean/images', { ean }, { headers });
   const lastEvent = async (ean: string) =>
     ((await rows(`SELECT MAX(id)::text AS id FROM ${A}.audit_event WHERE product_ean = $1`, [ean]))[0]?.id ?? null) as
       | string
@@ -242,7 +244,11 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
     call('get', '/api/products/:ean/images/:id/file/:variant', { ean, id, variant }, { headers });
   const events = (ean: string, type: string) =>
     rows(`SELECT * FROM ${A}.audit_event WHERE product_ean = $1 AND event_type = $2 ORDER BY id`, [ean, type]);
-  const byId = (reply: Reply, id: string) => reply.body?.images?.find((item) => item.id === id)!;
+  const byId = (reply: Reply, id: string): Image => {
+    const found = (reply.body?.images ?? []).find((item) => item.id === id);
+    if (!found) throw new Error(`image ${id} is not in the answer`);
+    return found;
+  };
   const blockersOf = async (ean: string) => {
     const run = await currentRun(pool, R, ean);
     return (await computeBlockers(pool, { S: A, results: R }, ean, run, { approver: 'rita@x.com' })).blockers.map(
@@ -587,7 +593,7 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
       const ean = await product();
       const other = await product();
       await gallery(ean);
-      const [foreign] = await gallery(other);
+      const [foreign] = await gallery(other, true, 10);
       expect((await putSet(ean, [{ id: foreign!, selected: true, position: 1 }])).body).toMatchObject({
         problem: 'UNKNOWN_IMAGE',
       });
@@ -698,7 +704,7 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
       const ean = await product();
       const other = await product();
       const [a] = await gallery(ean);
-      const [foreign] = await gallery(other);
+      const [foreign] = await gallery(other, true, 10);
       expect((await restore(ean, a!, { reason: 'because' })).status).toBe(409);
       expect((await restore(ean, a!, { reason: 'because' })).body?.code).toBe('IMAGE_NOT_REJECTED');
       expect((await reject(ean, foreign!, { reasonCode: 'WATERMARK' })).status).toBe(404);
@@ -706,15 +712,17 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
       expect((await rights(ean, foreign!, { state: 'CLEARED' })).status).toBe(404);
     });
 
-    it('a restored image can be selected again', async () => {
+    it('a restored image can be selected again (when it has a rendition)', async () => {
       const ean = await product();
-      const [a, , , poor] = await gallery(ean);
-      await restore(ean, poor!, { reason: 'looks good to me' });
-      const reply = await putSet(ean, [
-        { id: a!, selected: true, position: 1 },
-        { id: poor!, selected: true, position: 2 },
-      ]);
-      expect(reply.status).toBe(200);
+      const [, , check, poor] = await gallery(ean);
+      await reject(ean, check!, { reasonCode: 'WRONG_PRODUCT' });
+      expect((await putSet(ean, [{ id: check!, selected: true, position: 3 }])).body?.problem).toBe('NOT_SELECTABLE');
+      await restore(ean, check!, { reason: 'looks good to me' });
+      const ok = await putSet(ean, [{ id: check!, selected: true, position: 3 }]);
+      expect(ok.status).toBe(200);
+      // the picture the agent rejected for being too small has no rendition: restoring it does not make it publishable
+      await restore(ean, poor!, { reason: 'the crop is fine after all' });
+      expect((await putSet(ean, [{ id: poor!, selected: true, position: 4 }])).body?.problem).toBe('NOT_SELECTABLE');
     });
   });
 
@@ -952,7 +960,7 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
       const ean = await product();
       const other = await product();
       const [a] = await gallery(ean);
-      const [foreign] = await gallery(other);
+      const [foreign] = await gallery(other, true, 10);
       expect((await file(ean, foreign!, 'thumb')).status).toBe(404);
       expect((await file(ean, imageId(55), 'thumb')).status).toBe(404);
       for (const variant of ['raw', '../thumb', 'THUMB', 'thumb.jpg', '']) {

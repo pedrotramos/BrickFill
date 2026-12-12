@@ -85,7 +85,7 @@ describe('the images.* rules group (design 4.11)', () => {
     expect(rules.minSide).toBe(1000);
     const origin = response.effective.find((item) => item.key === 'images_max_images')!;
     expect(origin.origin).toMatchObject({ layer: 'CATEGORY', recordId: 'C1', revision: 4 });
-    expect(origin.shadowed).toEqual([]);
+    expect(origin.shadowed).toEqual([{ layer: 'BASE', recordId: 'default', value: 5 }]);
   });
 
   it('a value that is not valid for its key falls back to the default instead of loosening a rule', () => {
