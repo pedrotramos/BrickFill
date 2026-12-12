@@ -296,3 +296,49 @@ def test_naive_utc_still_reads_aware_timestamps():
     assert lakebase.naive_utc(datetime(2026, 10, 20, 9, 30, tzinfo=UTC)) == datetime(
         2026, 10, 20, 9, 30, tzinfo=UTC
     ).replace(tzinfo=None)
+
+
+def _enrich_again(connection, schemas, ean, run, hour):
+    connection.execute(
+        f"""INSERT INTO "{schemas.results}".product_enrichment (ean, run_id, created_at, status, result_json)
+            VALUES (%s, %s, %s, 'ENRICHED', '{{}}')""",
+        (ean, run, pg_support.at(hour).replace(tzinfo=None)),
+    )
+
+
+def _count(connection, schemas):
+    return lakebase.pending_review_count(connection, schemas.app, schemas.results, schemas.serving)
+
+
+def test_legacy_fallback_counts_latest_products_not_enrichment_history(pg):
+    # QA (PR #48): the old count grouped the results by EAN; a product enriched twice holds one place, not two
+    connection, schemas = pg
+    ean = pg_support.add_product(connection, schemas, enriched=("r1", 10))
+    _enrich_again(connection, schemas, ean, "r2", 20)
+    connection.execute(f'DROP TABLE "{schemas.app}".audit_event')
+    assert _count(connection, schemas) == 1
+
+
+def test_legacy_fallback_without_ever_approved_at_counts_each_product_once(pg):
+    connection, schemas = pg
+    ean = pg_support.add_product(connection, schemas, enriched=("r1", 10))
+    _enrich_again(connection, schemas, ean, "r2", 20)
+    connection.execute(f'ALTER TABLE "{schemas.app}".product_review DROP COLUMN ever_approved_at CASCADE')
+    assert _count(connection, schemas) == 1
+
+
+def test_legacy_fallback_without_the_serving_products_counts_each_product_once(pg):
+    connection, schemas = pg
+    ean = pg_support.add_product(connection, schemas, enriched=("r1", 10))
+    _enrich_again(connection, schemas, ean, "r2", 20)
+    connection.execute(f'DROP TABLE "{schemas.serving}".products')
+    assert _count(connection, schemas) == 1
+
+
+def test_legacy_fallback_keeps_only_products_still_in_the_catalog(pg):
+    # as the old count did (its results were joined to product_input): a product the catalog dropped holds no place
+    connection, schemas = pg
+    pg_support.add_product(connection, schemas, enriched=("r1", 10))
+    pg_support.add_product(connection, schemas, enriched=("r1", 10), in_catalog=False)
+    connection.execute(f'DROP TABLE "{schemas.app}".audit_event')
+    assert _count(connection, schemas) == 1
