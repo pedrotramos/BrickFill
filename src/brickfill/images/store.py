@@ -292,7 +292,7 @@ class MemoryImageStore:
 
     def enrichment_row(self, run_id: str, ean: str) -> dict[str, Any] | None:
         rows = [r for r in self.enrichments if r["ean"] == ean and r["run_id"] == run_id]
-        return dict(max(rows, key=lambda r: r["created_at"])) if rows else None
+        return dict(max(rows, key=lambda r: (r["created_at"], r.get("revision") or 0))) if rows else None
 
     def append_images(self, images: list[dict[str, Any]]) -> None:
         self.images.extend(dict(r) for r in images)
@@ -435,7 +435,7 @@ class DeltaImageStore:
     def enrichment_row(self, run_id: str, ean: str) -> dict[str, Any] | None:
         rows = self.spark.sql(
             f"SELECT * FROM {self.namespace}.product_enrichment WHERE run_id = :run_id AND ean = :ean "
-            "ORDER BY created_at DESC LIMIT 1",
+            "ORDER BY created_at DESC, COALESCE(revision, 0) DESC LIMIT 1",
             args={"run_id": run_id, "ean": ean},
         ).collect()
         return rows[0].asDict() if rows else None

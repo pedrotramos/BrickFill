@@ -254,6 +254,7 @@ def _schemas() -> dict[str, StructType]:
                 StructField("settings_hash", StringType(), True),
                 StructField("prompt_version", StringType(), True),
                 StructField("instructions_version", IntegerType(), True),
+                StructField("revision", IntegerType(), True),
             ]
         ),
         "fact": StructType(
@@ -777,6 +778,7 @@ def build_rows(
                     "status": status,
                     "result_json": result.json_for_storage(),
                     "created_at": created_at,
+                    "revision": 0,
                     **settings_columns(seed.ean),
                 }
             )
@@ -837,6 +839,7 @@ def build_rows(
                     "status": "REVIEW_REQUIRED",
                     "result_json": None,
                     "created_at": created_at,
+                    "revision": 0,
                     **settings_columns(seed.ean),
                 }
             )

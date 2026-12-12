@@ -134,13 +134,14 @@ def issues_from_rows(rows: Sequence[dict[str, Any]]) -> list[ValidationIssue]:
     ]
 
 
-def rescored_row(
-    enrichment: dict[str, Any], issue_rows: Sequence[dict[str, Any]], *, now: datetime
-) -> dict[str, Any] | None:
+def rescored_row(enrichment: dict[str, Any], issue_rows: Sequence[dict[str, Any]]) -> dict[str, Any] | None:
     """The product's stored result with its score and status recomputed from ``issue_rows`` (every issue of the run,
-    the measured image ones included), as a new row for the append-only ``product_enrichment``: ``created_at`` is
-    ``now``, so the catalog view (latest row per product) and the load step read it. None when nothing changes (or for a
-    product whose research failed, which has no result to score)."""
+    the measured image ones included), as a new row for the append-only ``product_enrichment``.
+
+    ``enrichment`` is the newest row of the run. The new row describes the same enrichment event, so it keeps its
+    ``created_at`` (it can never outrank another run's enrichment) and takes ``revision + 1`` (it always outranks the rows
+    of its own run: the views rank by ``created_at DESC, revision DESC``). None when score and status are unchanged (or
+    for a product whose research failed, which has no result to score)."""
     if not enrichment.get("result_json"):
         return None
     issues = issues_from_rows(issue_rows)
@@ -148,7 +149,7 @@ def rescored_row(
     status = enrichment_status(issues)
     if score == enrichment.get("quality_score") and status == enrichment.get("status"):
         return None
-    return {**enrichment, "quality_score": score, "status": status, "created_at": now}
+    return {**enrichment, "quality_score": score, "status": status, "revision": (enrichment.get("revision") or 0) + 1}
 
 
 def image_issue_rows(

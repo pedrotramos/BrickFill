@@ -608,10 +608,11 @@ def test_a_measured_error_lowers_the_stored_score_and_status_like_the_old_path(t
     pipeline, _ = _pipeline(tmp_path, store, Fetcher({}), VisionStub())
     pipeline.run(RUN, [ProductInput(EAN, FACTS, rules)])
     old_path = validate_enrichment(seed, result, [], rules, measured_images=[])
-    latest = max(store.enrichments, key=lambda r: r["created_at"])
+    latest = max(store.enrichments, key=lambda r: (r["created_at"], r.get("revision") or 0))
     assert latest["status"] == enrichment_status(old_path) == "REVIEW_REQUIRED"
     assert latest["quality_score"] == quality_score(result, old_path) < store.enrichments[0]["quality_score"]
-    assert latest["created_at"] > store.enrichments[0]["created_at"]  # the catalog view takes the newest row
+    # same enrichment event: same created_at, one revision up (the catalog view ranks by both)
+    assert latest["created_at"] == store.enrichments[0]["created_at"] and latest["revision"] == 1
     assert latest["result_json"] == store.enrichments[0]["result_json"]
     before = len(store.enrichments)
     pipeline.run(RUN, [ProductInput(EAN, FACTS, rules)])
@@ -733,12 +734,12 @@ def test_a_corrected_row_keeps_the_original_time_and_counts_revisions():
             "params_json": "{}",
         }
     ]
-    first = rescored_row(original, error, now=NOW)
+    first = rescored_row(original, error)
     assert first["created_at"] == original["created_at"] and first["revision"] == 1
     assert first["status"] == "REVIEW_REQUIRED" and first["quality_score"] < 0.8
-    assert rescored_row(first, error, now=NOW) is None  # nothing changed versus the newest row of that run
+    assert rescored_row(first, error) is None  # nothing changed versus the newest row of that run
     warning = [{**error[0], "severity": "WARNING"}]
-    second = rescored_row(first, warning, now=NOW)
+    second = rescored_row(first, warning)
     assert second["revision"] == 2 and second["created_at"] == original["created_at"]
 
 
@@ -783,9 +784,9 @@ def _loaded_runs(prepare, rows, requested):
     names = [d[0] for d in db.execute(query).description]
     with pg_support.database() as (connection, schemas):
         results = f'"{schemas.results}"'
+        connection.execute(f"DROP TABLE {results}.product_enrichment")  # the fixture's stand-in has no key
         for statement in ddl_statements(results):
             connection.execute(statement)
-        connection.execute(f"DELETE FROM {results}.product_enrichment")
         typed = [tuple(row[names.index(c)] for c in ENRICHMENT_COLUMNS) for row in found]
         _load_table(connection, results, "product_enrichment", list(ENRICHMENT_COLUMNS), _fix(typed))
         return connection.execute(f"SELECT run_id, status FROM {results}.product_enrichment").fetchall()

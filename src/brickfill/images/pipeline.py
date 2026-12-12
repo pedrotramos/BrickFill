@@ -328,7 +328,7 @@ class ImagePipeline:
                     stored = [*stored, *fresh]
             # the score and the status stored by the enrich task did not know the image issues: version the result
             enrichment = store.enrichment_row(run_id, ean)
-            corrected = rescored_row(enrichment, stored, now=now) if enrichment else None
+            corrected = rescored_row(enrichment, stored) if enrichment else None
             if corrected is not None:
                 store.append_enrichment(corrected)
         store.append_set(image_set)
