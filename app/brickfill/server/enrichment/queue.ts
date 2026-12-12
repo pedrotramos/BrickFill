@@ -237,10 +237,12 @@ export function createQueue(deps: QueueDeps) {
   }
 
   /**
-   * The request a key already made, when this confirmation is the same one: the same person, the same plan, the same
-   * GTINs and the same `collectImages` (compared by the hash stored with the request). Anything else under that key is
-   * 409 IDEMPOTENCY_KEY_REUSED. When the plan has expired since (it is not in memory) the key's own plan id is compared,
-   * which stands for the GTINs because a plan never changes.
+   * The request a key already made, when this confirmation is the same one: the same person and the same canonical
+   * payload (plan id, its GTINs sorted, the effective `collectImages`). Anything else under that key is 409
+   * IDEMPOTENCY_KEY_REUSED. The effective choice is the explicit value, else the images default of the plan: the one in
+   * memory, or, once the plan has expired, the default stored with the request (`collect_default`). A plan id stands
+   * for one GTIN set (a plan never changes), so after expiry the id and the effective choice are the whole payload.
+   * Rows written before `collect_default` existed keep the earlier comparison (the explicit value only).
    */
   async function replay(
     reader: Queryable,
@@ -249,7 +251,7 @@ export function createQueue(deps: QueueDeps) {
     probe: { planId: string; collectImages: boolean | undefined; stored: StoredPlan | undefined }
   ): Promise<Confirmation | null> {
     const found = await reader.query(
-      `SELECT id, lower(requested_by) AS owner, plan_id::text AS plan_id, collect_images, payload_hash
+      `SELECT id, lower(requested_by) AS owner, plan_id::text AS plan_id, collect_images, collect_default, payload_hash
        FROM ${S}.enrichment_request WHERE idempotency_key = $1`,
       [key]
     );
@@ -257,21 +259,21 @@ export function createQueue(deps: QueueDeps) {
     if (!row) return null;
     const reused = () => new EnrichmentError(409, 'IDEMPOTENCY_KEY_REUSED');
     if (String(row.owner) !== person.email) throw reused();
+    const samePlan = String(row.plan_id ?? '').toLowerCase() === probe.planId.toLowerCase();
     const { stored } = probe;
-    if (stored) {
-      const hash = payloadHash(probe.planId, stored.eans, probe.collectImages ?? stored.collectDefault);
-      const same =
-        row.payload_hash !== null && row.payload_hash !== undefined
-          ? String(row.payload_hash) === hash
-          : String(row.plan_id).toLowerCase() === probe.planId.toLowerCase() &&
-            row.collect_images === (probe.collectImages ?? stored.collectDefault);
-      if (!same) throw reused();
-    } else if (
-      String(row.plan_id ?? '').toLowerCase() !== probe.planId.toLowerCase() ||
-      (probe.collectImages !== undefined && row.collect_images !== probe.collectImages)
-    ) {
-      throw reused();
+    const storedDefault = typeof row.collect_default === 'boolean' ? row.collect_default : undefined;
+    const fallback = stored?.collectDefault ?? storedDefault;
+    const effective = probe.collectImages ?? fallback;
+    let same: boolean;
+    if (stored && typeof row.payload_hash === 'string') {
+      same = row.payload_hash === payloadHash(probe.planId, stored.eans, effective ?? stored.collectDefault);
+    } else if (effective !== undefined) {
+      same = samePlan && row.collect_images === effective;
+    } else {
+      // an old row (no stored default) and no plan in memory: only an explicit choice can be compared
+      same = samePlan;
     }
+    if (!same) throw reused();
     const request = await view(reader, String(row.id));
     return request ? { status: 200, body: { ...request, replayed: true } } : null;
   }
@@ -345,8 +347,8 @@ export function createQueue(deps: QueueDeps) {
         const inserted = await client.query(
           `INSERT INTO ${S}.enrichment_request
              (run_id, product_eans, requested_by, requested_by_id, requested_at, state, idempotency_key, plan_id, source,
-              collect_images, priority, payload_hash)
-           VALUES (NULL, $1::text[], $2, $3, $4::timestamptz, 'QUEUED', $5, $6::uuid, 'USER', $7, $8, $9) RETURNING id`,
+              collect_images, priority, payload_hash, collect_default)
+           VALUES (NULL, $1::text[], $2, $3, $4::timestamptz, 'QUEUED', $5, $6::uuid, 'USER', $7, $8, $9, $10) RETURNING id`,
           [
             items.map((item) => item.ean),
             person.email,
@@ -357,6 +359,7 @@ export function createQueue(deps: QueueDeps) {
             collectImages,
             Math.max(...items.map((item) => item.priority)),
             payloadHash(planId, stored.eans, collectImages),
+            stored.collectDefault,
           ]
         );
         const id = String(inserted.rows[0]!.id);
