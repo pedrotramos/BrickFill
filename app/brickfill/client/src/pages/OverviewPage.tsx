@@ -44,7 +44,7 @@ function QueueCard({ overview }: { overview: CatalogOverview }) {
       </CardHeader>
       <CardContent className="px-5">
         <Link
-          className="inline-flex items-baseline gap-2 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="touch-min inline-flex items-baseline gap-2 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           data-testid="overview-queue-link"
           to={catalogHref({ tab: 'review' })}
         >
@@ -66,7 +66,7 @@ function ReviewFirstCard({ overview }: { overview: CatalogOverview }) {
           {mode === 'impact' ? t('overview:reviewFirst.headingImpact') : t('overview:reviewFirst.headingOldest')}
         </CardTitle>
         <Link
-          className="inline-flex items-center gap-1 rounded text-sm text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="touch-min inline-flex items-center gap-1 rounded text-sm text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           data-testid="overview-review-first-all"
           to={catalogHref({ tab: 'review', ...(mode === 'impact' ? { sort: 'impact' as const } : {}) })}
         >

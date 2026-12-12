@@ -432,6 +432,22 @@ export const deselectEans = (selected: string[], eans: string[]): string[] => {
   return selected.filter((ean) => !drop.has(ean));
 };
 
+/**
+ * Lets only the newest of several overlapping requests apply its answer. `next()` starts one and returns its token;
+ * `invalidate()` (the filter changed, the user picked by hand, the page went away) makes the one in flight stale, so a
+ * late response cannot overwrite what the screen shows now.
+ */
+export function createRequestGuard() {
+  let latest = 0;
+  return {
+    next: () => ++latest,
+    isCurrent: (token: number) => token === latest,
+    invalidate: () => {
+      latest += 1;
+    },
+  };
+}
+
 /* ---- hooks ---- */
 
 /** How many products one request loads; the next ones come with "Show more" (keyset cursor). */

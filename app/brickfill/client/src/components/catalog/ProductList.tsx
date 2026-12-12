@@ -29,7 +29,7 @@ function ActionFlags({ workflow }: { workflow: Workflow }) {
   const flags = activeFlags(workflow).filter((flag) => flag !== 'previouslyEnriched');
   if (!flags.length) return null;
   return (
-    <span className="inline-flex flex-wrap items-center gap-1">
+    <span className="inline-flex flex-wrap items-center gap-1 [@media(pointer:coarse)]:[&_a]:relative [@media(pointer:coarse)]:[&_a]:after:absolute [@media(pointer:coarse)]:[&_a]:after:-inset-3 [@media(pointer:coarse)]:[&_a]:after:content-['']">
       {flags.map((flag) => (
         <FlagTag flag={flag} key={flag} workflow={workflow} />
       ))}
@@ -71,25 +71,28 @@ function RequiredCell({ product }: { product: CatalogProduct }) {
 function ImagesCell({ product }: { product: CatalogProduct }) {
   const { t } = useTranslation();
   const { count, issueCount } = product.images;
-  if (count === 0) {
-    return (
-      <span className="text-muted-foreground" title={t('catalog:table.imagesNone')}>
-        —<span className="sr-only">{t('catalog:table.imagesNone')}</span>
-      </span>
-    );
-  }
-  const issue = issueCount > 0;
-  const Icon = issue ? TriangleAlert : CircleCheck;
+  // ui-spec §4.3: the number with a warning when there is none or some need a look, a check when all is well
+  const warn = count === 0 || issueCount > 0;
+  const Icon = warn ? TriangleAlert : CircleCheck;
+  const name =
+    count === 0
+      ? t('catalog:table.imagesNone')
+      : issueCount > 0
+        ? t('catalog:table.imagesIssues', { count: issueCount })
+        : t('catalog:table.images', { count });
   return (
     <span
-      className={`inline-flex items-center gap-1 text-sm tabular-nums ${issue ? 'text-warning' : ''}`}
-      title={issue ? t('catalog:table.imagesIssues', { count: issueCount }) : t('catalog:table.images', { count })}
+      className={`inline-flex items-center gap-1 text-sm tabular-nums ${warn ? 'text-warning' : ''}`}
+      data-testid="catalog-images"
+      title={name}
     >
       {formatNumber(count)}
-      <Icon aria-hidden className={`h-3.5 w-3.5 ${issue ? '' : 'text-success'}`} />
-      <span className="sr-only">
-        {issue ? t('catalog:table.imagesIssues', { count: issueCount }) : t('catalog:table.images', { count })}
-      </span>
+      <Icon
+        aria-hidden
+        className={`h-3.5 w-3.5 ${warn ? '' : 'text-success'}`}
+        data-testid={warn ? 'catalog-images-warning' : undefined}
+      />
+      <span className="sr-only">{name}</span>
     </span>
   );
 }
@@ -171,7 +174,7 @@ export function ProductList({
       <Checkbox
         aria-label={t('catalog:table.selectRow', { title: product.title })}
         checked={picked.has(product.ean)}
-        className="relative z-10"
+        className="touch-target relative z-10 [@media(pointer:coarse)]:size-[22px]"
         data-testid={`catalog-select-${product.ean}`}
         disabled={running || atCap}
         title={
@@ -242,6 +245,7 @@ export function ProductList({
                 <TableHead className="w-12 pl-4">
                   <Checkbox
                     aria-label={t('catalog:table.selectPage')}
+                    className="touch-target"
                     checked={pageSelected}
                     data-testid="catalog-select-page"
                     disabled={!selectable}

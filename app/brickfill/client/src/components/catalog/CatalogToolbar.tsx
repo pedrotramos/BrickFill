@@ -34,6 +34,11 @@ import {
 } from '../../lib/catalog-url';
 import { formatNumber } from '../../lib/formatters';
 
+const FADE_MASK = {
+  maskImage: 'linear-gradient(to right, #000 calc(100% - 40px), transparent)',
+  WebkitMaskImage: 'linear-gradient(to right, #000 calc(100% - 40px), transparent)',
+};
+
 /** How long after the last keystroke the search is put in the URL (Enter or leaving the box does it at once). */
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -86,7 +91,7 @@ function SearchBox({ value, onCommit }: { value: string; onCommit: (q: string) =
         {text ? (
           <button
             aria-label={t('catalog:search.clear')}
-            className="touch-min absolute top-1/2 right-1.5 grid size-6 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="absolute top-1/2 right-1.5 grid size-6 -translate-y-1/2 [@media(pointer:coarse)]:size-11 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             type="button"
             onClick={() => {
               setText('');
@@ -130,6 +135,7 @@ export function CatalogToolbar({
 }) {
   const { t } = useTranslation();
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [tabsFade, setTabsFade] = useState(true);
   const chips = activeFilters(view);
   // the tab and its chip are already on screen as the selected ones; only the search and the category need a chip
   const removable = chips.filter((chip) => chip.key === 'q' || chip.key === 'category');
@@ -154,10 +160,24 @@ export function CatalogToolbar({
       value={view.tab}
       onValueChange={(tab) => onChange({ ...view, tab: tab as CatalogTab, sub: null })}
     >
-      <div className="overflow-x-auto" data-testid="catalog-tabs">
+      {/* seven tabs do not fit a phone: they scroll, and the right edge fades while more are hidden */}
+      <div
+        className="overflow-x-auto md:[mask-image:none] md:[-webkit-mask-image:none]"
+        data-testid="catalog-tabs"
+        style={tabsFade ? FADE_MASK : undefined}
+        onScroll={(event) => {
+          const node = event.currentTarget;
+          setTabsFade(node.scrollLeft + node.clientWidth < node.scrollWidth - 4);
+        }}
+      >
         <TabsList aria-label={t('catalog:tabs.label')} className="w-max min-w-full">
           {CATALOG_TABS.map((tab) => (
-            <TabsTrigger className="shrink-0 gap-1.5" data-testid={`catalog-tab-${tab}`} key={tab} value={tab}>
+            <TabsTrigger
+              className="shrink-0 gap-1.5 [@media(pointer:coarse)]:min-w-11"
+              data-testid={`catalog-tab-${tab}`}
+              key={tab}
+              value={tab}
+            >
               {t(`catalog:tabs.${tab}`)}
               <span className="text-xs font-normal text-muted-foreground tabular-nums">{formatNumber(tabs[tab])}</span>
             </TabsTrigger>

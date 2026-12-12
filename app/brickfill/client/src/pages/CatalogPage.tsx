@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import {
   Alert,
@@ -22,6 +22,7 @@ import { EnrichmentBanner } from '../components/EnrichmentBanner';
 import { PageHeader, RefreshButton } from '../components/PageHeader';
 import { useAppConfig } from '../lib/app-config';
 import {
+  createRequestGuard,
   deselectEans,
   isBusy,
   selectAllMatching,
@@ -53,6 +54,7 @@ const NO_PARAMETERS = {};
 export function CatalogPage() {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
+  // `view=gallery` is read and sent, but the gallery (and the List/Gallery toggle) is FE-5's: until it lands, every view renders as the list
   const view = useMemo(() => parseCatalogSearch(searchParams), [searchParams]);
   const [refreshToken, setRefreshToken] = useState(() => Date.now());
   const products = useCatalogProducts(view, refreshToken);
@@ -79,7 +81,20 @@ export function CatalogPage() {
   const [selecting, setSelecting] = useState(false);
   const [selectFailed, setSelectFailed] = useState(false);
   const filterKey = serializeCatalogView({ ...view, sort: DEFAULT_CATALOG_VIEW.sort, view: DEFAULT_CATALOG_VIEW.view });
-  useEffect(() => setScope(null), [filterKey]);
+  // a select-all in flight belongs to the filter it started on: any change of it, a hand pick or leaving drops its answer
+  const selectGuard = useRef(createRequestGuard());
+  const selectAbort = useRef<AbortController | null>(null);
+  const dropSelectAll = () => {
+    selectGuard.current.invalidate();
+    selectAbort.current?.abort();
+    selectAbort.current = null;
+    setSelecting(false);
+  };
+  useEffect(() => {
+    setScope(null);
+    dropSelectAll();
+  }, [filterKey]);
+  useEffect(() => () => dropSelectAll(), []);
 
   const [confirming, setConfirming] = useState(false);
   const [justFinished, setJustFinished] = useState<EnrichmentRequest | null>(null);
@@ -94,18 +109,25 @@ export function CatalogPage() {
   const selectable = products.rows.filter((product) => !isBusy(product)).map((product) => product.ean);
   const pageSelected = selectable.length > 0 && selectable.every((ean) => selected.includes(ean));
   const toggle = (ean: string) => {
+    dropSelectAll();
     setScope(null);
     setSelected((current) => toggleEan(current, ean, max));
   };
   const togglePage = () => {
+    dropSelectAll();
     setScope(null);
     setSelected((current) => (pageSelected ? deselectEans(current, selectable) : selectEans(current, selectable, max)));
   };
   const selectAll = () => {
+    dropSelectAll();
+    const token = selectGuard.current.next();
+    const controller = new AbortController();
+    selectAbort.current = controller;
     setSelecting(true);
     setSelectFailed(false);
-    selectAllMatching(view)
+    selectAllMatching(view, controller.signal)
       .then((result) => {
+        if (!selectGuard.current.isCurrent(token)) return;
         setSelected(result.eans.slice(0, max));
         setScope({
           matching: result.matching,
@@ -113,11 +135,16 @@ export function CatalogPage() {
           capped: result.capped,
           openCount: result.openCount,
         });
+        setSelecting(false);
       })
-      .catch(() => setSelectFailed(true))
-      .finally(() => setSelecting(false));
+      .catch(() => {
+        if (!selectGuard.current.isCurrent(token)) return;
+        setSelectFailed(true);
+        setSelecting(false);
+      });
   };
   const clearSelection = () => {
+    dropSelectAll();
     setSelected([]);
     setScope(null);
   };
