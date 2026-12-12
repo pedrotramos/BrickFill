@@ -338,7 +338,7 @@ labels, values the catalog supplies, or UI copy.
   - the content column holds the page, centered in a 1280px maximum (`max-w-7xl`). It pads 16px × 24px, or
     32px × 28px from 768px up. The review workstation uses the full height instead of scrolling the page.
 - **Phones (below 768px):** a sticky 56px top bar on the gray surface (mark and the page's name) and a fixed bottom tab
-  bar, 4rem high plus the safe area, with Overview, Review, Catalog, Runs and "More" (a sheet with the other
+  bar, 3.5rem high plus the safe area, with Overview, Review, Catalog, Runs and "More" (a sheet with the other
   destinations, help and language). Tab labels wrap to two lines rather than truncate.
 - **Title row:** every page opens with the title and description on the left, and the page's actions right-aligned
   on the same row (they wrap below on phones). Sections of a page stack 24px apart.

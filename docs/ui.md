@@ -83,7 +83,7 @@ Target: WCAG 2.2 AA. What is decided, and what checks it:
   last stop of the workstation, before the phone's tab bar. `e2e/specs/focus-walk.spec.ts` walks the workstation, the
   Images step and the Catalog gallery on a desktop and a phone and asserts the order.
 - **Focus not obscured (2.4.11).** The sticky header, decision bar and tab bar are accounted for in
-  `scroll-padding-top/bottom` through `--sticky-top` and `--sticky-bottom` (phone: 3.5 rem and 4 rem plus the safe
+  `scroll-padding-top/bottom` through `--sticky-top` and `--sticky-bottom` (phone: both 3.5 rem, the second plus the safe
   area; the workstation adds the decision bar's measured height). The same specs check, at every stop, that the middle
   of the focused control is not covered.
 - **Dialogs** trap focus and give it back. A dialog opened by a shortcut or a state flag has no trigger for Radix to

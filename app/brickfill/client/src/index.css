@@ -221,13 +221,13 @@
 }
 
 /*
- * Phones: the bottom tab bar is fixed, so the page reserves its height (and the home-indicator area). 4rem holds an icon
+ * Phones: the bottom tab bar is fixed, so the page reserves its height (and the home-indicator area). 3.5rem holds an icon
  * and a label that wraps to two lines (a longer language, en-XA), so a tab is never cut.
  */
 @media (max-width: 767.98px) {
   :root {
     --sticky-top: 3.5rem;
-    --sticky-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
+    --sticky-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px));
   }
 }
 

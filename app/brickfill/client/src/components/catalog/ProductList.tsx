@@ -239,7 +239,7 @@ export function ProductList({
         </ul>
 
         <div className="hidden lg:block">
-          <Table className="table-fixed [&_td]:whitespace-normal [&_th]:whitespace-normal">
+          <Table className="table-fixed [&_td]:whitespace-normal [&_th]:whitespace-normal [&_th]:[overflow-wrap:anywhere]">
             <TableHeader>
               <TableRow>
                 <TableHead className="w-12 pl-4">
