@@ -27,7 +27,13 @@ export async function setupAuthz(appkit: AppKitWithLakebase, env: NodeJS.Process
   const schema = readAppSchema(env).sql;
   // `batch.enabled` (BE-11) gives reviewers the review.batch capability; read from the workspace settings
   const batch = createBatchFlag(appkit.lakebase, schema);
-  const authz = createAuthz({ db: appkit.lakebase, schema, env, batchEnabled: batch.enabled });
+  const authz = createAuthz({
+    db: appkit.lakebase,
+    schema,
+    env,
+    batchEnabled: batch.enabled,
+    batchEnabledNow: batch.refresh,
+  });
   installAuthz(authz);
   if (shouldRunMigrations(env)) await authz.bootstrap();
   await batch.refresh();

@@ -235,7 +235,7 @@ describe.skipIf(!enabled)('roles, limits and budget on Postgres', () => {
         capabilities: expect.arrayContaining(['catalog.read', 'review.act', 'enrich.request']),
         limits: { dailyProducts: null, usedToday: 0 },
         budget: { monthly: null, used: 0, alertPercent: 80, alert: false },
-        setup: { rulesEditingClosed: false },
+        setup: { rulesEditingClosed: false, batchEnabled: false },
       });
     });
     it('is 401 without identity and for an invalid e-mail', async () => {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import {
   Alert,
   AlertDescription,
@@ -20,6 +20,10 @@ import {
 import { AlertCircle, ArrowLeft, GitCompare, MousePointerClick, RefreshCw } from 'lucide-react';
 import { useTranslation } from '../../i18n/react';
 import { ConflictDialog } from '../../components/ConflictDialog';
+import { SampleBanner } from '../../components/batch/SampleBanner';
+import { SampleDecisionBar } from '../../components/batch/SampleDecisionBar';
+import { SampleProblem } from '../../components/batch/SampleProblem';
+import { useSampleMode } from '../../components/batch/use-sample-mode';
 import { EvidencePanel } from '../../components/evidence/EvidencePanel';
 import { EnrichProductButton } from '../../components/EnrichProductButton';
 import { groupAttributes, moveSelection, nextToCheck, visibleOrder } from '../../components/review/attribute-groups';
@@ -35,6 +39,7 @@ import { QueueBar } from '../../components/review/QueueBar';
 import { useElementHeight } from '../../components/review/use-element-height';
 import { useMediaQuery } from '../../components/review/use-media-query';
 import { useWorkstation } from '../../components/review/use-workstation';
+import { parseBatchId } from '../../lib/batch';
 import { approveGate, blockerJump, type BlockerView } from '../../lib/decision';
 import { useShortcuts } from '../../lib/shortcuts';
 import { ImagesStep } from './ImagesStep';
@@ -50,6 +55,13 @@ export function WorkstationPage() {
   const { t } = useTranslation();
   const { ean = '' } = useParams();
   const work = useWorkstation(ean);
+  // `?batch=<id>`: this product is being judged as part of a batch's sample (ui-spec §4.7). Only Pass and Defect, and
+  // nothing here edits the product: a changed product leaves the batch.
+  const [searchParams] = useSearchParams();
+  const sample = useSampleMode(parseBatchId(searchParams.get('batch')), ean);
+  const sampling = sample.enabled && sample.mode === 'active';
+  // while a batch address is being checked, or when it is not a sample, nothing here changes or decides the product
+  const mayAct = work.capabilities.act && !sample.enabled;
   const wide = useMediaQuery('(min-width: 1024px)');
   // below 1024px the decision bar sticks to the bottom of the screen: whatever scrolls into view (a focused control, the
   // selected value) stops above it, not behind it (WCAG 2.4.11)
@@ -149,9 +161,8 @@ export function WorkstationPage() {
     if (next) select(next);
   };
 
-  useShortcuts('workstation', {
-    'workstation.next': () => walk(1),
-    'workstation.previous': () => walk(-1),
+  // a sample product is only judged: the keys that change or decide it are not bound (A and R judge instead)
+  const changing: Parameters<typeof useShortcuts>[1] = {
     'workstation.accept': acceptSelected,
     'workstation.edit': () => {
       if (!decided && step === 'content' && selectedView && work.capabilities.act) {
@@ -162,20 +173,29 @@ export function WorkstationPage() {
     'workstation.clear': () => {
       if (!decided && !work.decidedElsewhere && selected && work.capabilities.act) work.clearing.start(selected);
     },
-    'workstation.compare': () => work.compare.setOpen(!work.compare.open),
-    'workstation.images': () => setStep('images'),
-    'workstation.content': () => setStep('content'),
     'workstation.previousProduct': () => work.goTo(work.queue.previous),
     'workstation.nextProduct': () => void work.goNext(),
     'workstation.approve': approveOrExplain,
     'workstation.reject': () => {
       if (!decided && work.capabilities.decide && work.pending === null) work.rejecting.setOpen(true);
     },
+  };
+  useShortcuts('workstation', {
+    'workstation.next': () => walk(1),
+    'workstation.previous': () => walk(-1),
+    'workstation.compare': () => work.compare.setOpen(!work.compare.open),
+    'workstation.images': () => setStep('images'),
+    'workstation.content': () => setStep('content'),
+    ...(sample.enabled ? {} : changing),
   });
 
   /* ---- states of the whole page ---- */
 
-  if (!work.loaded || (work.detailLoading && !work.product)) {
+  if (sample.enabled && sample.mode !== 'active' && sample.mode !== 'loading') {
+    // an old, foreign, closed or failed batch address, or a product outside the sample: said plainly, nothing to judge
+    return <SampleProblem ean={ean} sample={sample} state={sample.mode} />;
+  }
+  if (!work.loaded || (sample.enabled && sample.mode === 'loading') || (work.detailLoading && !work.product)) {
     return (
       <div className="space-y-3" data-testid="workstation-loading" role="status">
         <span className="sr-only">{t('review:loading')}</span>
@@ -241,19 +261,21 @@ export function WorkstationPage() {
     ? {
         attribute: selectedView,
         // A, E and R are the keys of these buttons; a person who may not act sees no button
-        onAccept: work.capabilities.act ? acceptSelected : undefined,
-        onClear: work.capabilities.act ? () => work.clearing.start(selectedView.code) : undefined,
+        onAccept: mayAct ? acceptSelected : undefined,
+        onClear: mayAct ? () => work.clearing.start(selectedView.code) : undefined,
         busy: work.pending !== null || decided || work.decidedElsewhere !== null,
         editRequested,
-        onSaveEdit: work.capabilities.act
+        onSaveEdit: mayAct
           ? (value: string, reason: string, draft: Parameters<typeof work.saveOverride>[4]) =>
               work.saveOverride(selectedView.code, selectedView.name, value, reason, draft)
           : undefined,
-        onRemoveOverride: selectedView.override ? () => work.removeOverride(selectedView.code) : undefined,
+        onRemoveOverride: selectedView.override && !sampling ? () => work.removeOverride(selectedView.code) : undefined,
         removingOverride: work.removingOverride === selectedView.code,
-        onAddEvidence: (draft: Parameters<typeof work.saveOverride>[4]) =>
-          work.addEvidence(selectedView.code, selectedView.name, draft),
-        onRemoveEvidence: (id: number) => work.removeEvidence(selectedView.code, id),
+        onAddEvidence: sampling
+          ? undefined
+          : (draft: Parameters<typeof work.saveOverride>[4]) =>
+              work.addEvidence(selectedView.code, selectedView.name, draft),
+        onRemoveEvidence: sampling ? undefined : (id: number) => work.removeEvidence(selectedView.code, id),
         onEditingChange: (editing: boolean) => !editing && setEditRequested(false),
       }
     : null;
@@ -290,15 +312,19 @@ export function WorkstationPage() {
         </Alert>
       ) : null}
 
+      {sampling ? <SampleBanner sample={sample} /> : null}
+
       <IdentityStrip
         aside={
-          <QueueBar
-            next={work.queue.next}
-            previous={work.queue.previous}
-            progress={work.queue.progress}
-            onNext={() => void work.goNext()}
-            onPrevious={() => work.goTo(work.queue.previous)}
-          />
+          sampling ? null : (
+            <QueueBar
+              next={work.queue.next}
+              previous={work.queue.previous}
+              progress={work.queue.progress}
+              onNext={() => void work.goNext()}
+              onPrevious={() => work.goTo(work.queue.previous)}
+            />
+          )
         }
         actions={
           <>
@@ -317,7 +343,9 @@ export function WorkstationPage() {
                 <Kbd className="ml-2 hidden xl:inline-flex">C</Kbd>
               </Button>
             )}
-            <EnrichProductButton ean={ean} neverEnriched={product?.status === 'PENDING'} onFinished={work.refresh} />
+            {sampling ? null : (
+              <EnrichProductButton ean={ean} neverEnriched={product?.status === 'PENDING'} onFinished={work.refresh} />
+            )}
           </>
         }
         brand={product?.verified_brand || product?.source_brand || work.row?.brand || null}
@@ -364,8 +392,12 @@ export function WorkstationPage() {
             <Kbd>J</Kbd>
             <Kbd>K</Kbd>
             {t('review:hint.move')}
-            <Kbd>A</Kbd>
-            {t('review:hint.accept')}
+            {sampling ? null : (
+              <>
+                <Kbd>A</Kbd>
+                {t('review:hint.accept')}
+              </>
+            )}
             <Kbd>?</Kbd>
             {t('review:hint.all')}
           </p>
@@ -472,44 +504,50 @@ export function WorkstationPage() {
         ref={barRef}
         className="sticky bottom-[var(--sticky-bottom)] z-20 -mx-4 bg-background/95 px-4 py-2 backdrop-blur md:-mx-8 md:px-8 lg:static lg:m-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none"
       >
-        <DecisionBar
-          approveRef={approveRef}
-          blockerText={blockerText}
-          blockers={work.blockers}
-          busy={
-            work.pending === 'approve' || work.pending === 'reject' || work.pending === 'undo' ? work.pending : null
-          }
-          error={work.actionError}
-          gate={gate}
-          nextRef={nextRef}
-          reject={{
-            open: work.rejecting.open,
-            onOpenChange: work.rejecting.setOpen,
-            draft: work.rejecting.draft,
-            onDraftChange: work.rejecting.setDraft,
-            onSubmit: () => void work.reject(),
-            error: work.rejecting.error,
-            disabled: !work.capabilities.decide || !work.bundle,
-          }}
-          result={work.result}
-          skipDisabled={!work.queue.context || work.queue.progress === null}
-          onApprove={approveOrExplain}
-          onJump={jump}
-          decidedNotice={
-            work.decidedElsewhere
-              ? {
-                  text: t('review:decided.notice', { state: t(`workflow:state.${work.decidedElsewhere}`) }),
-                  hasNext: work.queue.next !== null,
-                }
-              : undefined
-          }
-          onNext={() => (work.decidedElsewhere ? void work.goNext() : work.goTo(work.result?.next?.ean ?? null))}
-          onSkip={work.skip}
-          onUndo={() => void work.undo()}
-        />
+        {sampling ? (
+          <SampleDecisionBar sample={sample} />
+        ) : (
+          <DecisionBar
+            approveRef={approveRef}
+            blockerText={blockerText}
+            blockers={work.blockers}
+            busy={
+              work.pending === 'approve' || work.pending === 'reject' || work.pending === 'undo' ? work.pending : null
+            }
+            error={work.actionError}
+            gate={gate}
+            nextRef={nextRef}
+            reject={{
+              open: work.rejecting.open,
+              onOpenChange: work.rejecting.setOpen,
+              draft: work.rejecting.draft,
+              onDraftChange: work.rejecting.setDraft,
+              onSubmit: () => void work.reject(),
+              error: work.rejecting.error,
+              disabled: !work.capabilities.decide || !work.bundle,
+            }}
+            result={work.result}
+            skipDisabled={!work.queue.context || work.queue.progress === null}
+            onApprove={approveOrExplain}
+            onJump={jump}
+            decidedNotice={
+              work.decidedElsewhere
+                ? {
+                    text: t('review:decided.notice', { state: t(`workflow:state.${work.decidedElsewhere}`) }),
+                    hasNext: work.queue.next !== null,
+                  }
+                : undefined
+            }
+            onNext={() => (work.decidedElsewhere ? void work.goNext() : work.goTo(work.result?.next?.ean ?? null))}
+            onSkip={work.skip}
+            onUndo={() => void work.undo()}
+          />
+        )}
       </div>
 
-      {work.outsideQueue ? <ServerNext ean={ean} refreshToken={work.refreshToken} onNext={work.onServerNext} /> : null}
+      {work.outsideQueue && !sampling ? (
+        <ServerNext ean={ean} refreshToken={work.refreshToken} onNext={work.onServerNext} />
+      ) : null}
 
       <ConflictDialog
         conflict={work.conflict?.info ?? null}

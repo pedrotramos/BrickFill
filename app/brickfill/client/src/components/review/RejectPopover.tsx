@@ -89,7 +89,13 @@ export function RejectPopover({
                   htmlFor={`${id}-${reason}`}
                   key={reason}
                 >
-                  <RadioGroupItem data-testid={`reject-reason-${reason}`} id={`${id}-${reason}`} value={reason} />
+                  <RadioGroupItem
+                    // 16px to look at, 44 x 44 to touch: the invisible hit area grows around it (coarse pointers only)
+                    className="touch-target after:-inset-[15px]!"
+                    data-testid={`reject-reason-${reason}`}
+                    id={`${id}-${reason}`}
+                    value={reason}
+                  />
                   {t(`review:reject.reason.${reason}`)}
                 </Label>
               ))}
@@ -118,6 +124,7 @@ export function RejectPopover({
           <div className="flex items-start gap-2.5">
             <Checkbox
               checked={draft.suggestRule}
+              className="touch-target after:-inset-[15px]!"
               data-testid="reject-suggest-rule"
               id={`${id}-rule`}
               onCheckedChange={(checked) => onDraftChange({ ...draft, suggestRule: checked === true })}
