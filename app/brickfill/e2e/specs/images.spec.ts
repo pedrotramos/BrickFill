@@ -126,8 +126,14 @@ async function openCatalogGallery(page: Page, path = '/catalog?view=gallery') {
   await expect(grid).toBeVisible();
 }
 
-// The read limiter (300 a minute) is per person: this file works as the reviewer, so the specs that work as the admin
-// (decisions, the workstation polish) keep their own budget.
+// The read limiter (300 reads a minute) runs before the fixture's X-Dev-User is read, so in fixture mode every spec shares
+// ONE bucket (README: "per address"). A step costs about twenty-five reads (its own and one per picture) and this file opens
+// it a dozen times: the specs that run after it (smoke, workstation) would start with an empty bucket and fail on the
+// limiter, not on what they test. A minute refills it (5 a second), so this file waits that long when it is done.
+test.afterAll(async () => {
+  await new Promise((resolve) => setTimeout(resolve, 60_000));
+});
+
 /** Opens the list of rejected images if it is closed (the page is shared, so an earlier test may have opened it). */
 async function openRejected(page: Page) {
   const details = page.getByTestId('images-rejected');
