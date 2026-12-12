@@ -1,3 +1,6 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { scan } from '../support/a11y';
 import { USERS } from '../support/fixture';
@@ -52,6 +55,35 @@ async function putOrder(request: APIRequestContext, ids: string[], confirm = fal
     },
   });
   expect(response.status()).toBe(200);
+}
+
+/**
+ * The fixture server answers every picture of the seeded product from a folder that scripts/dev-fixtures/generate_images.py
+ * draws (BRICKFILL_FIXTURE_IMAGES_DIR, or <tmp>/brickfill-fixture-images). CI does not run it, and without the files every
+ * tile would show its "could not load" state. Draw a small JPEG for each missing file here (the browser's own canvas), so the
+ * spec does not depend on Python or Pillow, and never overwrite a file that is there.
+ */
+async function ensureFixturePictures(page: Page) {
+  const folder = process.env.BRICKFILL_FIXTURE_IMAGES_DIR?.trim() || join(tmpdir(), 'brickfill-fixture-images');
+  const spec = JSON.parse(
+    readFileSync(resolve(process.cwd(), '..', '..', '..', 'scripts', 'dev-fixtures', 'images.json'), 'utf8')
+  ) as { products: { candidates: { file: string }[] }[] };
+  const missing = spec.products
+    .flatMap((product) => product.candidates.map((candidate) => candidate.file))
+    .filter((file) => !existsSync(join(folder, file)));
+  if (missing.length === 0) return;
+  mkdirSync(folder, { recursive: true });
+  const jpeg = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 96;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, 96, 96);
+    context.fillStyle = '#26324a';
+    context.fillRect(24, 24, 48, 48);
+    return canvas.toDataURL('image/jpeg', 0.9).split(',')[1]!;
+  });
+  for (const file of missing) writeFileSync(join(folder, file), Buffer.from(jpeg, 'base64'));
 }
 
 /**
@@ -163,6 +195,7 @@ test.describe('the set of a product with candidates', () => {
     });
     page = await context.newPage();
     request = context.request;
+    await ensureFixturePictures(page);
     await openImages(page);
   });
   test.afterAll(async () => {
