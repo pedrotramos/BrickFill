@@ -10,6 +10,7 @@ import { readImageFacts } from '../images/store';
 import { runMigrations } from '../db/migrate';
 import { setupCatalogRoutes } from '../routes/catalog-routes';
 import { setupBatchRoutes } from '../routes/batch-routes';
+import { setupImageRoutes } from '../routes/image-routes';
 import { runRoute, type RouteReply } from '../routes/route-harness';
 import { DEFAULT_BATCH_POLICY } from './policy';
 import { drawSample } from './sample';
@@ -1006,6 +1007,171 @@ describe.skipIf(!enabled)('guarded batch approval on Postgres', () => {
       expect(Object.fromEntries(reply.body!.notEligible!.map((r) => [r.reason, r.count]))).toEqual({
         IMAGES_NOT_READY: 2,
       });
+    });
+  });
+
+  describe('the three public paths agree on images: approval, review bundle and batch eligibility', () => {
+    beforeAll(async () => {
+      // the image routes register the image facts the review and the batch read, as the server does at start
+      const recorded: typeof routes = [];
+      const app = Object.fromEntries(
+        ['get', 'post', 'put', 'delete'].map((method) => [
+          method,
+          (path: string, ...handlers: never[]) => void recorded.push({ method, path, handlers }),
+        ])
+      );
+      const appkit = {
+        lakebase: { query: (t: string, p?: unknown[]) => pool.query(t, p), pool },
+        server: { extend: (fn: (a: never) => void) => fn(app as never) },
+      };
+      await setupImageRoutes(
+        appkit as never,
+        {
+          files: { read: async () => undefined },
+          manualEvidence: { root: '/Volumes/main/brickfill/manual_evidence', volume: () => ({}) } as never,
+          job: { jobId: undefined, runner: { run: async () => ({ state: 'RUNNING' }) } },
+        } as never
+      );
+      routes = [...routes, ...recorded];
+    });
+    afterAll(() => registerImageFactsProvider(undefined));
+
+    type Picture = 'selected' | 'candidate' | 'rejected';
+    interface Case {
+      name: string;
+      required: boolean;
+      minimum: number;
+      pictures: Picture[] | null; // null: images were never collected for the product
+      confirmed?: boolean;
+      blocked: boolean;
+    }
+    const cases: Case[] = [
+      { name: 'required off, zero images', required: false, minimum: 1, pictures: null, blocked: false },
+      { name: 'required on, never collected', required: true, minimum: 1, pictures: null, blocked: true },
+      {
+        name: 'required on, all rejected',
+        required: true,
+        minimum: 1,
+        pictures: ['rejected', 'rejected'],
+        confirmed: true,
+        blocked: true,
+      },
+      {
+        name: 'required on, none selected',
+        required: true,
+        minimum: 1,
+        pictures: ['candidate', 'candidate'],
+        confirmed: true,
+        blocked: true,
+      },
+      {
+        name: 'required on, fewer than the minimum',
+        required: true,
+        minimum: 2,
+        pictures: ['selected', 'candidate'],
+        confirmed: true,
+        blocked: true,
+      },
+      {
+        name: 'required on, enough selected and confirmed',
+        required: true,
+        minimum: 2,
+        pictures: ['selected', 'selected'],
+        confirmed: true,
+        blocked: false,
+      },
+    ];
+
+    async function seed(category: string, item: Case) {
+      const ean = await product({ category });
+      await pool.query(
+        `INSERT INTO ${A}.category_settings (scope, scope_id, overrides, updated_by, updated_by_id)
+         VALUES ('category', $1, $2::jsonb, 't', 't')`,
+        [category, JSON.stringify({ images_required: item.required, images_min_images: item.minimum })]
+      );
+      if (item.pictures) {
+        const selected = item.pictures.filter((picture) => picture === 'selected').length;
+        await pool.query(
+          `INSERT INTO ${R}.product_image_set (ean, run_id, consistency_score, selected_count) VALUES ($1, 'run-1', 90, $2)`,
+          [ean, selected]
+        );
+        let position = 0;
+        for (const [index, picture] of item.pictures.entries()) {
+          const chosen = picture === 'selected';
+          if (chosen) position += 1;
+          await pool.query(
+            `INSERT INTO ${R}.product_image
+               (ean, image_id, origin, last_seen_run_id, status, verdict, proposed_selected, proposed_position, normalized_path)
+             VALUES ($1, $2, 'SCRAPED', 'run-1', $3, $4, $5, $6, 'images/x/normalized.jpg')`,
+            [
+              ean,
+              `${index}`.padStart(32, 'a'),
+              picture === 'rejected' ? 'AUTO_REJECTED' : 'NORMALIZED',
+              picture === 'rejected' ? 'POOR' : 'GOOD',
+              chosen,
+              chosen ? position : null,
+            ]
+          );
+        }
+      }
+      if (item.confirmed) {
+        await pool.query(
+          `INSERT INTO ${A}.image_set_confirmation (product_ean, run_id, confirmed_by, confirmed_at, event_id)
+           VALUES ($1, 'run-1', 't', NOW(), 0)`,
+          [ean]
+        );
+      }
+      return ean;
+    }
+
+    it.each(cases)('$name', async (item) => {
+      const category = newCategory();
+      const ean = await seed(category, item);
+      const below = (codes: string[]) => codes.includes('IMAGES_BELOW_MINIMUM');
+
+      // 1. the review bundle (GET /api/products/:ean/review)
+      const bundle = await call('get', '/api/products/:ean/review', { ean });
+      expect(bundle.status).toBe(200);
+      const bundleCodes = ((bundle.body as { blockers?: { code: string }[] }).blockers ?? []).map((b) => b.code);
+      const imageCodes = bundleCodes.filter((code) => code.startsWith('IMAGE') || code === 'RIGHTS_NOT_CLEARED');
+
+      // 2. the batch eligibility of the product's category (GET /api/review/batch/eligibility)
+      const eligible = await eligibility(category);
+      expect(eligible.status).toBe(200);
+      const reasons = Object.fromEntries((eligible.body!.notEligible ?? []).map((row) => [row.reason, row.count]));
+
+      // 3. the approval (PUT /api/products/:ean/review APPROVED)
+      const approval = await call(
+        'put',
+        '/api/products/:ean/review',
+        { ean },
+        {
+          body: {
+            status: 'APPROVED',
+            runId: 'run-1',
+            basedOnEventId: (bundle.body as { lastEventId?: string | null }).lastEventId ?? null,
+          },
+        }
+      );
+      const approvalCodes = ((approval.body as { blockers?: { code: string }[] }).blockers ?? []).map((b) => b.code);
+
+      if (item.blocked) {
+        expect(imageCodes, 'bundle').toEqual(['IMAGES_BELOW_MINIMUM']);
+        expect([approval.status, approval.body?.code], 'approval').toEqual([409, 'BLOCKED']);
+        expect(
+          approvalCodes.filter((code) => code.startsWith('IMAGE')),
+          'approval'
+        ).toEqual(['IMAGES_BELOW_MINIMUM']);
+        // the batch has no per-code reasons: an image blocker of the single approval is IMAGES_NOT_READY there
+        expect(eligible.body, 'eligibility').toMatchObject({ eligible: 0, scanned: 1 });
+        expect(reasons, 'eligibility').toEqual({ IMAGES_NOT_READY: 1 });
+      } else {
+        expect(bundleCodes, 'bundle').toEqual([]);
+        expect(below(approvalCodes), 'approval').toBe(false);
+        expect(approval.status, 'approval').toBe(200);
+        expect(eligible.body, 'eligibility').toMatchObject({ eligible: 1, scanned: 1 });
+        expect(reasons, 'eligibility').toEqual({});
+      }
     });
   });
 

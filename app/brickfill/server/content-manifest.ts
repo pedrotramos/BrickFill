@@ -113,7 +113,7 @@ export const FALLBACK_MANIFEST: ContentManifest = {
       image_min_width: 1000,
       image_min_height: 1000,
       images_enabled: true,
-      images_required: true,
+      images_required: false,
       images_min_images: 1,
       images_max_images: 5,
       images_recommended_min: 3,

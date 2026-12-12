@@ -469,11 +469,11 @@ def test_the_images_task_appends_the_measured_issues_of_the_proposed_set(tmp_pat
 
 
 def test_a_product_without_any_usable_image_gets_the_required_image_issue(tmp_path):
-    from brickfill.content.loader import default_rules
+    from brickfill.content.loader import effective_rules
 
     store = MemoryImageStore()
     pipeline, _ = _pipeline(tmp_path, store, Fetcher({}), VisionStub())
-    pipeline.run(RUN, [ProductInput(EAN, FACTS, default_rules())])
+    pipeline.run(RUN, [ProductInput(EAN, FACTS, effective_rules(overrides={"images_required": True}))])
     assert [(r["issue_code"], r["severity"]) for r in store.issues] == [("NO_IMAGE_CANDIDATE", "ERROR")]
 
 
@@ -598,10 +598,10 @@ def test_the_number_of_scoring_calls_per_product_is_pinned(tmp_path, count, call
 
 
 def test_a_measured_error_lowers_the_stored_score_and_status_like_the_old_path(tmp_path):
-    from brickfill.content.loader import default_rules
+    from brickfill.content.loader import effective_rules
     from brickfill.quality import enrichment_status, quality_score, validate_enrichment
 
-    rules = default_rules()
+    rules = effective_rules(overrides={"images_required": True})
     store = MemoryImageStore()  # no candidate at all: NO_IMAGE_CANDIDATE (ERROR, the profile requires images)
     result, seed = _seed_enrichment(store, rules)
     assert store.enrichments[0]["status"] == "ENRICHED"
@@ -750,9 +750,9 @@ def _seed_result_json() -> str:
 
 
 def test_the_pipeline_repairing_an_old_run_leaves_the_newer_run_on_top(tmp_path, prepare):
-    from brickfill.content.loader import default_rules
+    from brickfill.content.loader import effective_rules
 
-    rules = default_rules()
+    rules = effective_rules(overrides={"images_required": True})
     store = MemoryImageStore()
     _seed_enrichment(store, rules)  # RUN, created 2026-12-12 08:00
     newer = {
@@ -1019,12 +1019,14 @@ def _validate(**kwargs):
     from conftest import EAN as SEED_EAN
     from conftest import make_result
 
+    from brickfill.content.loader import effective_rules
     from brickfill.quality import validate_enrichment
 
     seed = SimpleNamespace(
         ean=SEED_EAN, brand="Acme", source_title="x", department="", category="Tools", subcategory="Drills"
     )
-    return validate_enrichment(seed, make_result(), [], None, **kwargs)
+    # images are not required by default; these tests are about what happens where a category requires them
+    return validate_enrichment(seed, make_result(), [], effective_rules(overrides={"images_required": True}), **kwargs)
 
 
 def _image_codes(issues):

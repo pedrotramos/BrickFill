@@ -47,7 +47,7 @@ describe('the images.* rules group (design 4.11)', () => {
   it('defaults are the neutral e-commerce values of the design, and the profile agrees with them', () => {
     expect(DEFAULT_IMAGE_RULES).toMatchObject({
       enabled: true,
-      required: true,
+      required: false,
       minImages: 1,
       maxImages: 5,
       recommendedMin: 3,
@@ -64,6 +64,14 @@ describe('the images.* rules group (design 4.11)', () => {
       requireRightsCleared: false,
     });
     expect(imageRulesFrom(explain())).toEqual(DEFAULT_IMAGE_RULES);
+  });
+
+  it('requiring images is off by default, and explain says the default comes from the profile', () => {
+    const response = explain();
+    const required = response.effective.find((item) => item.key === 'images_required')!;
+    const minimum = response.effective.find((item) => item.key === 'images_min_images')!;
+    expect(required).toMatchObject({ value: false, origin: { layer: 'BASE' } });
+    expect(minimum.value).toBe(1); // turning required on means at least one image
   });
 
   it('a category override wins over the profile and explain says where it came from', () => {
