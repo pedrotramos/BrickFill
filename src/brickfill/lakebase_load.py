@@ -13,7 +13,8 @@ and only then are the superseded runs removed, so readers always see a consisten
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from brickfill.identifiers import identifier as _identifier
@@ -122,6 +123,37 @@ CHILD_TABLES: dict[str, dict[str, str]] = {
     "product_fact": FACT_COLUMNS,
     "validation_issue": ISSUE_COLUMNS,
 }
+
+
+@dataclass(frozen=True)
+class LoadContext:
+    """What a loader needs to know about this load: the Delta namespace, the quoted Lakebase results schema (from
+    :func:`results_schema`), the run just written (``scope="run"``) and the scope."""
+
+    namespace: str
+    schema: str
+    run_id: str = ""
+    scope: str = "all"
+
+
+# A loader copies one more thing from Delta to the results schema: ``loader(connection, context) -> {table: rows}``. It
+# creates its own tables (idempotently) and must be safe to repeat. A loader runs after the results and the attribute
+# requirements, on the same connection, and its counts join the load's result.
+Loader = Callable[[Any, LoadContext], dict[str, int]]
+
+# --- LOADERS (registration point: one appended line per task, nothing else is edited here) ---
+LOADERS: tuple[Loader, ...] = (
+    # e.g. load_signals,  (lakebase_load_signals.py)
+)
+# --- end LOADERS ---
+
+
+def run_loaders(connection: Any, context: LoadContext) -> dict[str, int]:
+    """Run every registered loader and merge the row counts they report."""
+    counts: dict[str, int] = {}
+    for loader in LOADERS:
+        counts.update(loader(connection, context))
+    return counts
 
 
 def results_schema(name: str) -> str:
@@ -327,6 +359,29 @@ def grant_app_read(connection, schema: str, app_role: str) -> None:
         print(f"WARNING: could not grant read access to {app_role!r}: {exc}")
 
 
+def complete_run_items(
+    *, endpoint: str, database: str, app_schema: str, results_schema: str, run_id: str, scope: str = "run"
+) -> int:
+    """After a successful load, close the products of ``run_id`` still open in the app's work queue as succeeded.
+
+    Nothing to do for a run that enriched nothing (no ``run_id``), for a repair load (``scope="all"``) or before the app
+    created its queue (the items of an untracked run do not exist, so the update matches no row).
+    """
+    from brickfill.runs import RunStore  # imported late: the loader itself does not need the queue
+
+    if scope != "run" or not run_id:
+        return 0
+    store = RunStore(lambda: connect(endpoint, database), app_schema=app_schema, results_schema=results_schema)
+    try:
+        if not store.available():
+            return 0
+        completed = store.complete_run(run_id)
+        store.event("LOADED", run_id=run_id, params={"succeeded": completed})
+        return completed
+    finally:
+        store.close()
+
+
 def run(
     *,
     catalog: str,
@@ -356,6 +411,9 @@ def run(
         else:
             counts = load_results(connection, namespace, target, run_id if scope == "run" else "")
         counts["attribute_requirement_source"] = requirements
+        counts.update(
+            run_loaders(connection, LoadContext(namespace=namespace, schema=target, run_id=run_id, scope=scope))
+        )
         if app_role:
             grant_app_read(connection, target, app_role)
     print(f"Loaded into Lakebase schema {target}: {counts}")
