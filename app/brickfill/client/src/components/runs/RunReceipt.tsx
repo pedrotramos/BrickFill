@@ -96,7 +96,10 @@ export function ReceiptItems({ items, language }: { items: RunItem[]; language: 
             return (
               <tr data-testid={`receipt-item-${item.ean}`} key={item.ean}>
                 <td className="px-3 py-2">
-                  <Link className="underline-offset-4 hover:underline" to={`/review/${encodeURIComponent(item.ean)}`}>
+                  <Link
+                    className="touch-min inline-flex items-center underline-offset-4 hover:underline"
+                    to={`/review/${encodeURIComponent(item.ean)}`}
+                  >
                     {item.title?.trim() || item.ean}
                   </Link>
                   {item.stalled ? <p className="text-xs text-warning">{t('runs:item.stalled')}</p> : null}

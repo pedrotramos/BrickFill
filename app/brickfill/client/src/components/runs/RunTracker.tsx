@@ -25,7 +25,7 @@ const RunTitle = ({ run }: { run: Run }) => {
     <div className="min-w-0">
       <h3 className="flex flex-wrap items-baseline gap-x-2 text-base font-semibold">
         <Link
-          className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="touch-min inline-flex items-center rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           to={`/runs/${encodeURIComponent(run.id)}`}
         >
           {t('runs:run', { id: run.id })}

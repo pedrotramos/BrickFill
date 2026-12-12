@@ -507,22 +507,62 @@ for (const [language, title, runs, confirm] of [
   });
 }
 
+/** Every visible interactive element inside `scope`, as a label for the report and whether it has a 44x44 hit area. */
+async function interactiveTargets(scope: Locator): Promise<{ label: string; ok: boolean }[]> {
+  const selector =
+    'a[href], button, input, select, textarea, summary, [role="button"], [role="checkbox"], [role="tab"], [role="combobox"], [tabindex]:not([tabindex="-1"])';
+  const handles = await scope.locator(selector).elementHandles();
+  const found: { label: string; ok: boolean }[] = [];
+  for (const handle of handles) {
+    await handle.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'center' }));
+    const result = await handle.evaluate((element, size) => {
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      if (box.width === 0 || box.height === 0 || style.visibility === 'hidden') return null;
+      const cx = box.x + box.width / 2;
+      const cy = box.y + box.height / 2;
+      const edge = size / 2 - 1;
+      const ok = [
+        [-edge, 0],
+        [edge, 0],
+        [0, -edge],
+        [0, edge],
+      ].every(([dx, dy]) => {
+        const hit = document.elementFromPoint(cx + dx!, cy + dy!);
+        return (
+          hit !== null &&
+          (hit === element ||
+            element.contains(hit) ||
+            ((hit as Element).closest('label') === element.closest('label') && element.closest('label') !== null))
+        );
+      });
+      const name =
+        element.getAttribute('data-testid') ??
+        element.getAttribute('aria-label') ??
+        element.textContent?.trim().slice(0, 30);
+      return { label: `${element.tagName.toLowerCase()} ${name ?? ''}`.trim(), ok };
+    }, TARGET);
+    if (result) found.push(result);
+  }
+  return found;
+}
+
 test.describe('on a phone (coarse pointer)', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('the confirmation, its controls and the Runs actions are 44px targets and fit the screen', async ({
+  test('every visible control of the confirmation and of Runs is a 44px target, and nothing scrolls sideways', async ({
     page,
   }, testInfo) => {
     await openFromCatalog(page, 'q=kestrel', [NEVER.cancelPath, REVIEWED]);
-    for (const id of ['enrich-confirm', 'enrich-cancel', 'enrich-images-checkbox', 'enrich-reopens-include']) {
-      const control = page.getByTestId(id);
-      await control.evaluate((element) => element.scrollIntoView({ block: 'center' }));
-      expect(await hasHitArea(control), `${id} has a 44x44 hit area`).toBe(true);
-    }
-    for (const toggle of [page.getByTestId('enrich-reopens-list-toggle'), page.getByTestId('enrich-see-rules')]) {
-      await toggle.evaluate((element) => element.scrollIntoView({ block: 'center' }));
-      expect(await hasHitArea(toggle)).toBe(true);
-    }
+    await page.getByTestId('enrich-reopens-list-toggle').click();
+    const dialog = await interactiveTargets(page.getByTestId('enrich-dialog'));
+    expect(dialog.length).toBeGreaterThan(5);
+    expect(
+      // the dialog's own close button is AppKit's; PR #61 gives every such slot its hit area in index.css, then this
+      // exception goes (Cancel is always there meanwhile)
+      dialog.filter((target) => !target.ok && target.label !== 'button Close').map((target) => target.label),
+      'dialog targets under 44x44'
+    ).toEqual([]);
     const overflow = await page
       .getByTestId('enrich-dialog')
       .evaluate((element) => element.scrollWidth - element.clientWidth);
@@ -531,11 +571,29 @@ test.describe('on a phone (coarse pointer)', () => {
     await page.getByTestId('enrich-cancel').click();
 
     await page.goto('/runs');
-    for (const id of [`run-cancel-${FIXTURE_RUN.open}`, 'exception-retry-BLANK_SCREENSHOT']) {
-      const control = page.getByTestId(id);
-      await control.evaluate((element) => element.scrollIntoView({ block: 'center' }));
-      expect(await hasHitArea(control), `${id} has a 44x44 hit area`).toBe(true);
-    }
+    await expect(page.getByTestId('exception-BLANK_SCREENSHOT')).toBeVisible();
+    await page.getByTestId('runs-load-older').click();
+    const runs = await interactiveTargets(page.getByTestId('page-runs'));
+    expect(runs.length).toBeGreaterThan(5);
+    expect(
+      runs.filter((target) => !target.ok).map((target) => target.label),
+      'Runs targets under 44x44'
+    ).toEqual([]);
+    await page.goto(`/runs/${FIXTURE_RUN.finished}`);
+    await page.getByTestId('run-receipt-toggle').click();
+    const detail = await interactiveTargets(page.getByTestId('page-runs'));
+    expect(
+      detail.filter((target) => !target.ok).map((target) => target.label),
+      'run detail targets'
+    ).toEqual([]);
+    await page.goto('/catalog');
+    const banner = await interactiveTargets(page.getByTestId('enrich-banner-runs').locator('..'));
+    expect(banner.length).toBeGreaterThanOrEqual(1);
+    expect(
+      banner.filter((target) => !target.ok).map((target) => target.label),
+      'banner link'
+    ).toEqual([]);
+    await page.goto('/runs');
     const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(sideways, 'no sideways scroll on Runs').toBeLessThanOrEqual(0);
     await testInfo.attach('runs-phone.png', {

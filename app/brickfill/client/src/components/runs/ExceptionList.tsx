@@ -100,7 +100,7 @@ export function ExceptionList({
                 {group.items.map((item) => (
                   <li className="flex items-baseline justify-between gap-3" key={item.ean}>
                     <Link
-                      className="min-w-0 truncate underline-offset-4 hover:underline"
+                      className="touch-min inline-flex min-w-0 items-center truncate underline-offset-4 hover:underline"
                       to={`/review/${encodeURIComponent(item.ean)}`}
                     >
                       {item.title?.trim() || item.ean}
