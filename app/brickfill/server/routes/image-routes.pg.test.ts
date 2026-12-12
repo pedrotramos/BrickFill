@@ -507,6 +507,46 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
       expect(byId(await list(ean), b!)).toMatchObject({ position: 2 }); // untouched
     });
 
+    it('the stale answer names the newest event by number (not by text), so retrying with it succeeds', async () => {
+      const ean = await product();
+      const [a, b] = await gallery(ean);
+      // ids that cross a digit boundary: as text '99999' sorts after '100000', as a number it is the older one
+      await rows(`SELECT setval(pg_get_serial_sequence('${A}.audit_event', 'id'), 99998)`);
+      const stale = await lastEvent(ean);
+      expect((await putSet(ean, [{ id: a!, selected: true, position: 1 }])).status).toBe(200);
+      expect(
+        (
+          await putSet(ean, [
+            { id: b!, selected: true, position: 1 },
+            { id: a!, selected: true, position: 2 },
+          ])
+        ).status
+      ).toBe(200);
+      const newest = await lastEvent(ean);
+      expect(Number(newest)).toBeGreaterThanOrEqual(100000);
+      expect((await list(ean)).body?.set).toMatchObject({ lastEventId: newest });
+
+      const refused = await putSet(ean, [{ id: a!, selected: true, position: 1 }], { expectedEventId: stale });
+      expect(refused.status).toBe(409);
+      expect(refused.body?.conflict?.latestEventId).toBe(newest);
+      const retried = await putSet(ean, [{ id: a!, selected: true, position: 1 }], {
+        expectedEventId: refused.body?.conflict?.latestEventId,
+      });
+      expect(retried.status).toBe(200);
+    });
+
+    it('a decision on an image that cannot take it answers with the same newest event as the gallery', async () => {
+      const ean = await product();
+      const [a] = await gallery(ean);
+      await rows(`SELECT setval(pg_get_serial_sequence('${A}.audit_event', 'id'), 999998)`);
+      expect((await putSet(ean, [{ id: a!, selected: true, position: 1 }])).status).toBe(200);
+      expect((await putSet(ean, [{ id: a!, selected: true, position: 1 }])).status).toBe(200);
+      // restoring an image that is not rejected is a conflict (IMAGE_NOT_REJECTED): it carries the newest event too
+      const reply = await restore(ean, a!, { reason: 'It is fine' });
+      expect(reply.status).toBe(409);
+      expect(reply.body?.conflict?.latestEventId).toBe((await list(ean)).body?.set?.lastEventId);
+    });
+
     it('two saves of the same page: exactly one wins', async () => {
       const ean = await product();
       const [a, b] = await gallery(ean);
