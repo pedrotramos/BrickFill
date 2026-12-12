@@ -248,8 +248,17 @@ describe('parseCatalogQuery', () => {
   it('searches every word, ignoring case and accents, with at most eight words', () => {
     expect(ok({ q: '  CAFÉ   Grinder ' }).tokens).toEqual(['cafe', 'grinder']);
     expect(ok({ q: 'Coração' }).tokens).toEqual(['coracao']);
-    expect(ok({ q: Array.from({ length: 12 }, (_, i) => `w${i}`).join(' ') }).tokens).toHaveLength(8);
     expect(ok({ q: '   ' }).tokens).toEqual([]);
+  });
+
+  it('accepts eight words and refuses a ninth with 400 instead of silently dropping the tail', () => {
+    const words = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ');
+    expect(ok({ q: words(8) }).tokens).toHaveLength(8);
+    for (const q of [words(9), words(12), `${words(8)}\t\u00a0extra`]) {
+      expect(refused({ q }), q).toMatchObject({ code: 'INVALID_CATALOG_QUERY' });
+    }
+    // the same on select-all, which reads the same filter
+    expect(refused({ q: words(9), tab: 'review' })).toMatchObject({ code: 'INVALID_CATALOG_QUERY' });
   });
 
   it('reads a GTIN typed with spaces, dashes or dots as digits', () => {

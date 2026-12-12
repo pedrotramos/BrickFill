@@ -20,14 +20,44 @@ function sourceFiles(directory: string): string[] {
   });
 }
 
-/** Every key the client reads today, taken from its source so a new use cannot slip past the allow-list. */
-function keysUsedByTheClient(): string[] {
-  const keys = new Set<string>();
+/** What the client reads today: every call site of `useCatalogQuery` and the key it passes. Pinned exactly. */
+const CLIENT_CALLS: Record<string, number> = {
+  attribute_requirement_summary: 1,
+  catalog_overview: 1,
+  category_tree: 5,
+  issue_codes: 1,
+  next_in_queue: 1,
+  product_attributes: 1,
+  product_detail: 1,
+  product_facts: 1,
+  product_issues: 1,
+  product_list: 1,
+};
+const withoutComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+/**
+ * Every use of `useCatalogQuery` in the client source (tests aside), comments removed. A use that is not a call whose
+ * first argument is a plain string literal (a variable, a template literal, a wrapper, an alias, a call split over
+ * lines with a computed key) is returned as `dynamic`, so a key the allow-list cannot see fails the test.
+ */
+function clientUses(): { keys: string[]; dynamic: string[] } {
+  const keys: string[] = [];
+  const dynamic: string[] = [];
   for (const file of sourceFiles(clientRoot)) {
-    for (const match of readFileSync(file, 'utf8').matchAll(/useCatalogQuery\(\s*'([a-z_]+)'/g)) keys.add(match[1]!);
+    const source = withoutComments(readFileSync(file, 'utf8'));
+    for (const match of source.matchAll(/\buseCatalogQuery\b/g)) {
+      const before = source.slice(Math.max(0, match.index - 40), match.index);
+      const after = source.slice(match.index + match[0].length);
+      if (/function\s+$/.test(before)) continue; // the definition
+      if (/import\b[^;]*$/.test(before) || /^\s*[,}]/.test(after)) continue; // an import specifier
+      const call = /^\s*(?:<[^()]*>)?\s*\(\s*(['"])([a-z_]+)\1\s*[,)]/.exec(after);
+      if (call) keys.push(call[2]!);
+      else dynamic.push(`${file.slice(clientRoot.length + 1)}: ${after.slice(0, 60).replace(/\s+/g, ' ')}`);
+    }
   }
-  return [...keys].sort();
+  return { keys: keys.sort(), dynamic };
 }
+const keysUsedByTheClient = () => [...new Set(clientUses().keys)];
 
 function mount(rows: Record<string, unknown>[] = []) {
   const calls: { text: string; params: unknown[] }[] = [];
@@ -64,9 +94,23 @@ const LIST_DEFAULTS = {
 };
 
 describe('the old query endpoint', () => {
+  it('sees every use of the query hook: all are plain string literals, and none was added or dropped unseen', () => {
+    const { keys, dynamic } = clientUses();
+    expect(dynamic).toEqual([]);
+    const counts: Record<string, number> = {};
+    for (const key of keys) counts[key] = (counts[key] ?? 0) + 1;
+    expect(counts).toEqual(CLIENT_CALLS);
+    expect(keys).toHaveLength(Object.values(CLIENT_CALLS).reduce((sum, n) => sum + n, 0));
+  });
+
+  it('only the query hook reads the endpoint: no other client code builds a /api/lakebase-query URL', () => {
+    const users = sourceFiles(clientRoot).filter((file) => readFileSync(file, 'utf8').includes('lakebase-query'));
+    expect(users.map((file) => file.slice(clientRoot.length + 1))).toEqual(['lib/catalog-query.ts']);
+  });
+
   it('still serves every key the client uses today', async () => {
     const used = keysUsedByTheClient();
-    expect(used.length).toBeGreaterThanOrEqual(10);
+    expect(used).toHaveLength(Object.keys(CLIENT_CALLS).length);
     const { calls, get } = mount([{ ean: '1' }]);
     for (const key of used) {
       expect(LEGACY_QUERY_KEYS as readonly string[], key).toContain(key);
