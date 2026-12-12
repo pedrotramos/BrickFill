@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { dedupedRead } from './shared-reads';
 
 /**
  * Row of each catalog query in config/lakebase-queries, as the server returns it from Lakebase. Columns read from the
@@ -147,21 +148,26 @@ export function useCatalogQuery<K extends CatalogQueryKey>(
   useEffect(() => {
     const controller = new AbortController();
     const search = new URLSearchParams(JSON.parse(serialized) as Record<string, string>);
-    fetch(`/api/lakebase-query/${key}?${search.toString()}`, { signal: controller.signal })
-      .then(async (response) => {
-        // A proxy or crash page answers with HTML; report it as a failed query, not a JSON parse error.
-        const body = (await response.json().catch(() => ({}))) as {
-          rows?: CatalogRows<K>;
-          code?: string;
-          error?: string;
-        };
-        if (!response.ok || !body.rows) {
-          throw new QueryError(
-            body.error ?? 'Could not query the Lakebase tables.',
-            body.code ?? 'LAKEBASE_QUERY_FAILED'
-          );
-        }
-        setResult({ id: requestId, data: body.rows, error: null, errorCode: null });
+    const url = `/api/lakebase-query/${key}?${search.toString()}`;
+    // the same query asked twice at once (a double effect, a screen and its read-ahead) is one request
+    dedupedRead(url, async () => {
+      const response = await fetch(url);
+      // A proxy or crash page answers with HTML; report it as a failed query, not a JSON parse error.
+      const body = (await response.json().catch(() => ({}))) as {
+        rows?: CatalogRows<K>;
+        code?: string;
+        error?: string;
+      };
+      if (!response.ok || !body.rows) {
+        throw new QueryError(
+          body.error ?? 'Could not query the Lakebase tables.',
+          body.code ?? 'LAKEBASE_QUERY_FAILED'
+        );
+      }
+      return body.rows;
+    })
+      .then((rows) => {
+        if (!controller.signal.aborted) setResult({ id: requestId, data: rows, error: null, errorCode: null });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;

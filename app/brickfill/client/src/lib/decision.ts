@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ApiError, errorText } from './api-errors';
 import { api, ConflictError, type ConflictInfo } from './api/client';
+import { dedupedRead } from './shared-reads';
 import type { Blocker } from './workflow';
 
 /*
@@ -67,6 +68,37 @@ export function recallRejectReason(storage: TextStorage | null | undefined): Rej
   } catch {
     return null;
   }
+}
+
+/* ---- clearing a value (R): the reason goes to the audit trail, so it is asked for ---- */
+
+/** Quick answers for the reason popover; the text is the person's to edit, the server keeps it as written. */
+export const CLEAR_QUICK_REASONS = [
+  'NOT_ON_SOURCE',
+  'WRONG_VALUE',
+  'WRONG_VARIANT',
+  'CANNOT_VERIFY',
+  'NOT_APPLICABLE',
+] as const;
+export type ClearQuickReason = (typeof CLEAR_QUICK_REASONS)[number];
+
+/** The server's limits for the reason of a check (trimmed). */
+export const CLEAR_REASON_MIN_LENGTH = 3;
+export const CLEAR_REASON_MAX_LENGTH = 500;
+
+export function clearReasonProblem(text: string): 'short' | 'long' | null {
+  const length = text.trim().length;
+  if (length < CLEAR_REASON_MIN_LENGTH) return 'short';
+  return length > CLEAR_REASON_MAX_LENGTH ? 'long' : null;
+}
+
+export function clearRequest(reason: string, context: DecisionContext) {
+  return {
+    state: 'CLEARED' as const,
+    reason: reason.trim(),
+    runId: context.runId,
+    expectedEventId: context.basedOnEventId,
+  };
 }
 
 /* ---- the decision request ---- */
@@ -265,11 +297,9 @@ export const ReviewBundleSchema = z.object({
 export type ReviewBundle = z.infer<typeof ReviewBundleSchema>;
 export type BundleAttribute = ReviewBundle['attributes'][number];
 
-export function loadReviewBundle(ean: string, signal?: AbortSignal): Promise<ReviewBundle> {
-  return api.request(`/api/products/${encodeURIComponent(ean)}/review`, ReviewBundleSchema, {
-    signal,
-    fallbackKey: 'errors:REVIEW_LOAD_FAILED',
-  });
+export function loadReviewBundle(ean: string): Promise<ReviewBundle> {
+  const url = `/api/products/${encodeURIComponent(ean)}/review`;
+  return dedupedRead(url, () => api.request(url, ReviewBundleSchema, { fallbackKey: 'errors:REVIEW_LOAD_FAILED' }));
 }
 
 /* ---- the calls ---- */
@@ -293,14 +323,19 @@ export async function saveAttributeCheck(
   ean: string,
   code: string,
   state: CheckState,
-  context: { runId: string | null; expectedEventId: string | null }
+  context: { runId: string | null; expectedEventId: string | null; reason?: string }
 ): Promise<string | null> {
   const saved = await api.request(
     `/api/products/${encodeURIComponent(ean)}/attributes/${encodeURIComponent(code)}/check`,
     SavedCheckSchema,
     {
       method: 'PUT',
-      body: { state, runId: context.runId, expectedEventId: context.expectedEventId },
+      body: {
+        state,
+        runId: context.runId,
+        expectedEventId: context.expectedEventId,
+        ...(context.reason ? { reason: context.reason.trim() } : {}),
+      },
       fallbackKey: 'errors:REVIEW_SAVE_FAILED',
     }
   );

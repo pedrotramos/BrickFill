@@ -3,28 +3,24 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test';
 export const COLOR = { code: 'color', name: 'Color', original: 'White' } as const;
 
 /**
- * Waits for a screen to be on the page, and rides out the server's rate limit: reads are limited to 300 a minute,
- * refilled continuously, and in fixture mode the limit is counted per address (the dev identity comes after it), so a
- * long run can be told to wait. That is the limiter working, not a defect.
+ * Waits for a screen to be on the page. If the server answered "too many requests" instead (reads are limited to 300 a
+ * minute per person and, in fixture mode, per address), waits a moment and presses "Try again" only if that button is
+ * still there; every wait is bounded. That is the limiter working, not a defect.
  */
 export async function waitForScreen(page: Page, testId: string): Promise<void> {
-  const throttled = page.getByText('Too many requests in a short time');
-  for (let attempt = 0; attempt < 4; attempt += 1) {
+  const screen = page.getByTestId(testId);
+  const retry = page.getByRole('button', { name: 'Try again' });
+  for (let attempt = 0; attempt < 3; attempt += 1) {
     const state = await Promise.race([
-      page
-        .getByTestId(testId)
-        .waitFor({ timeout: 15_000 })
-        .then(() => 'ready' as const),
-      throttled
-        .first()
-        .waitFor({ timeout: 15_000 })
-        .then(() => 'throttled' as const),
+      screen.waitFor({ timeout: 15_000 }).then(() => 'ready' as const),
+      retry.waitFor({ timeout: 15_000 }).then(() => 'retry' as const),
     ]).catch(() => 'timeout' as const);
-    if (state !== 'throttled') break;
-    await page.waitForTimeout(10_000);
-    await page.getByRole('button', { name: 'Try again' }).click();
+    if (state !== 'retry') break;
+    await page.waitForTimeout(6_000);
+    if (await screen.isVisible()) break;
+    if (await retry.isVisible()) await retry.click();
   }
-  await expect(page.getByTestId(testId)).toBeVisible();
+  await expect(screen).toBeVisible();
 }
 
 export async function openProduct(page: Page, ean: string): Promise<void> {
@@ -92,7 +88,7 @@ export async function clearValues(request: APIRequestContext, ean: string, count
   for (const attribute of bundle.attributes.slice(0, count)) {
     const response = await request.put(`/api/products/${ean}/attributes/${attribute.code}/check`, {
       headers,
-      data: { state: 'CLEARED', runId: bundle.runId, expectedEventId: eventId },
+      data: { state: 'CLEARED', reason: 'Not on the source page', runId: bundle.runId, expectedEventId: eventId },
     });
     expect(response.status()).toBe(200);
     eventId = ((await response.json()) as { eventId: string }).eventId;

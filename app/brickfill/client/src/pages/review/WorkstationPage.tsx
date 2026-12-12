@@ -23,6 +23,8 @@ import { ConflictDialog } from '../../components/ConflictDialog';
 import { EvidencePanel } from '../../components/evidence/EvidencePanel';
 import { EnrichProductButton } from '../../components/EnrichProductButton';
 import { groupAttributes, moveSelection, nextToCheck, visibleOrder } from '../../components/review/attribute-groups';
+import { ClearPopover } from '../../components/review/ClearPopover';
+import { ServerNext } from '../../components/review/ServerNext';
 import { AttributeList, type CollapsibleGroup } from '../../components/review/AttributeList';
 import { DecisionBar } from '../../components/review/DecisionBar';
 import { EditorialTexts } from '../../components/review/EditorialTexts';
@@ -145,13 +147,13 @@ export function WorkstationPage() {
       }
     },
     'workstation.clear': () => {
-      if (!decided && selected && work.capabilities.act) void work.clear(selected);
+      if (!decided && !work.decidedElsewhere && selected && work.capabilities.act) work.clearing.start(selected);
     },
     'workstation.compare': () => work.compare.setOpen(!work.compare.open),
     'workstation.images': () => setStep('images'),
     'workstation.content': () => setStep('content'),
     'workstation.previousProduct': () => work.goTo(work.queue.previous),
-    'workstation.nextProduct': () => work.goTo(work.queue.next),
+    'workstation.nextProduct': () => void work.goNext(),
     'workstation.approve': approveOrExplain,
     'workstation.reject': () => {
       if (!decided && work.capabilities.decide && work.pending === null) work.rejecting.setOpen(true);
@@ -227,8 +229,8 @@ export function WorkstationPage() {
         attribute: selectedView,
         // A, E and R are the keys of these buttons; a person who may not act sees no button
         onAccept: work.capabilities.act ? acceptSelected : undefined,
-        onClear: work.capabilities.act ? () => void work.clear(selectedView.code) : undefined,
-        busy: work.pending !== null || decided,
+        onClear: work.capabilities.act ? () => work.clearing.start(selectedView.code) : undefined,
+        busy: work.pending !== null || decided || work.decidedElsewhere !== null,
         editRequested,
         onSaveEdit: work.capabilities.act
           ? (value: string, reason: string, draft: Parameters<typeof work.saveOverride>[4]) =>
@@ -277,33 +279,33 @@ export function WorkstationPage() {
 
       <IdentityStrip
         aside={
-          <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
-            <QueueBar
-              next={work.queue.next}
-              previous={work.queue.previous}
-              progress={work.queue.progress}
-              onNext={() => work.goTo(work.queue.next)}
-              onPrevious={() => work.goTo(work.queue.previous)}
-            />
-            <div className="flex items-center gap-2">
-              {reopened ? null : (
-                <Button
-                  aria-keyshortcuts="C"
-                  aria-pressed={work.compare.open}
-                  className="touch-min"
-                  data-testid="compare-toggle"
-                  size="sm"
-                  variant={work.compare.open ? 'secondary' : 'outline'}
-                  onClick={() => work.compare.setOpen(!work.compare.open)}
-                >
-                  <GitCompare aria-hidden className="mr-1.5 h-4 w-4" />
-                  {t('review:compare.action')}
-                  <Kbd className="ml-2 hidden xl:inline-flex">C</Kbd>
-                </Button>
-              )}
-              <EnrichProductButton ean={ean} neverEnriched={product?.status === 'PENDING'} onFinished={work.refresh} />
-            </div>
-          </div>
+          <QueueBar
+            next={work.queue.next}
+            previous={work.queue.previous}
+            progress={work.queue.progress}
+            onNext={() => void work.goNext()}
+            onPrevious={() => work.goTo(work.queue.previous)}
+          />
+        }
+        actions={
+          <>
+            {reopened ? null : (
+              <Button
+                aria-keyshortcuts="C"
+                aria-pressed={work.compare.open}
+                className="touch-min"
+                data-testid="compare-toggle"
+                size="sm"
+                variant={work.compare.open ? 'secondary' : 'outline'}
+                onClick={() => work.compare.setOpen(!work.compare.open)}
+              >
+                <GitCompare aria-hidden className="mr-1.5 h-4 w-4" />
+                {t('review:compare.action')}
+                <Kbd className="ml-2 hidden xl:inline-flex">C</Kbd>
+              </Button>
+            )}
+            <EnrichProductButton ean={ean} neverEnriched={product?.status === 'PENDING'} onFinished={work.refresh} />
+          </>
         }
         brand={product?.verified_brand || product?.source_brand || work.row?.brand || null}
         category={product?.category ?? work.row?.category ?? null}
@@ -357,7 +359,9 @@ export function WorkstationPage() {
         </div>
 
         <TabsContent
-          className="grid min-h-0 flex-1 gap-3 data-[state=inactive]:hidden lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
+          className={`grid min-h-0 flex-1 gap-3 data-[state=inactive]:hidden ${
+            panel ? 'lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]' : 'lg:grid-cols-[minmax(0,1fr)_17rem]'
+          }`}
           value="content"
         >
           <section
@@ -388,6 +392,21 @@ export function WorkstationPage() {
               onToggle={(group) => setExpanded((current) => ({ ...current, [group]: !current[group] }))}
             />
           </section>
+          <ClearPopover
+            attributeName={work.clearing.state ? nameOf(work.clearing.state.code) : ''}
+            busy={work.pending === 'clear'}
+            error={work.clearing.state?.error ?? null}
+            open={work.clearing.state !== null}
+            text={work.clearing.state?.text ?? ''}
+            onCancel={work.clearing.cancel}
+            onSubmit={() => void work.clearing.submit()}
+            onTextChange={work.clearing.setText}
+          >
+            <div
+              aria-hidden
+              className="pointer-events-none fixed top-1/3 left-1/2 size-0 lg:absolute lg:top-auto lg:right-8 lg:left-auto lg:bottom-1/2"
+            />
+          </ClearPopover>
           {wide ? (
             <section
               aria-label={t('review:evidence.title')}
@@ -397,13 +416,13 @@ export function WorkstationPage() {
               {panel ? (
                 <EvidencePanel key={`${panel.attribute.code}:${work.panelEpoch}`} {...panel} />
               ) : (
-                <Empty>
-                  <EmptyHeader>
-                    <MousePointerClick aria-hidden className="mx-auto mb-2 h-6 w-6 text-muted-foreground" />
-                    <EmptyTitle>{t('review:evidence.emptyTitle')}</EmptyTitle>
-                    <EmptyDescription>{t('review:evidence.emptyDescription')}</EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
+                <div className="flex items-start gap-3 p-4 text-sm text-muted-foreground" data-testid="evidence-empty">
+                  <MousePointerClick aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+                  <div className="space-y-0.5">
+                    <p className="font-medium text-foreground">{t('review:evidence.emptyTitle')}</p>
+                    <p className="text-xs">{t('review:evidence.emptyDescription')}</p>
+                  </div>
+                </div>
               )}
             </section>
           ) : (
@@ -460,11 +479,21 @@ export function WorkstationPage() {
           skipDisabled={!work.queue.context || work.queue.progress === null}
           onApprove={approveOrExplain}
           onJump={jump}
-          onNext={() => work.goTo(work.result?.next?.ean ?? null)}
+          decidedNotice={
+            work.decidedElsewhere
+              ? {
+                  text: t('review:decided.notice', { state: t(`workflow:state.${work.decidedElsewhere}`) }),
+                  hasNext: work.queue.next !== null,
+                }
+              : undefined
+          }
+          onNext={() => (work.decidedElsewhere ? void work.goNext() : work.goTo(work.result?.next?.ean ?? null))}
           onSkip={work.skip}
           onUndo={() => void work.undo()}
         />
       </div>
+
+      {work.outsideQueue ? <ServerNext ean={ean} refreshToken={work.refreshToken} onNext={work.onServerNext} /> : null}
 
       <ConflictDialog
         conflict={work.conflict?.info ?? null}

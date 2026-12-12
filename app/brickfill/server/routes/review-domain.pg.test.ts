@@ -772,7 +772,11 @@ describe.skipIf(!enabled)('review domain on Postgres', () => {
     it('blocks the approval of a CRITICAL attribute whose check was cleared, in the bundle and the approval alike', async () => {
       const ean = await product(critical(0.2));
       await check(ean, 'weight', { state: 'ACCEPTED', expectedEventId: null });
-      await check(ean, 'weight', { state: 'CLEARED', expectedEventId: await lastEvent(ean) });
+      await check(ean, 'weight', {
+        state: 'CLEARED',
+        reason: 'Not on the source',
+        expectedEventId: await lastEvent(ean),
+      });
       const shown = await bundle(ean);
       expect(attrOf(shown, 'weight').checkState).toBe('CLEARED');
       expect(shown.body?.blockers?.map((b) => `${b.code}:${b.target.key}`)).toEqual(['ATTRIBUTE_TO_CHECK:weight']);
@@ -786,7 +790,7 @@ describe.skipIf(!enabled)('review domain on Postgres', () => {
 
     it('a CLEARED check blocks even when the confidence alone would verify the value', async () => {
       const ean = await product(critical(0.95));
-      await check(ean, 'weight', { state: 'CLEARED', expectedEventId: null });
+      await check(ean, 'weight', { state: 'CLEARED', reason: 'Not on the source', expectedEventId: null });
       expect((await decide(ean, 'APPROVED')).body?.code).toBe('BLOCKED');
     });
 

@@ -8,6 +8,7 @@ import { useCatalogQuery } from '../../lib/catalog-query';
 import {
   blockerViews,
   classifyDecisionFailure,
+  clearReasonProblem,
   decisionRequest,
   loadPublishedDiff,
   loadReviewBundle,
@@ -23,6 +24,7 @@ import {
   type ReviewBundle,
 } from '../../lib/decision';
 import { draftKey, drafts } from '../../lib/draft-store';
+import { dedupedRead } from '../../lib/shared-reads';
 import {
   type ManualEvidence,
   type ManualEvidenceDraft,
@@ -33,6 +35,11 @@ import {
 import {
   PREFETCH_DELAY_MILLISECONDS,
   adjacent,
+  isDecidedState,
+  noteRateLimited,
+  prefetchAllowed,
+  rateLimitedUntil,
+  resolveNextOpen,
   createQueueContext,
   loadProductRow,
   loadQueueContext,
@@ -52,6 +59,7 @@ import type { AttributeOverride, GeneratedPayload } from './attribute-views';
 import { buildAttributeViews, issuesByAttribute, parseJson } from './attribute-views';
 import { toReviewRow } from './attribute-groups';
 import type { DecisionResult } from './DecisionBar';
+import { useMediaQuery } from './use-media-query';
 import { useRecapture } from './use-recapture';
 
 /* ---- what the server knows about the edits and the reviewer's own evidence ---- */
@@ -62,9 +70,8 @@ const ReviewStateSchema = z.object({
 });
 
 function loadReviewState(ean: string) {
-  return api.request(`/api/products/${encodeURIComponent(ean)}/review-state`, ReviewStateSchema, {
-    fallbackKey: 'errors:REVIEW_LOAD_FAILED',
-  });
+  const url = `/api/products/${encodeURIComponent(ean)}/review-state`;
+  return dedupedRead(url, () => api.request(url, ReviewStateSchema, { fallbackKey: 'errors:REVIEW_LOAD_FAILED' }));
 }
 
 const CapabilitiesSchema = z.object({ capabilities: z.array(z.string()).catch([]) });
@@ -142,10 +149,11 @@ export function useWorkstation(ean: string) {
   const detail = useCatalogQuery('product_detail', parameters, { keepPrevious: true });
   const attributes = useCatalogQuery('product_attributes', parameters, { keepPrevious: true });
   const facts = useCatalogQuery('product_facts', parameters, { keepPrevious: true });
-  // the server's own next product, for a product opened from outside the session's queue (a catalog link)
-  const nextInQueue = useCatalogQuery('next_in_queue', parameters, { keepPrevious: true });
-  const serverNext = nextInQueue.data?.[0] ?? null;
   const issues = useCatalogQuery('product_issues', parameters, { keepPrevious: true });
+
+  // the server's own next product, read by <ServerNext> only for a product outside the session's queue (a catalog link)
+  const [serverNext, setServerNext] = useState<{ ean: string; title: string } | null>(null);
+  const coarsePointer = useMediaQuery('(pointer: coarse)');
 
   const [bundle, setBundle] = useState<ReviewBundle | null>(null);
   const [overrides, setOverrides] = useState<AttributeOverride[]>([]);
@@ -163,7 +171,10 @@ export function useWorkstation(ean: string) {
   /** The decision part: the bundle (blockers, checks, last event) and the catalog row (state, flags). */
   const refreshReview = useCallback(async () => {
     const work = (async () => {
-      const [next, nextRow] = await Promise.all([loadReviewBundle(ean), loadProductRow(ean).catch(() => null)]);
+      const [next, nextRow] = await Promise.all([
+        loadReviewBundle(ean),
+        loadProductRow(ean, { fresh: true }).catch(() => null),
+      ]);
       eventRef.current = next.lastEventId;
       setBundle(next);
       if (nextRow) setRow(nextRow);
@@ -188,6 +199,7 @@ export function useWorkstation(ean: string) {
       if (nextRow) setRow(nextRow);
       setLoadError(null);
     } catch (error) {
+      if (error instanceof ApiError && error.code === 'RATE_LIMITED') noteRateLimited();
       setLoadError(errorText(error, 'errors:REVIEW_LOAD_FAILED'));
     } finally {
       setLoaded(true);
@@ -214,18 +226,19 @@ export function useWorkstation(ean: string) {
   const [queueAttempt, setQueueAttempt] = useState(0);
   useEffect(() => {
     if (queue) return;
-    const controller = new AbortController();
+    let active = true;
     let retry: number | undefined;
-    loadReviewQueue(queueSort, controller.signal)
-      .then(({ items, sort }) => setQueue(createQueueContext(items, { sort })))
-      .catch(() => {
+    loadReviewQueue(queueSort)
+      .then(({ items, sort }) => active && setQueue(createQueueContext(items, { sort })))
+      .catch((error: unknown) => {
+        if (error instanceof ApiError && error.code === 'RATE_LIMITED') noteRateLimited();
         // a busy server (429) or a dropped connection: ask again a few times, 1 s, 2 s, 4 s apart
-        if (!controller.signal.aborted && queueAttempt < 3) {
+        if (active && queueAttempt < 3) {
           retry = window.setTimeout(() => setQueueAttempt((count) => count + 1), 1000 * 2 ** queueAttempt);
         }
       });
     return () => {
-      controller.abort();
+      active = false;
       window.clearTimeout(retry);
     };
     // the queue is read once per session; skipping and deciding keep it afterwards
@@ -234,15 +247,20 @@ export function useWorkstation(ean: string) {
 
   const progress = queue ? progressOf(queue, ean) : null;
   const neighbours = queue ? adjacent(queue, ean) : { previous: null, next: null };
-  const nextProduct = progress === null ? (serverNext?.ean ?? null) : neighbours.next;
+  const outsideQueue = queue !== null && progress === null;
+  const nextProduct = outsideQueue ? (serverNext?.ean ?? null) : neighbours.next;
 
   // the next product is read ahead after a second on this one (Doherty)
   useEffect(() => {
     const target = progress === null ? (serverNext?.ean ?? null) : queue ? prefetchTarget(queue, ean) : null;
     if (!target) return;
-    const timer = window.setTimeout(() => prefetchProduct(target), PREFETCH_DELAY_MILLISECONDS);
+    const timer = window.setTimeout(() => {
+      // one product ahead, and only when it costs nothing that matters: not on a touch screen, not while limited
+      if (prefetchAllowed({ coarsePointer, limitedUntil: rateLimitedUntil(), now: Date.now() }))
+        prefetchProduct(target);
+    }, PREFETCH_DELAY_MILLISECONDS);
     return () => window.clearTimeout(timer);
-  }, [queue, ean, progress, serverNext]);
+  }, [queue, ean, progress, serverNext, coarsePointer]);
 
   const goTo = useCallback(
     (target: string | null) => {
@@ -250,6 +268,20 @@ export function useWorkstation(ean: string) {
     },
     [navigate]
   );
+
+  /**
+   * Next ([ ] and the button): the next product that still needs a person. The queue is a snapshot and others review
+   * too, so a product decided meanwhile is skipped silently (and marked done here); its state is one catalog row,
+   * which the page it opens then reuses.
+   */
+  const goNext = useCallback(async () => {
+    if (outsideQueue || !queue) return goTo(nextProduct);
+    const { target, skipped } = await resolveNextOpen(queue, ean, async (candidate) => {
+      return (await loadProductRow(candidate))?.workflow?.state;
+    });
+    if (skipped.length) setQueue(skipped.reduce(markDone, queue));
+    goTo(target);
+  }, [outsideQueue, queue, nextProduct, ean, goTo, setQueue]);
 
   /* ---- what is on screen ---- */
 
@@ -343,7 +375,7 @@ export function useWorkstation(ean: string) {
     return failure;
   };
 
-  const check = (code: string, state: 'ACCEPTED' | 'CLEARED') =>
+  const check = (code: string, state: 'ACCEPTED' | 'CLEARED', reason?: string, draftId?: string) =>
     exclusive(state === 'ACCEPTED' ? 'accept' : 'clear', async () => {
       const previous = bundle;
       // the row answers at once (Doherty); the server's answer replaces it
@@ -359,17 +391,44 @@ export function useWorkstation(ean: string) {
         const eventId = await saveAttributeCheck(ean, code, state, {
           runId: bundle?.runId ?? null,
           expectedEventId: eventRef.current,
+          reason,
         });
         if (eventId) eventRef.current = eventId;
+        if (draftId) drafts.discard(draftId);
+        setClearing(null);
         await refreshReview();
       } catch (error) {
         setBundle(previous);
-        await failed(error, 'check', null);
+        const failure = await failed(error, 'check', draftId ?? null);
+        // a refusal about the reason itself is said in the popover, where it can be fixed
+        if (failure.kind === 'error' && state === 'CLEARED') {
+          setClearing((current) => (current ? { ...current, error: failure.message } : current));
+          setActionError(null);
+        }
       }
     });
 
   const accept = (code: string) => check(code, 'ACCEPTED');
-  const clear = (code: string) => check(code, 'CLEARED');
+
+  /* R: clearing a value says why. The popover keeps what was typed (and the draft store, across a refused save). */
+  const [clearing, setClearing] = useState<{ code: string; text: string; error: string | null } | null>(null);
+  const clearKey = (code: string) => draftKey('review', ean, `clear.${code}`);
+  const startClear = (code: string) => {
+    if (busyRef.current) return;
+    const kept = drafts.get(clearKey(code))?.value as { text?: string } | undefined;
+    setClearing({ code, text: kept?.text ?? '', error: null });
+  };
+  const setClearText = (text: string) => {
+    setClearing((current) => (current ? { ...current, text, error: null } : current));
+    if (clearing) {
+      if (text.trim()) drafts.save(clearKey(clearing.code), { text }, eventRef.current);
+      else drafts.discard(clearKey(clearing.code));
+    }
+  };
+  const submitClear = () => {
+    if (!clearing || clearReasonProblem(clearing.text)) return;
+    return check(clearing.code, 'CLEARED', clearing.text, clearKey(clearing.code));
+  };
 
   const saveOverride = async (
     code: string,
@@ -477,17 +536,14 @@ export function useWorkstation(ean: string) {
       }
       const decided = queue ? markDone(queue, ean) : null;
       if (decided) setQueue(decided);
-      const following =
-        progress === null
-          ? serverNext
-            ? { ean: serverNext.ean, title: serverNext.display_title || serverNext.ean }
-            : null
-          : decided && nextTarget(decided, ean)
-            ? {
-                ean: nextTarget(decided, ean)!,
-                title: decided.titles[nextTarget(decided, ean)!] ?? nextTarget(decided, ean)!,
-              }
-            : null;
+      const following = outsideQueue
+        ? serverNext
+        : decided && nextTarget(decided, ean)
+          ? {
+              ean: nextTarget(decided, ean)!,
+              title: decided.titles[nextTarget(decided, ean)!] ?? nextTarget(decided, ean)!,
+            }
+          : null;
       setResult({
         kind: intent.kind,
         at: Date.now(),
@@ -496,6 +552,20 @@ export function useWorkstation(ean: string) {
       });
       // read the new event and state in the background: the lock is free at once, and an Undo waits for it (settling)
       void refreshReview().catch(() => undefined);
+      // the snapshot is old: make sure the product the row names still needs a person, else move on to the next one
+      if (decided && !outsideQueue) {
+        void resolveNextOpen(decided, ean, async (candidate) => (await loadProductRow(candidate))?.workflow?.state)
+          .then(({ target, skipped }) => {
+            const settled = skipped.reduce(markDone, decided);
+            if (skipped.length) setQueue(settled);
+            setResult((current) =>
+              current && current.next?.ean !== target
+                ? { ...current, next: target ? { ean: target, title: settled.titles[target] ?? target } : null }
+                : current
+            );
+          })
+          .catch(() => undefined);
+      }
     });
 
   const approve = () => decide({ kind: 'approve' });
@@ -545,6 +615,10 @@ export function useWorkstation(ean: string) {
     keepMine: () => {
       if (conflict?.draftKey) drafts.keepMine(conflict.draftKey);
       if (conflict?.scope === 'decision' && conflict.draftKey) setRejectOpen(true);
+      if (conflict?.scope === 'check' && conflict.draftKey) {
+        const code = conflict.draftKey.split(':')[2]?.replace(/^clear\./, '');
+        if (code) startClear(code);
+      }
       setConflict(null);
       void refreshReview().catch(() => undefined);
     },
@@ -578,7 +652,21 @@ export function useWorkstation(ean: string) {
     attributesLoading: attributes.loading && !attributes.data,
     detailLoading: detail.loading && !detail.data,
     queue: { context: queue, progress, previous: neighbours.previous, next: nextProduct },
+    outsideQueue,
+    refreshToken,
+    onServerNext: setServerNext,
     goTo,
+    goNext,
+    /** Someone else decided this product since the queue was taken: it is not edited from here. */
+    decidedElsewhere:
+      !result && progress !== null && isDecidedState(row?.workflow?.state) ? (row?.workflow?.state ?? null) : null,
+    clearing: {
+      state: clearing,
+      start: startClear,
+      setText: setClearText,
+      submit: submitClear,
+      cancel: () => setClearing(null),
+    },
     skip,
     pending,
     actionError,
@@ -587,7 +675,6 @@ export function useWorkstation(ean: string) {
     result,
     panelEpoch,
     accept,
-    clear,
     saveOverride,
     removeOverride,
     removingOverride,

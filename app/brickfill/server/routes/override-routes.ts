@@ -38,7 +38,18 @@ const AttributeCheckBody = z.object({
     .optional()
     .transform((value) => (value === null || value === undefined ? null : String(value))),
   runId: z.string().max(100).nullable().optional(),
+  /** Why: required to clear a value, optional otherwise; read by hand below so every bad shape gets the same answer. */
+  reason: z.unknown().optional(),
 });
+
+/** The reason of a check, as the audit trail keeps it: 3 to 500 characters once trimmed. */
+const CHECK_REASON_MIN = 3;
+const CHECK_REASON_MAX = 500;
+function checkReason(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const reason = value.trim();
+  return reason.length >= CHECK_REASON_MIN && reason.length <= CHECK_REASON_MAX ? reason : null;
+}
 
 /** Human edits of an attribute value, each with the evidence that supports it. */
 export function setupOverrideRoutes(context: ReviewContext) {
@@ -214,6 +225,18 @@ export function setupOverrideRoutes(context: ReviewContext) {
         sendError(res, 401, 'UNIDENTIFIED_USER');
         return;
       }
+      // Clearing a value says why (it takes the value out of the publication); a reason given with another state is
+      // optional but must still be well formed.
+      const reason = checkReason(body.data.reason);
+      const reasonGiven = body.data.reason !== undefined && body.data.reason !== null;
+      if (body.data.state === 'CLEARED' && !reason) {
+        sendError(res, 400, 'REASON_REQUIRED');
+        return;
+      }
+      if (body.data.state !== 'CLEARED' && reasonGiven && !reason) {
+        sendError(res, 400, 'INVALID_CHECK');
+        return;
+      }
       try {
         if (!(await productHasAttribute(ean.data, attributeCode.data))) {
           sendError(res, 400, 'INVALID_PRODUCT_OR_ATTRIBUTE');
@@ -244,7 +267,7 @@ export function setupOverrideRoutes(context: ReviewContext) {
           const event = await client.query(
             `INSERT INTO ${S}.audit_event
                (product_ean, event_type, field_key, before_value, after_value, reason, actor, actor_id, run_id)
-             VALUES ($1, 'ATTRIBUTE_CHECKED', $2, $3, $4, NULL, $5, $6, $7)
+             VALUES ($1, 'ATTRIBUTE_CHECKED', $2, $3, $4, $8, $5, $6, $7)
              RETURNING id::text AS id`,
             [
               ean.data,
@@ -254,6 +277,7 @@ export function setupOverrideRoutes(context: ReviewContext) {
               user.email,
               user.id,
               run.runId,
+              reason,
             ]
           );
           const eventId = String(event.rows[0]?.id);

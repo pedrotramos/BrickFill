@@ -67,7 +67,7 @@
   "TEAM_SAVE_FAILED": "Não foi possível salvar a equipe.",
   "BUDGET_LOAD_FAILED": "Não foi possível carregar o orçamento.",
   "ME_LOAD_FAILED": "Não foi possível carregar seu perfil.",
-  "REASON_REQUIRED": "Escolha o motivo da rejeição (e escreva uma observação quando o motivo for Outro).",
+  "REASON_REQUIRED": "Um motivo é obrigatório: escolha um (com observação quando for Outro) ou escreva por quê, de 3 a 500 caracteres.",
   "BLOCKED": "Este produto ainda não pode ser aprovado. Resolva o que está listado na Conferência.",
   "REASON_OR_SOURCE_REQUIRED": "Informe uma fonte ou um motivo com pelo menos 10 caracteres para esta edição.",
   "EDITORIAL_RULE_FAILED": "O texto quebra uma regra editorial (tamanho, emojis ou links).",

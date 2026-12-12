@@ -129,6 +129,7 @@ export function DecisionBar({
   onNext,
   onUndo,
   approveRef,
+  decidedNotice,
 }: {
   blockers: BlockerView[];
   blockerText: (blocker: BlockerView) => string;
@@ -153,6 +154,8 @@ export function DecisionBar({
   onNext: () => void;
   onUndo: () => void;
   approveRef?: Ref<HTMLButtonElement>;
+  /** Someone else decided this product meanwhile: say so, offer Next, and edit nothing. */
+  decidedNotice?: { text: string; hasNext: boolean };
 }) {
   const { t } = useTranslation();
   const mac = detectPlatform() === 'mac';
@@ -166,6 +169,27 @@ export function DecisionBar({
     );
   }
 
+  if (decidedNotice) {
+    return (
+      <div
+        className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border bg-card px-4 py-3"
+        data-testid="decision-decided"
+        role="status"
+      >
+        <CircleCheck aria-hidden className="h-5 w-5 shrink-0 text-muted-foreground" />
+        <p className="min-w-0 flex-1 basis-60 text-sm font-medium">{decidedNotice.text}</p>
+        {decidedNotice.hasNext ? (
+          <Button className="touch-min" data-testid="decision-next" ref={nextRef} onClick={onNext}>
+            {t('review:decided.next')}
+            <ArrowRight aria-hidden className="ml-2 h-4 w-4" />
+          </Button>
+        ) : (
+          <p className="text-xs text-muted-foreground">{t('review:decided.none')}</p>
+        )}
+      </div>
+    );
+  }
+
   const blocked = gate.reason === 'blockers';
   return (
     <div
@@ -174,7 +198,10 @@ export function DecisionBar({
       role="region"
       aria-label={t('review:decision.region')}
     >
-      <div className="min-w-0 flex-1 basis-72" id={statusId}>
+      <div
+        className={`min-w-0 flex-1 basis-72 ${blocked || gate.reason || error ? '' : 'hidden sm:block'}`}
+        id={statusId}
+      >
         {blocked ? (
           <div
             className="flex items-start gap-2.5 rounded-md bg-warning-soft px-3 py-2 text-sm text-warning"
@@ -206,7 +233,7 @@ export function DecisionBar({
             {t(GATE_TEXT[gate.reason])}
           </p>
         ) : (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="decision-ready">
+          <p className="hidden items-center gap-2 text-sm text-muted-foreground sm:flex" data-testid="decision-ready">
             <CircleCheck aria-hidden className="h-4 w-4 text-success" />
             {t('review:decision.ready')}
           </p>
@@ -217,9 +244,9 @@ export function DecisionBar({
           </p>
         ) : null}
       </div>
-      <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:flex-nowrap">
+      <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
         <Button
-          className="touch-min order-2 flex-1 sm:order-none sm:flex-none"
+          className="touch-min"
           data-testid="decision-skip"
           disabled={skipDisabled || busy !== null}
           title={t('review:decision.skipHint')}
@@ -240,7 +267,7 @@ export function DecisionBar({
         >
           <Button
             aria-keyshortcuts="Shift+R"
-            className="touch-min order-3 flex-1 sm:order-none sm:flex-none"
+            className="touch-min"
             data-testid="decision-reject"
             disabled={reject.disabled || busy !== null}
             variant="outline"
@@ -253,7 +280,7 @@ export function DecisionBar({
           ref={approveRef}
           aria-describedby={statusId}
           aria-keyshortcuts={mac ? 'Meta+Enter' : 'Control+Enter'}
-          className="touch-min order-1 w-full sm:order-none sm:w-auto sm:min-w-36"
+          className="touch-min min-w-0 flex-1 sm:min-w-36 sm:flex-none"
           data-testid="decision-approve"
           disabled={gate.disabled}
           onClick={onApprove}

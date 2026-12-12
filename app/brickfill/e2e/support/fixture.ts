@@ -13,6 +13,10 @@ export const PRODUCTS = {
   reject: { ean: '7900000001010' },
   /** In review: approved with undo available, and focus checks on the result row. */
   result: { ean: '7900000001027' },
+  /** A phone of the bulk catalog, awaiting review: values cleared for the phone layout checks and the clear popover. */
+  phone: { ean: '7900000000297' },
+  /** Another bulk phone: the clear popover. */
+  clear: { ean: '7900000000327' },
   /** Reopened, with a published version live. */
   reopened: { ean: '7900000001089' },
 } as const;

@@ -366,6 +366,10 @@ a.bg-primary:hover {
   [data-slot='dialog-trigger'] {
     min-width: 44px;
   }
+  /* an icon-only control marked .touch-min is a 44 x 44 target on touch, whatever size it has with a mouse */
+  .touch-min {
+    min-width: 44px;
+  }
   .touch-target {
     position: relative;
   }

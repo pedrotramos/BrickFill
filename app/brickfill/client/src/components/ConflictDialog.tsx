@@ -7,6 +7,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  Button,
 } from '@databricks/appkit-ui/react';
 import { useTranslation } from '../i18n/react';
 import type { ConflictInfo } from '../lib/api/client';
@@ -77,6 +78,10 @@ export function ConflictDialog({
           <p className="text-sm text-muted-foreground">{t('common:conflict.noChanges')}</p>
         )}
         <AlertDialogFooter>
+          {/* Cancel changes nothing: the dialog closes and the typed text stays in its draft */}
+          <Button data-testid="conflict-cancel" type="button" variant="ghost" onClick={onDismiss}>
+            {t('common:actions.cancel')}
+          </Button>
           <AlertDialogCancel data-testid="conflict-take-theirs" onClick={onTakeTheirs}>
             {t('common:conflict.takeTheirs')}
           </AlertDialogCancel>

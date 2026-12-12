@@ -13,7 +13,7 @@ export const ERROR_MESSAGES = {
   REVIEW_STALE: 'This product changed since you opened it (a new enrichment, an edit or an evidence). Check it again.',
   NOTHING_TO_APPROVE:
     'The enrichment of this product failed: there is no content to approve. Reject it or enrich it again.',
-  REASON_REQUIRED: 'Choose why the product is rejected (and write a note when the reason is Other).',
+  REASON_REQUIRED: 'A reason is required: choose one (a note when it is Other), or write why in 3 to 500 characters.',
   BLOCKED: 'This product cannot be approved yet. Resolve what is listed.',
   REASON_OR_SOURCE_REQUIRED: 'Add a source, or a reason of at least 10 characters, for this edit.',
   EDITORIAL_RULE_FAILED: 'The text breaks an editorial rule (length, emojis or links).',

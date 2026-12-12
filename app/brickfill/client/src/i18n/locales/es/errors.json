@@ -67,7 +67,7 @@
   "TEAM_SAVE_FAILED": "No se pudo guardar el equipo.",
   "BUDGET_LOAD_FAILED": "No se pudo cargar el presupuesto.",
   "ME_LOAD_FAILED": "No se pudo cargar tu perfil.",
-  "REASON_REQUIRED": "Elige el motivo del rechazo (y escribe una nota cuando el motivo sea Otro).",
+  "REASON_REQUIRED": "Se necesita un motivo: elige uno (con una nota si es Otro) o escribe por qué, de 3 a 500 caracteres.",
   "BLOCKED": "Este producto aún no se puede aprobar. Resuelve lo que aparece en la lista.",
   "REASON_OR_SOURCE_REQUIRED": "Añade una fuente, o un motivo de al menos 10 caracteres, para esta edición.",
   "EDITORIAL_RULE_FAILED": "El texto incumple una regla editorial (longitud, emojis o enlaces).",

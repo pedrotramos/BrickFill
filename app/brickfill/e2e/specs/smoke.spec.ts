@@ -84,6 +84,9 @@ test('409: a second session that decides on a stale page is refused and the firs
     expect(((await refused.json()) as { code?: string; error?: string }).code ?? '').toMatch(/REVIEW_STALE/);
     await expect(second.page.getByTestId('conflict-dialog')).toBeVisible();
     await expect(second.page.getByTestId('conflict-dialog')).toContainText(/color/i);
+    // Cancel closes the dialog and changes nothing: the page stays on its old state
+    await second.page.getByTestId('conflict-cancel').click();
+    await expect(second.page.getByTestId('conflict-dialog')).toBeHidden();
     await testInfo.attach('conflict-second-session.png', {
       body: await second.page.screenshot(),
       contentType: 'image/png',

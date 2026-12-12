@@ -20,7 +20,9 @@
   "identity": {
     "checkDigitValid": "Dígito de control del GTIN válido",
     "copyGtin": "Copiar GTIN",
-    "copied": "GTIN copiado"
+    "copied": "GTIN copiado",
+    "details": "Detalles",
+    "hideDetails": "Ocultar detalles"
   },
   "attributes": {
     "title": "Atributos",
@@ -164,5 +166,28 @@
   },
   "notEnriched": {
     "description": "Este producto todavía no fue enriquecido, así que no hay nada que revisar."
+  },
+  "clear": {
+    "title": "Borrar {{attribute}}",
+    "description": "El valor queda fuera de la publicación y el campo queda vacío y señalado. Di por qué; el motivo queda en la auditoría.",
+    "quickLabel": "Motivos rápidos",
+    "quick": {
+      "NOT_ON_SOURCE": "No está en la fuente",
+      "WRONG_VALUE": "Valor equivocado",
+      "WRONG_VARIANT": "Variante equivocada",
+      "CANNOT_VERIFY": "No se puede verificar",
+      "NOT_APPLICABLE": "No aplica a este producto"
+    },
+    "reasonLabel": "Motivo",
+    "confirm": "Borrar valor",
+    "problem": {
+      "short": "Escribe al menos {{min}} caracteres.",
+      "long": "Como máximo {{max}} caracteres."
+    }
+  },
+  "decided": {
+    "notice": "Ya decidido: {{state}}. No se edita desde la cola.",
+    "next": "Producto siguiente",
+    "none": "No hay otro producto en la cola."
   }
 }

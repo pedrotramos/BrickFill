@@ -55,8 +55,9 @@ export function ReviewIndexPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    loadReviewQueue('impact', controller.signal)
+    loadReviewQueue('impact')
       .then((loaded) => {
+        if (controller.signal.aborted) return;
         setError(null);
         setQueue(loaded);
       })

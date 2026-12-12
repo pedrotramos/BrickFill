@@ -20,7 +20,9 @@
   "identity": {
     "checkDigitValid": "Valid GTIN check digit",
     "copyGtin": "Copy GTIN",
-    "copied": "GTIN copied"
+    "copied": "GTIN copied",
+    "details": "Details",
+    "hideDetails": "Hide details"
   },
   "attributes": {
     "title": "Attributes",
@@ -164,5 +166,28 @@
   },
   "notEnriched": {
     "description": "This product has not been enriched yet, so there is nothing to review."
+  },
+  "clear": {
+    "title": "Clear {{attribute}}",
+    "description": "The value stays out of the publication and the field stays empty and flagged. Say why; the reason is kept in the audit log.",
+    "quickLabel": "Quick reasons",
+    "quick": {
+      "NOT_ON_SOURCE": "Not on the source",
+      "WRONG_VALUE": "Wrong value",
+      "WRONG_VARIANT": "Wrong variant",
+      "CANNOT_VERIFY": "Cannot be verified",
+      "NOT_APPLICABLE": "Does not apply to this product"
+    },
+    "reasonLabel": "Reason",
+    "confirm": "Clear value",
+    "problem": {
+      "short": "Write at least {{min}} characters.",
+      "long": "At most {{max}} characters."
+    }
+  },
+  "decided": {
+    "notice": "Already decided: {{state}}. It is not edited from the queue.",
+    "next": "Next product",
+    "none": "No other product in the queue."
   }
 }

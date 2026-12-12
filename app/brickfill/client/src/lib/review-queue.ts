@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { ApiError } from './api-errors';
 import { api } from './api/client';
-import { parseWorkflow, type Workflow } from './workflow';
+import { dedupedRead, resetSharedReads } from './shared-reads';
+import { REVIEW_PENDING_STATES, parseWorkflow, type Workflow } from './workflow';
 
 /*
  * The review queue as the workstation walks it (ui-spec §4.5): the products a person owes a decision on, in one
@@ -77,6 +77,14 @@ export function markDone(context: QueueContext, ean: string): QueueContext {
   return context.done.includes(ean) ? context : { ...context, done: [...context.done, ean] };
 }
 
+/** The candidates after a product in the order Next walks them: below it, then from the top; never done ones. */
+function candidatesAfter(context: QueueContext, ean: string): string[] {
+  const index = context.eans.indexOf(ean);
+  const after = index < 0 ? context.eans : context.eans.slice(index + 1);
+  const before = index < 0 ? [] : context.eans.slice(0, index);
+  return [...after, ...before].filter((candidate) => candidate !== ean && !context.done.includes(candidate));
+}
+
 /** An undone decision: the product is owed a decision again, so it is next in line again. */
 export function markOpen(context: QueueContext, ean: string): QueueContext {
   return context.done.includes(ean) ? { ...context, done: context.done.filter((done) => done !== ean) } : context;
@@ -84,11 +92,65 @@ export function markOpen(context: QueueContext, ean: string): QueueContext {
 
 /** The product "Next" leads to after a decision: the next open one in the list, then from the top; null when none. */
 export function nextTarget(context: QueueContext, ean: string): string | null {
-  const open = (candidate: string) => candidate !== ean && !context.done.includes(candidate);
-  const index = context.eans.indexOf(ean);
-  const after = index < 0 ? context.eans : context.eans.slice(index + 1);
-  const before = index < 0 ? [] : context.eans.slice(0, index);
-  return after.find(open) ?? before.find(open) ?? null;
+  return candidatesAfter(context, ean)[0] ?? null;
+}
+
+/** A person still owes this product a decision. */
+export function isReviewPending(state: string | null | undefined): boolean {
+  return typeof state === 'string' && (REVIEW_PENDING_STATES as readonly string[]).includes(state);
+}
+
+/** Someone decided it (approved, published or rejected): not worth opening to edit from a queue. */
+export function isDecidedState(state: string | null | undefined): boolean {
+  return state === 'APPROVED' || state === 'PUBLISHED' || state === 'REJECTED';
+}
+
+/** How many products Next looks at before it stops checking and offers the following one as it is. */
+const MAX_STATE_CHECKS = 5;
+
+/**
+ * The product Next opens: the next one of the queue whose state still needs a person. The snapshot is hours old and
+ * other reviewers work too, so each candidate's state is read (one catalog row); decided ones are skipped silently and
+ * returned so the queue can mark them done. A state that cannot be read never blocks the walk.
+ */
+export async function resolveNextOpen(
+  context: QueueContext,
+  ean: string,
+  loadState: (ean: string) => Promise<string | null | undefined>,
+  maxChecks = MAX_STATE_CHECKS
+): Promise<{ target: string | null; skipped: string[] }> {
+  const skipped: string[] = [];
+  const candidates = candidatesAfter(context, ean);
+  for (const [index, candidate] of candidates.entries()) {
+    if (index >= maxChecks) return { target: candidate, skipped };
+    let state: string | null | undefined;
+    try {
+      state = await loadState(candidate);
+    } catch {
+      return { target: candidate, skipped };
+    }
+    if (!isDecidedState(state)) return { target: candidate, skipped };
+    skipped.push(candidate);
+  }
+  return { target: null, skipped };
+}
+
+/* ---- being kind to the server: reads are limited per person ---- */
+
+let limitedUntil = 0;
+
+/** A read was refused as too frequent: no read-ahead for a minute. */
+export function noteRateLimited(now = Date.now()): void {
+  limitedUntil = now + 60_000;
+}
+
+export function rateLimitedUntil(): number {
+  return limitedUntil;
+}
+
+/** Read-ahead is a luxury: not on a touch screen (data, battery) and not while the server is limiting reads. */
+export function prefetchAllowed(state: { coarsePointer: boolean; limitedUntil: number; now: number }): boolean {
+  return !state.coarsePointer && state.now >= state.limitedUntil;
 }
 
 /** How long the product stays open before the next one is read ahead (Doherty: it is there when asked for). */
@@ -203,46 +265,36 @@ const PAGE_SIZE = 100;
 /** A review session never needs more than this: the queue is a working set, not the catalog. */
 const MAX_PAGES = 5;
 
-async function readPage(sort: QueueSort, cursor: string | null, signal?: AbortSignal): Promise<QueuePage> {
+function readPage(sort: QueueSort, cursor: string | null): Promise<QueuePage> {
   const query = new URLSearchParams({ tab: 'review', sort, limit: String(PAGE_SIZE) });
   if (cursor) query.set('cursor', cursor);
-  const payload = await api.request(`/api/catalog/products?${query.toString()}`, z.unknown(), {
-    signal,
-    fallbackKey: 'errors:LAKEBASE_QUERY_FAILED',
-  });
-  return parseQueuePage(payload);
+  const url = `/api/catalog/products?${query.toString()}`;
+  return dedupedRead(url, async () =>
+    parseQueuePage(await api.request(url, z.unknown(), { fallbackKey: 'errors:LAKEBASE_QUERY_FAILED' }))
+  );
 }
 
-/** The products awaiting a decision, in the order of the session (impact first when it exists). */
+/**
+ * The products awaiting a decision, in the order of the session. The first page is read in catalog order, which also
+ * says whether impact signals exist; only then is impact asked for (the server refuses it without signals).
+ */
 export async function loadReviewQueue(
-  preferred: QueueSort,
-  signal?: AbortSignal
+  preferred: QueueSort
 ): Promise<{ items: QueueItem[]; total: number; sort: QueueSort }> {
-  let sort = preferred;
-  const items: QueueItem[] = [];
-  let cursor: string | null = null;
-  let total = 0;
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    let read: QueuePage;
-    try {
-      read = await readPage(sort, cursor, signal);
-    } catch (error) {
-      // no signals yet: the same queue in the catalog order
-      if (sort === 'impact' && error instanceof ApiError && error.code === 'SIGNALS_UNAVAILABLE') {
-        sort = 'title';
-        items.length = 0;
-        cursor = null;
-        page = -1;
-        continue;
-      }
-      throw error;
-    }
-    items.push(...read.items);
-    total = read.total;
-    cursor = read.nextCursor;
-    if (!cursor) break;
+  let sort: QueueSort = 'title';
+  let first = await readPage(sort, null);
+  if (preferred === 'impact' && first.signals) {
+    sort = 'impact';
+    first = await readPage(sort, null);
   }
-  return { items, total, sort };
+  const items = [...first.items];
+  let cursor = first.nextCursor;
+  for (let page = 1; cursor && page < MAX_PAGES; page += 1) {
+    const read = await readPage(sort, cursor);
+    items.push(...read.items);
+    cursor = read.nextCursor;
+  }
+  return { items, total: first.total, sort };
 }
 
 /* ---- one product, as the catalog lists it (its workflow state, flags and thumbnail) ---- */
@@ -277,12 +329,18 @@ export function parseProductRow(payload: unknown, ean: string): ProductRow | nul
   return null;
 }
 
-/** The catalog row of a GTIN: the search reads a GTIN typed as digits. */
-export async function loadProductRow(ean: string, signal?: AbortSignal): Promise<ProductRow | null> {
+/** How long a read catalog row answers again: Next reads it to decide where to go, and the page it opens reuses it. */
+const ROW_KEEP_MILLISECONDS = 8_000;
+
+/** The catalog row of a GTIN: the search reads a GTIN typed as digits. `fresh` after a write: a real read. */
+export function loadProductRow(ean: string, options: { fresh?: boolean } = {}): Promise<ProductRow | null> {
   const query = new URLSearchParams({ tab: 'all', q: ean, limit: '5' });
-  const payload = await api.request(`/api/catalog/products?${query.toString()}`, z.unknown(), {
-    signal,
-    fallbackKey: 'errors:LAKEBASE_QUERY_FAILED',
-  });
-  return parseProductRow(payload, ean);
+  const url = `/api/catalog/products?${query.toString()}`;
+  if (options.fresh) resetSharedReads(url);
+  return dedupedRead(
+    url,
+    async () =>
+      parseProductRow(await api.request(url, z.unknown(), { fallbackKey: 'errors:LAKEBASE_QUERY_FAILED' }), ean),
+    { keepMilliseconds: ROW_KEEP_MILLISECONDS }
+  );
 }
