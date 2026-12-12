@@ -138,7 +138,7 @@ export function eventLogQuery(S: string, filters: AuditFilters, limit: number): 
   if (filters.to) where.push(`at < ${add(filters.to)}::timestamptz`);
   if (filters.q) {
     where.push(
-      `concat_ws(' ', actor, action, object_id, field_key, product_ean, reason, reason_code, run_id, rule_id) ` +
+      `concat_ws(' ', event_id, actor, action, object_id, field_key, product_ean, reason, reason_code, run_id, rule_id) ` +
         `ILIKE ${add(`%${likeEscape(filters.q)}%`)} ESCAPE '\\'`
     );
   }
