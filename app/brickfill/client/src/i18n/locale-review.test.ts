@@ -234,7 +234,8 @@ describe('dates and numbers', () => {
 
   it('prints no number with toFixed (a "." decimal in pt-BR and es) outside the known exception', () => {
     // lib/images.ts prints the sharpness check as value.toFixed(2): reported to the architect (FE-5 owns the file).
-    const KNOWN = new Set(['lib/images.ts']);
+    // lib/contrast.ts only builds the English table of docs/ui.md.
+    const KNOWN = new Set(['lib/images.ts', 'lib/contrast.ts']);
     const offenders = files
       .filter((file) => /\.toFixed\(/.test(readFileSync(file, 'utf8')))
       .map((file) => path.relative(root, file))

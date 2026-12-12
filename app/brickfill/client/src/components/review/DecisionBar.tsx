@@ -85,7 +85,7 @@ function ResultRow({
         {result.next ? (
           <Button ref={nextRef} className="touch-min" data-testid="decision-next" onClick={onNext}>
             {t('review:result.next')}
-            <Kbd className="ml-2 bg-primary-foreground/15 text-primary-foreground">↵</Kbd>
+            <Kbd className="ml-2 bg-foreground/15 text-primary-foreground">↵</Kbd>
             <ArrowRight aria-hidden className="ml-1 h-4 w-4" />
           </Button>
         ) : (
@@ -286,7 +286,7 @@ export function DecisionBar({
           onClick={onApprove}
         >
           {busy === 'approve' ? t('common:actions.saving') : t('review:decision.approve')}
-          <Kbd className="ml-2 hidden bg-primary-foreground/15 text-primary-foreground sm:inline-flex">
+          <Kbd className="ml-2 hidden bg-foreground/15 text-primary-foreground sm:inline-flex">
             {mac ? '⌘↵' : 'Ctrl ↵'}
           </Kbd>
         </Button>
