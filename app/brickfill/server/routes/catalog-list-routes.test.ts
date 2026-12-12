@@ -1,7 +1,10 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- JSON bodies are checked field by field */
 import { afterEach, describe, expect, it } from 'vitest';
 import { capabilitiesFor, installAuthz, type Authz, type Role } from '../authz';
 import { recordingAppkit, runChain, type RecordedRoute } from '../authz/test-harness';
+import { join } from 'node:path';
 import {
+  loadCatalogQueries,
   decodeCatalogCursor,
   encodeCatalogCursor,
   parseCatalogQuery,
@@ -225,7 +228,7 @@ describe('parseCatalogQuery', () => {
       oddlyShaped({ s: 'title', k: [0, 0, 5, 'c'] }),
       oddlyShaped({ s: 'updated', k: [0, 0, 'b', 'c'] }),
       oddlyShaped({ s: 'title', k: [0, 0, 'b\u0000', 'c'] }),
-      oddlyShaped({ s: 'title', k: [1e999, 0, 'b', 'c'] }),
+      oddlyShaped({ s: 'title', k: [Infinity, 0, 'b', 'c'] }),
       oddlyShaped(['title']),
       'A'.repeat(5000),
     ]) {
@@ -432,7 +435,7 @@ describe('GET /api/catalog/products', () => {
     const later = m
       .dataCalls()
       .filter((c) => c.text.includes('AS k1'))
-      .at(-1)!;
+      .slice(-1)[0]!;
     expect(later.text).toContain('.product_signal');
     expect(later.text).toContain('.product_image');
   });
@@ -574,5 +577,22 @@ describe('GET /api/catalog/overview', () => {
     const without = m.dataCalls().find((c) => c.text.includes('AS k1'))!;
     expect(without.params).toContain('oldest');
     expect(without.params).not.toContain('impact');
+  });
+});
+
+describe('before the first enrichment run', () => {
+  const schemas = { serving: '"brickfill_serving"', results: '"enrichment"', app: '"brickfill_app"' };
+  const tables = { workItem: false, publication: false, signal: false, image: false };
+
+  it('lists the synced catalog over empty stand-ins when the results schema does not exist yet', () => {
+    const queries = loadCatalogQueries(join(__dirname, '..', '..', 'config', 'lakebase-queries'), schemas, tables);
+    for (const [name, query] of Object.entries(queries)) {
+      expect(query.text, name).not.toContain('{{');
+      const fallback = query.beforeFirstRun;
+      expect(fallback, name).toBeTruthy();
+      expect(fallback!.text, name).not.toContain('"enrichment".');
+      expect(fallback!.text, name).toContain('"brickfill_serving".products');
+      expect(fallback!.parameters, name).toEqual(query.parameters);
+    }
   });
 });

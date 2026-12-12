@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- JSON bodies are checked field by field */
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -433,7 +434,7 @@ describe.skipIf(!enabled)('catalog list API on Postgres', () => {
 
     it('refuses hostile input with 400, never 500', async () => {
       for (const query of [
-        { q: 'a\u0000b' },
+        { q: 'a\u0000b' } as Record<string, string>,
         { category: '\u0000' },
         { cursor: 'x'.repeat(4000) },
         { limit: '1;DROP' },
