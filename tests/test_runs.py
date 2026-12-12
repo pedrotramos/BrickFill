@@ -17,10 +17,10 @@ from unittest.mock import MagicMock
 
 import pg_support
 import pytest
-from brickfill.failures import Failure, FailureCode, RunCancelled
-from brickfill.runs import Item, RunStore, RunTracker, cap_eans, start_run
 
 from brickfill import runs
+from brickfill.failures import Failure, FailureCode, RunCancelled
+from brickfill.runs import Item, RunStore, RunTracker, cap_eans, start_run
 
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = ROOT / "app" / "brickfill" / "server" / "migrations" / "030_runs.sql"
@@ -613,7 +613,7 @@ def test_the_migration_applies_when_the_app_role_cannot_create_in_the_job_owned_
             assert exists(schemas.results, "run_event")
         finally:
             connection.execute("RESET ROLE")
-            connection.execute(f'DROP OWNED BY "{role}"')
+            connection.execute(f'DROP OWNED BY "{role}" CASCADE')
             connection.execute(f'DROP ROLE "{role}"')
 
 
@@ -757,3 +757,189 @@ def test_the_loaders_run_after_the_results_and_report_their_counts(monkeypatch):
     monkeypatch.setattr(load, "LOADERS", (loader,))
     counts = load.run_loaders("conn", load.LoadContext(namespace="ns", schema='"enrichment"', run_id="r1", scope="run"))
     assert counts == {"extra_table": 3} and calls == [("conn", "r1")]
+
+
+# --- begin_run and the load-side completion ---------------------------------------------------------------------
+
+
+class _Shared:
+    """The test connection handed out by a ``connect`` patch: the store may close it, the next step still needs it."""
+
+    def __init__(self, connection) -> None:
+        self._connection = connection
+
+    def __getattr__(self, name):
+        return getattr(self._connection, name)
+
+    def close(self) -> None:
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc) -> None:
+        return None
+
+
+def _seeds(*eans):
+    return [types.SimpleNamespace(ean=ean) for ean in eans]
+
+
+def _begin(enrich, monkeypatch, db, **kwargs):
+    connection, schemas = db
+    monkeypatch.setattr(enrich, "connect", lambda endpoint, database: _Shared(connection))
+    defaults = {
+        "lakebase_endpoint": "endpoint",
+        "lakebase_schema": schemas.app,
+        "lakebase_results_schema": schemas.results,
+        "lakebase_serving_schema": schemas.serving,
+        "job_run_id": 21,
+        "run_id": "run-21",
+    }
+    return enrich.begin_run("ns", **{**defaults, **kwargs})
+
+
+def test_a_queue_run_claims_the_queue_and_ends_unknown_products_before_any_paid_call(enrich, monkeypatch, db):
+    connection, schemas = db
+    rid = request(connection, schemas)
+    known, ean_known = item(connection, schemas, rid, priority=1)
+    gone, _ = item(connection, schemas, rid, priority=0)
+    monkeypatch.setattr(
+        enrich, "load_seeds", lambda namespace, ean: _seeds(*[e for e in ean.split(",") if e == ean_known])
+    )
+    batch, tracker = _begin(enrich, monkeypatch, db, source="queue")
+    assert batch.queued and [seed.ean for seed in batch.seeds] == [ean_known]
+    assert "claimed from the app's queue" in batch.summary()
+    assert work(connection, schemas, known)["state"] == "CLAIMED"
+    row = work(connection, schemas, gone)
+    assert (row["state"], row["error_code"], row["error_params"]) == (
+        "FAILED",
+        "JOB_FAILED",
+        {"reason": "PRODUCT_NOT_FOUND"},
+    )
+    assert tracker.exhausted is None
+
+
+def test_a_queue_run_with_an_empty_queue_has_nothing_to_do(enrich, monkeypatch, db):
+    monkeypatch.setattr(enrich, "load_seeds", lambda namespace, ean: pytest.fail("no product was claimed"))
+    batch, tracker = _begin(enrich, monkeypatch, db, source="queue")
+    assert batch.seeds == [] and tracker.items == {}
+
+
+def test_a_queue_run_refuses_the_ean_parameter_and_an_unknown_source(enrich, monkeypatch, db):
+    with pytest.raises(ValueError, match="ean parameter empty"):
+        _begin(enrich, monkeypatch, db, source="queue", ean="7891234567895")
+    with pytest.raises(ValueError, match="source"):
+        _begin(enrich, monkeypatch, db, source="everything")
+
+
+def test_a_queue_run_needs_the_queue_tables(enrich, monkeypatch):
+    with pytest.raises(RuntimeError, match="work_item"):
+        enrich.begin_run("ns", source="queue")  # no Lakebase endpoint: nothing to claim from
+
+
+def test_the_budget_is_checked_before_a_queue_product_is_read_or_claimed(enrich, monkeypatch, db):
+    connection, schemas = db
+    connection.execute(f'INSERT INTO "{schemas.app}".app_limit (id, monthly_credit_budget) VALUES (1, 10)')
+    rid = request(connection, schemas)
+    spent, _ = item(connection, schemas, rid, state="FAILED")
+    connection.execute(
+        f'UPDATE "{schemas.app}".work_item SET credits_actual = 10, finished_at = now() WHERE id = %s', (spent,)
+    )
+    waiting, _ = item(connection, schemas, rid)
+    monkeypatch.setattr(
+        enrich, "load_seeds", lambda namespace, ean: pytest.fail("no paid or source read after the budget")
+    )
+    batch, tracker = _begin(enrich, monkeypatch, db, source="queue")
+    assert batch.seeds == [] and tracker.exhausted is not None and tracker.exhausted.limit == 10
+    assert work(connection, schemas, waiting)["error_code"] == "BUDGET_EXHAUSTED"
+
+
+def test_a_scheduled_batch_records_its_items_and_skips_a_product_already_open(enrich, monkeypatch, db):
+    connection, schemas = db
+    rid = request(connection, schemas)
+    _, busy = item(connection, schemas, rid)
+    fresh = f"789{next(_ean):010d}"
+    monkeypatch.setattr(enrich, "select_products", lambda namespace, **kwargs: enrich.Batch(_seeds(busy, fresh)))
+    batch, tracker = _begin(enrich, monkeypatch, db, source="scheduled")
+    assert [seed.ean for seed in batch.seeds] == [fresh]
+    assert set(tracker.items) == {fresh}
+    assert connection.execute(
+        f'SELECT source FROM "{schemas.app}".enrichment_request WHERE source = %s', ("DAILY_BATCH",)
+    ).fetchall() == [("DAILY_BATCH",)]
+
+
+def test_an_ean_run_is_recorded_as_operator_and_keeps_working_up_to_the_cap(enrich, monkeypatch, db):
+    connection, schemas = db
+    eans = [f"789{next(_ean):010d}" for _ in range(3)]
+    monkeypatch.setattr(enrich, "load_seeds", lambda namespace, ean: _seeds(*ean.replace(";", ",").split(",")))
+    batch, _tracker_unused = _begin(enrich, monkeypatch, db, source="scheduled", ean=";".join(eans), job_max_products=3)
+    assert batch.listed and [seed.ean for seed in batch.seeds] == eans
+    assert connection.execute(f'SELECT source FROM "{schemas.app}".enrichment_request').fetchall() == [("OPERATOR",)]
+    with pytest.raises(ValueError, match="job_max_products"):
+        _begin(enrich, monkeypatch, db, source="scheduled", ean=";".join(eans), job_max_products=2)
+
+
+def test_a_scheduled_run_selects_nothing_when_the_budget_is_spent(enrich, monkeypatch, db):
+    connection, schemas = db
+    connection.execute(f'INSERT INTO "{schemas.app}".app_limit (id, monthly_credit_budget) VALUES (1, 0)')
+    monkeypatch.setattr(enrich, "select_products", lambda *args, **kwargs: pytest.fail("selected before the budget"))
+    batch, tracker = _begin(enrich, monkeypatch, db, source="scheduled")
+    assert batch.seeds == [] and tracker.exhausted is not None
+
+
+def test_without_the_queue_tables_a_scheduled_run_is_not_tracked_as_before(enrich, monkeypatch):
+    monkeypatch.setattr(enrich, "select_products", lambda namespace, **kwargs: enrich.Batch(_seeds("7891")))
+    batch, tracker = enrich.begin_run("ns", source="scheduled")
+    assert [seed.ean for seed in batch.seeds] == ["7891"] and tracker is None
+
+
+def test_guarded_without_a_tracker_does_nothing(enrich):
+    with pytest.raises(KeyError), enrich.guarded(None):
+        raise KeyError("x")
+
+
+def test_a_model_check_failure_ends_every_open_product_with_the_model_code():
+    connection = FakeConnection()
+    tracker = _tracker(connection)
+    error = type("BadRequestError", (Exception,), {"__module__": "openai", "status_code": 400})("unsupported tool")
+    tracker.fail_all(error, True)
+    params = next(p for sql, p in connection.calls if "UPDATE" in sql and "run_id = %s" in sql)
+    assert "MODEL_INCOMPATIBLE" in params
+
+
+def test_the_firecrawl_key_never_reaches_error_params():
+    connection = FakeConnection()
+    tracker = _tracker(connection)
+    tracker.add_secret("fc-secret-key")
+    tracker.failed("7891", RuntimeError("the call failed with key fc-secret-key"))
+    params = next(p for sql, p in connection.calls if "UPDATE" in sql and "finished_at" in sql)
+    assert "fc-secret-key" not in repr(params) and "***" in repr(params)
+
+
+def test_the_load_closes_the_runs_items_as_succeeded_once_the_results_are_loaded(monkeypatch, db):
+    import brickfill.lakebase_load as load
+
+    connection, schemas = db
+    rid = request(connection, schemas)
+    item_id, ean = item(connection, schemas, rid)
+    tracker = start_run(make_store(connection, schemas), source="queue", job_run_id=4, run_id="r4", max_products=0)
+    tracker.stage(ean, "VERIFY")
+    monkeypatch.setattr(load, "connect", lambda endpoint, database: _Shared(connection))
+
+    def complete(**overrides):
+        arguments = {
+            "endpoint": "e",
+            "database": "d",
+            "app_schema": schemas.app,
+            "results_schema": schemas.results,
+            "run_id": "r4",
+        }
+        return load.complete_run_items(**{**arguments, **overrides})
+
+    assert complete(scope="all") == 0 and complete(run_id="") == 0  # a repair load and an empty run touch nothing
+    assert work(connection, schemas, item_id)["state"] == "RUNNING"
+    assert complete() == 1
+    row = work(connection, schemas, item_id)
+    assert (row["state"], row["stage"]) == ("SUCCEEDED", "DONE")
+    assert complete() == 0  # idempotent

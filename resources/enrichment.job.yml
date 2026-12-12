@@ -2,7 +2,7 @@ resources:
   jobs:
     brickfill_enrichment:
       name: BrickFill · Enrichment
-      description: Enriches the next batch of products that fits in the review queue. Runs every search with Firecrawl search (or only with system.ai.web_search when use_native_web_search is true), extracts and captures evidence with Firecrawl, writes the content with a Foundation Model API endpoint in the configured language, validates every value and loads the results to Lakebase for the review app.
+      description: Enriches the next batch of products that fits in the review queue, or the items the app queued (source=queue), recording each product's stage and failure code in the app's work queue. Runs every search with Firecrawl search (or only with system.ai.web_search when use_native_web_search is true), extracts and captures evidence with Firecrawl, writes the content with a Foundation Model API endpoint in the configured language, validates every value and loads the results to Lakebase for the review app.
       max_concurrent_runs: 1
       budget_policy_id: ${var.budget_policy_id}
       timeout_seconds: 43200
@@ -72,6 +72,15 @@ resources:
         # the review queue. Empty = the next batch of products never enriched.
         - name: ean
           default: ""
+        # scheduled = the daily batch (or the ean list); queue = claim the items the app queued, highest priority first,
+        # at most max_products (0 = all). The app's dispatcher starts the job with source=queue.
+        - name: source
+          default: scheduled
+        # The ean list above is capped: a longer list is an error (the app queue is the path for volume).
+        - name: job_max_products
+          default: "500"
+        - name: timezone_id
+          default: ${var.timezone_id}
         - name: evidence_volume
           default: ${var.evidence_volume}
         # Scanned PDFs (no text layer) read with ai_parse_document, billed per page; PDFs with text never need it.
@@ -130,6 +139,10 @@ resources:
               concurrency: "{{job.parameters.concurrency}}"
               firecrawl_concurrency: "{{job.parameters.firecrawl_concurrency}}"
               ean: "{{job.parameters.ean}}"
+              source: "{{job.parameters.source}}"
+              job_max_products: "{{job.parameters.job_max_products}}"
+              job_run_id: "{{job.run_id}}"
+              timezone_id: "{{job.parameters.timezone_id}}"
               evidence_volume: "{{job.parameters.evidence_volume}}"
               dismiss_overlays: "{{job.parameters.dismiss_overlays}}"
               focus_max_credits: "{{job.parameters.focus_max_credits}}"
@@ -140,6 +153,7 @@ resources:
               lakebase_endpoint: "{{job.parameters.lakebase_endpoint}}"
               lakebase_database: "{{job.parameters.lakebase_database}}"
               lakebase_schema: "{{job.parameters.lakebase_schema}}"
+              lakebase_results_schema: "{{job.parameters.lakebase_results_schema}}"
               content_language: "{{job.parameters.content_language}}"
               catalog_language: "{{job.parameters.catalog_language}}"
               content_profile: "{{job.parameters.content_profile}}"
@@ -161,6 +175,7 @@ resources:
               lakebase_endpoint: "{{job.parameters.lakebase_endpoint}}"
               lakebase_database: "{{job.parameters.lakebase_database}}"
               lakebase_results_schema: "{{job.parameters.lakebase_results_schema}}"
+              lakebase_schema: "{{job.parameters.lakebase_schema}}"
               app_service_principal: "{{job.parameters.app_service_principal}}"
               load_scope: run
               run_id: "{{tasks.enrich.values.run_id}}"

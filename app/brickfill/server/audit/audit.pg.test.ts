@@ -270,21 +270,14 @@ describe.skipIf(!enabled)('unified event log on Postgres', () => {
       expect(open.map((r) => r.action)).toEqual(['ENRICHMENT_REQUESTED']);
     });
 
-    it('takes in run_event once its table exists and the view is refreshed (BE-6)', async () => {
-      // TEST ONLY: the job-owned table of design 4.5, created here because BE-6 has not shipped it yet
-      await pool.query(`CREATE SCHEMA IF NOT EXISTS ${schemas.results.sql}`);
-      await pool.query(
-        `CREATE TABLE ${schemas.results.sql}.run_event (
-           id BIGSERIAL PRIMARY KEY, run_id TEXT NOT NULL, job_run_id BIGINT, at TIMESTAMPTZ NOT NULL DEFAULT now(),
-           kind TEXT NOT NULL, params JSONB NOT NULL DEFAULT '{}'::jsonb)`
-      );
+    it('takes in run_event, the job-owned table that migration 030_runs (BE-6) creates', async () => {
+      // 030 creates the table (and 040 or 030, whichever runs last, gives the view its run branch)
       await pool.query(
         `INSERT INTO ${schemas.results.sql}.run_event (run_id, job_run_id, at, kind, params) VALUES
            ('555', 42, '2026-12-01T06:05:00Z', 'BUDGET_EXHAUSTED', '{"code": "BUDGET_EXHAUSTED", "credits": 0}'),
            ('555', 42, '2026-12-01T06:01:00Z', 'RUN_STARTED', '{"actor_type": "AI"}')`
       );
-      expect(await rows(`SELECT * FROM ${A}.event_log WHERE source = 'run_event'`)).toEqual([]);
-      await pool.query(`SELECT ${A}.refresh_event_log()`);
+      await pool.query(`SELECT ${A}.refresh_event_log()`); // idempotent: calling it again keeps the same view
       const events = await rows(`SELECT * FROM ${A}.event_log WHERE source = 'run_event' ORDER BY at`);
       expect(events).toHaveLength(2);
       expect(events[1]).toMatchObject({
