@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { explainRules, matchTemplate, searchKey, type RulesSnapshot } from './explain';
+import { explainRules, matchTemplate, searchKey, type ExplainResponse, type RulesSnapshot } from './explain';
 import { manifest } from './test-harness';
 
 const M = manifest();
-const target = { scope: 'subcategory' as const, id: '100', name: 'Secadoras' };
+const target: ExplainResponse['target'] = { scope: 'subcategory', id: '100', name: 'Secadoras' };
 const place = {
   department_id: 'D1',
   department: 'Casa',
@@ -13,14 +13,23 @@ const place = {
   subcategory: 'Secadoras',
 };
 const empty: RulesSnapshot = { app: null, scopes: [], templates: [], instructionsVersion: null };
-const template = (id: string, match: object, overrides: object = {}, revision = 1, name = id) => ({
+const template = (
+  id: string,
+  match: Record<string, string[]>,
+  overrides: Record<string, unknown> = {},
+  revision = 1,
+  name = id
+) => ({
   id,
   name,
   revision,
   match: { subcategory_ids: [], category_ids: [], department_ids: [], synonyms: [], ...match },
   overrides,
 });
-const run = (snapshot: Partial<RulesSnapshot>, overrides: { place?: object; target?: typeof target } = {}) =>
+const run = (
+  snapshot: Partial<RulesSnapshot>,
+  overrides: { place?: object; target?: ExplainResponse['target'] } = {}
+) =>
   explainRules({
     manifest: M,
     deploymentProfile: 'default',

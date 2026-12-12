@@ -101,7 +101,7 @@ describe('RULE_CONFLICT: a template against the existing scope overrides', () =>
 
   it('saves a template with other keys, and one that no longer matches the overridden category', async () => {
     const state = { templates: [{ ...dryer, overrides: {} }], scopes: [scopeRow({ title_order: ['x'] })] };
-    expect((await putTemplate(state, { faq_enabled: false })).reply.status).toBe(200);
+    expect((await putTemplate(state, { required_fact_labels: ['Voltagem'] })).reply.status).toBe(200);
     expect((await putTemplate(state, { title_order: ['brand'] }, 3, { subcategory_ids: ['101'] })).reply.status).toBe(
       200
     );

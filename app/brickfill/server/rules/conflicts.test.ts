@@ -7,7 +7,7 @@ const tree = [
   treeRow(['D1', 'Casa'], ['C1', 'Lavanderia'], ['101', 'Lavadoras']),
   treeRow(['D2', 'Audio'], ['C2', 'Fones'], ['200', 'Headphones']),
 ];
-const tpl = (id: string, match: object, overrides: object, revision = 3) => ({
+const tpl = (id: string, match: Record<string, string[]>, overrides: Record<string, unknown>, revision = 3) => ({
   id,
   name: id,
   revision,
