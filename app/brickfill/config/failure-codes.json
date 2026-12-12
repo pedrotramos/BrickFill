@@ -1,0 +1,202 @@
+[
+  {
+    "code": "BLANK_SCREENSHOT",
+    "scope": "PRODUCT",
+    "severity": "WARNING",
+    "retryable": true,
+    "retryCredits": 1,
+    "action": "RETRY"
+  },
+  {
+    "code": "NO_REFERENCE",
+    "scope": "PRODUCT",
+    "severity": "WARNING",
+    "retryable": false,
+    "retryCredits": 0,
+    "action": "ATTACH_EVIDENCE"
+  },
+  {
+    "code": "SOURCE_BLOCKED",
+    "scope": "PRODUCT",
+    "severity": "WARNING",
+    "retryable": false,
+    "retryCredits": 0,
+    "action": "NONE"
+  },
+  {
+    "code": "NO_SOURCES_FOUND",
+    "scope": "PRODUCT",
+    "severity": "ERROR",
+    "retryable": false,
+    "retryCredits": 0,
+    "action": "ATTACH_EVIDENCE"
+  },
+  {
+    "code": "PAGE_TIMEOUT",
+    "scope": "PRODUCT",
+    "severity": "WARNING",
+    "retryable": true,
+    "retryCredits": 1,
+    "action": "RETRY"
+  },
+  {
+    "code": "EDITORIAL_RULE_FAILED",
+    "scope": "PRODUCT",
+    "severity": "ERROR",
+    "retryable": false,
+    "retryCredits": 0,
+    "action": "NONE"
+  },
+  {
+    "code": "CREDITS_EXHAUSTED",
+    "scope": "RUN",
+    "severity": "ERROR",
+    "retryable": false,
+    "retryCredits": 0,
+    "action": "NOTIFY_ADMIN"
+  },
+  {
+    "code": "BUDGET_EXHAUSTED",
+    "scope": "RUN",
+    "severity": "ERROR",
+    "retryable": false,
+    "retryCredits": 0,
+    "action": "NOTIFY_ADMIN"
+  },
+  {
+    "code": "MODEL_UNAVAILABLE",
+    "scope": "RUN",
+    "severity": "ERROR",
+    "retryable": true,
+    "retryCredits": null,
+    "action": "RETRY"
+  },
+  {
+    "code": "MODEL_INCOMPATIBLE",
+    "scope": "RUN",
+    "severity": "ERROR",
+    "retryable": false,
+    "retryCredits": 0,
+    "action": "NOTIFY_ADMIN"
+  },
+  {
+    "code": "RUN_CANCELLED",
+    "scope": "RUN",
+    "severity": "INFO",
+    "retryable": true,
+    "retryCredits": null,
+    "action": "RETRY"
+  },
+  {
+    "code": "JOB_FAILED",
+    "scope": "RUN",
+    "severity": "ERROR",
+    "retryable": true,
+    "retryCredits": null,
+    "action": "RETRY"
+  },
+  {
+    "code": "IMG_FETCH_BLOCKED",
+    "scope": "IMAGE",
+    "severity": "WARNING",
+    "retryable": false,
+    "retryCredits": 0,
+    "action": "NONE"
+  },
+  {
+    "code": "IMG_FETCH_FAILED",
+    "scope": "IMAGE",
+    "severity": "WARNING",
+    "retryable": true,
+    "retryCredits": 0,
+    "action": "RETRY"
+  },
+  {
+    "code": "IMG_TOO_LARGE",
+    "scope": "IMAGE",
+    "severity": "WARNING",
+    "retryable": false,
+    "retryCredits": 0,
+    "action": "NONE"
+  },
+  {
+    "code": "IMG_NOT_IMAGE",
+    "scope": "IMAGE",
+    "severity": "WARNING",
+    "retryable": false,
+    "retryCredits": 0,
+    "action": "NONE"
+  },
+  {
+    "code": "IMG_DECODE_FAILED",
+    "scope": "IMAGE",
+    "severity": "WARNING",
+    "retryable": false,
+    "retryCredits": 0,
+    "action": "NONE"
+  },
+  {
+    "code": "IMG_TOO_SMALL",
+    "scope": "IMAGE",
+    "severity": "WARNING",
+    "retryable": false,
+    "retryCredits": 0,
+    "action": "NONE"
+  },
+  {
+    "code": "IMG_DUPLICATE",
+    "scope": "IMAGE",
+    "severity": "INFO",
+    "retryable": false,
+    "retryCredits": 0,
+    "action": "NONE"
+  },
+  {
+    "code": "IMG_WATERMARK",
+    "scope": "IMAGE",
+    "severity": "WARNING",
+    "retryable": false,
+    "retryCredits": 0,
+    "action": "NONE"
+  },
+  {
+    "code": "IMG_WRONG_PRODUCT",
+    "scope": "IMAGE",
+    "severity": "WARNING",
+    "retryable": false,
+    "retryCredits": 0,
+    "action": "NONE"
+  },
+  {
+    "code": "IMG_ROLE_EXCLUDED",
+    "scope": "IMAGE",
+    "severity": "INFO",
+    "retryable": false,
+    "retryCredits": 0,
+    "action": "NONE"
+  },
+  {
+    "code": "IMG_BG_NOT_NORMALIZABLE",
+    "scope": "IMAGE",
+    "severity": "WARNING",
+    "retryable": false,
+    "retryCredits": 0,
+    "action": "NONE"
+  },
+  {
+    "code": "IMG_VISION_FAILED",
+    "scope": "IMAGE",
+    "severity": "WARNING",
+    "retryable": true,
+    "retryCredits": 0,
+    "action": "RETRY"
+  },
+  {
+    "code": "IMG_NO_CANDIDATES",
+    "scope": "IMAGE",
+    "severity": "INFO",
+    "retryable": false,
+    "retryCredits": 0,
+    "action": "LEAVE_EMPTY"
+  }
+]

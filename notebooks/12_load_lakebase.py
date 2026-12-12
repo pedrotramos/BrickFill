@@ -21,6 +21,7 @@ dbutils.widgets.text("schema", "")
 dbutils.widgets.text("lakebase_endpoint", "")
 dbutils.widgets.text("lakebase_database", "databricks_postgres")
 dbutils.widgets.text("lakebase_results_schema", "enrichment")
+dbutils.widgets.text("lakebase_schema", "brickfill_app")
 dbutils.widgets.text("app_service_principal", "")
 dbutils.widgets.dropdown("load_scope", "all", ["all", "run"])
 dbutils.widgets.text("run_id", "")
@@ -30,6 +31,7 @@ schema = dbutils.widgets.get("schema")
 endpoint = dbutils.widgets.get("lakebase_endpoint")
 database = dbutils.widgets.get("lakebase_database")
 results_schema_name = dbutils.widgets.get("lakebase_results_schema")
+app_schema_name = dbutils.widgets.get("lakebase_schema").strip() or "brickfill_app"
 app_role = dbutils.widgets.get("app_service_principal")
 scope = dbutils.widgets.get("load_scope")
 run_id = dbutils.widgets.get("run_id").strip()
@@ -41,7 +43,8 @@ run_id = dbutils.widgets.get("run_id").strip()
 # MAGIC Order: create the schema/tables, sync the attribute requirements of the source (for the app's Attributes screen;
 # MAGIC the team's choices live in the app's own table and are never touched), load the children (attributes, facts,
 # MAGIC issues), upsert the `product_enrichment` marker, remove superseded runs, then grant read access to the app role
-# MAGIC (if it already exists).
+# MAGIC (if it already exists). Last, the products of the run that are still open in the app's queue succeed: they have a
+# MAGIC result the app can serve (a product that failed was already closed with its failure code).
 
 # COMMAND ----------
 
@@ -57,6 +60,20 @@ counts = run(
     scope=scope,
     run_id=run_id,
 )
+
+# COMMAND ----------
+
+from brickfill.lakebase_load import complete_run_items
+
+completed = complete_run_items(
+    endpoint=endpoint,
+    database=database,
+    app_schema=app_schema_name,
+    results_schema=results_schema_name,
+    run_id=run_id,
+    scope=scope,
+)
+print(f"Products closed as succeeded in the app's queue: {completed}")
 
 # COMMAND ----------
 

@@ -81,9 +81,21 @@ describe.skipIf(!enabled)('workflow state on Postgres', () => {
     await pool.query(`CREATE TABLE ${sql.results}.product_enrichment AS ${standIn('_pending_product_enrichment.sql')}`);
     await pool.query(`CREATE TABLE ${sql.results}.validation_issue AS ${standIn('_pending_validation_issue.sql')}`);
   }
+  // work_item is the real table of migration 030_runs (BE-6); the items need a request to belong to
+  let requestId = 0;
   async function createLaterTables() {
-    await pool.query(`CREATE TABLE ${sql.app}.work_item AS ${standIn('_pending_work_item.sql')}`);
+    // the matrix states facts the real index forbids (two open items of one product): the fragment must still derive
+    // one state for it, so the index of 030 is dropped for this schema
+    await pool.query(`DROP INDEX ${sql.app}.work_item_one_open_per_ean`);
     await pool.query(`CREATE TABLE ${sql.results}.publication AS ${standIn('_pending_publication.sql')}`);
+    requestId = await createRequest();
+  }
+  async function createRequest(): Promise<number> {
+    const result = await pool.query(
+      `INSERT INTO ${sql.app}.enrichment_request (run_id, product_eans, requested_by, requested_by_id)
+       VALUES (NULL, '{}', 'matrix', 'matrix') RETURNING id`
+    );
+    return Number(result.rows[0].id);
   }
   const migrate = (directory = migrationsDirectory) => runMigrations(pool, { directory, schemas });
 
@@ -104,16 +116,16 @@ describe.skipIf(!enabled)('workflow state on Postgres', () => {
         );
       }
       if (row.open) {
-        await pool.query(`INSERT INTO ${sql.app}.work_item (ean, state, created_at) VALUES ($1, $2, $3)`, [
-          ean,
-          row.open,
-          at(25),
-        ]);
+        await pool.query(
+          `INSERT INTO ${sql.app}.work_item (request_id, ean, state, created_at) VALUES ($1, $2, $3, $4)`,
+          [requestId, ean, row.open, at(25)]
+        );
       }
       for (const [state, hour, error] of row.items ?? []) {
         await pool.query(
-          `INSERT INTO ${sql.app}.work_item (ean, state, error_code, created_at, finished_at) VALUES ($1, $2, $3, $4, $4)`,
-          [ean, state, error, at(hour)]
+          `INSERT INTO ${sql.app}.work_item (request_id, ean, state, error_code, created_at, finished_at)
+           VALUES ($1, $2, $3, $4, $5, $5)`,
+          [requestId, ean, state, error, at(hour)]
         );
       }
       if (row.review) {
@@ -573,9 +585,16 @@ describe.skipIf(!enabled)('workflow state at 100,000 products (R2)', () => {
     await pool.query(`CREATE TABLE ${sql.results}.validation_issue AS ${standIn('_pending_validation_issue.sql')}`);
     await pool.query(`CREATE UNIQUE INDEX ON ${sql.results}.product_enrichment (ean)`);
     await runMigrations(pool, { directory: migrationsDirectory, schemas });
-    await pool.query(`CREATE TABLE ${sql.app}.work_item AS ${standIn('_pending_work_item.sql')}`);
     await pool.query(`CREATE TABLE ${sql.results}.publication AS ${standIn('_pending_publication.sql')}`);
     await pool.query(`CREATE INDEX ON ${sql.app}.work_item (ean, state)`);
+    const benchRequest = Number(
+      (
+        await pool.query(
+          `INSERT INTO ${sql.app}.enrichment_request (run_id, product_eans, requested_by, requested_by_id)
+           VALUES (NULL, '{}', 'bench', 'bench') RETURNING id`
+        )
+      ).rows[0].id
+    );
     await pool.query(`CREATE UNIQUE INDEX ON ${sql.results}.publication (ean)`);
     await pool.query(
       `INSERT INTO ${sql.serving}.products (gtin, product_id, title, brand, category, subcategory, is_active)
@@ -601,9 +620,10 @@ describe.skipIf(!enabled)('workflow state at 100,000 products (R2)', () => {
        FROM generate_series(1, ${SIZE}) g, generate_series(1, 2) k WHERE g % 4 = 0`
     );
     await pool.query(
-      `INSERT INTO ${sql.app}.work_item (ean, state, created_at, finished_at, error_code)
-       SELECT lpad(g::text, 13, '0'), CASE g % 3 WHEN 0 THEN 'QUEUED' WHEN 1 THEN 'FAILED' ELSE 'SUCCEEDED' END, timestamptz '2026-03-03', timestamptz '2026-03-03', 'SOURCE_4XX'
-       FROM generate_series(1, ${SIZE}) g WHERE g % 50 = 0`
+      `INSERT INTO ${sql.app}.work_item (request_id, ean, state, created_at, finished_at, error_code)
+       SELECT $1, lpad(g::text, 13, '0'), CASE g % 3 WHEN 0 THEN 'QUEUED' WHEN 1 THEN 'FAILED' ELSE 'SUCCEEDED' END, timestamptz '2026-03-03', timestamptz '2026-03-03', 'SOURCE_BLOCKED'
+       FROM generate_series(1, ${SIZE}) g WHERE g % 50 = 0`,
+      [benchRequest]
     );
     await pool.query(
       `INSERT INTO ${sql.results}.publication (ean, run_id, decision_updated_at, published_at)
