@@ -44,7 +44,7 @@ export type ContentManifest = z.infer<typeof ContentManifest>;
 
 /** Used only when config/content-manifest.json is missing; mirrors the neutral "default" profile. */
 export const FALLBACK_MANIFEST: ContentManifest = {
-  contract_version: '1',
+  contract_version: '2',
   languages: [
     { code: 'en', name: 'English' },
     { code: 'pt-BR', name: 'Português (Brasil)' },
