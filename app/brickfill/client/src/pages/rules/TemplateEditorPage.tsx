@@ -38,13 +38,18 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useTranslation } from '../i18n/react';
-import { CategoryCombobox } from '../components/CategoryCombobox';
-import { ToneBadge } from '../components/StatusBadge';
-import { TagInput } from '../components/TagInput';
-import { ApiError, errorText } from '../lib/api-errors';
-import { useCatalogQuery } from '../lib/catalog-query';
-import { categoryOptions, type CategoryLevel, type CategoryOption, type CategoryTreeRow } from '../lib/category-tree';
+import { useTranslation } from '../../i18n/react';
+import { CategoryCombobox } from '../../components/CategoryCombobox';
+import { ToneBadge } from '../../components/StatusBadge';
+import { TagInput } from '../../components/TagInput';
+import { ApiError, errorText } from '../../lib/api-errors';
+import { useCatalogQuery } from '../../lib/catalog-query';
+import {
+  categoryOptions,
+  type CategoryLevel,
+  type CategoryOption,
+  type CategoryTreeRow,
+} from '../../lib/category-tree';
 import {
   loadTemplates,
   saveTemplate,
@@ -52,10 +57,10 @@ import {
   type CategoryTemplate,
   type TemplateMatch,
   type TemplatesState,
-} from '../lib/editors';
-import { formatDate } from '../lib/formatters';
-import type { Overrides } from '../lib/settings';
-import { KNOWN_TOKENS, LEVELS, useTokenLabel } from '../lib/template-tokens';
+} from '../../lib/editors';
+import { formatDate } from '../../lib/formatters';
+import type { Overrides } from '../../lib/settings';
+import { KNOWN_TOKENS, LEVELS, useTokenLabel } from '../../lib/template-tokens';
 
 const NO_PARAMETERS = {};
 const MAX_PARTS = 15;
@@ -349,7 +354,7 @@ export function TemplateEditorPage() {
       setReason('');
       setSavedRevision(saved.revision);
       if (isNew) {
-        navigate(`/templates/${encodeURIComponent(saved.id)}`, { replace: true });
+        navigate(`/rules/templates/${encodeURIComponent(saved.id)}`, { replace: true });
       } else {
         await load();
       }
@@ -361,7 +366,7 @@ export function TemplateEditorPage() {
     }
   };
 
-  const leave = () => (dirty ? setConfirmLeave(true) : navigate('/templates'));
+  const leave = () => (dirty ? setConfirmLeave(true) : navigate('/rules?section=title'));
   const unusedTokens = KNOWN_TOKENS.filter((token) => !draft?.titleOrder.includes(token));
   const addPart = (token: string) => {
     if (!draft || !token.trim() || draft.titleOrder.length >= MAX_PARTS) return;
@@ -399,7 +404,7 @@ export function TemplateEditorPage() {
                 {t('templates:editor.notFound.description', { id: routeId })}
               </p>
               <Button asChild variant="outline">
-                <Link to="/templates">{t('templates:editor.back')}</Link>
+                <Link to="/rules?section=title">{t('templates:editor.back')}</Link>
               </Button>
             </CardContent>
           </Card>
@@ -946,7 +951,7 @@ export function TemplateEditorPage() {
             <AlertDialogCancel>{t('templates:editor.discard.keep')}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-white hover:bg-destructive/90"
-              onClick={() => navigate('/templates')}
+              onClick={() => navigate('/rules?section=title')}
             >
               <Trash2 aria-hidden className="mr-2 h-4 w-4" />
               {t('templates:editor.discard.confirm')}

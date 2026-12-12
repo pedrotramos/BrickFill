@@ -1,1 +1,244 @@
-{}
+{
+  "title": "Regras",
+  "subtitle": "Como o agente escreve e como o trabalho dele é conferido, uma categoria por vez. Cada regra diz de onde vem o seu valor.",
+  "reload": "Recarregar regras",
+  "loadError": "Não foi possível carregar as regras",
+  "category": {
+    "label": "Categoria",
+    "placeholder": "Busque um departamento, categoria ou subcategoria",
+    "workspace": "Padrões do espaço de trabalho",
+    "pick": "Escolha uma categoria para ver de onde vem cada regra e alterá-la só nessa categoria. Sem escolher, você edita os padrões do espaço de trabalho.",
+    "level": {
+      "department": "Departamento",
+      "category": "Categoria",
+      "subcategory": "Subcategoria"
+    },
+    "saved": "Revisão {{revision}} · salva em {{date}} por {{user}}",
+    "inherits": "Nenhuma exceção salva para esta categoria: todas as regras são herdadas.",
+    "trail": "Onde esta categoria está"
+  },
+  "nav": "Seções das regras",
+  "sections": {
+    "source": {
+      "label": "Origem",
+      "description": "Idioma, perfil, mercado e unidades: em que e para quem o conteúdo é escrito."
+    },
+    "title": {
+      "label": "Título e ficha técnica",
+      "description": "Como os títulos são montados, o tamanho dos textos e a estrutura da ficha técnica."
+    },
+    "attributes": {
+      "label": "Atributos",
+      "description": "Quais atributos são obrigatórios e com que rigor cada um é conferido."
+    },
+    "instructions": {
+      "label": "Instruções",
+      "description": "Orientações extras que o agente lê depois das regras fixas. Valem para todas as categorias."
+    },
+    "images": {
+      "label": "Imagens",
+      "description": "Tamanho mínimo e as outras regras que uma foto precisa cumprir para ser proposta."
+    }
+  },
+  "keys": {
+    "title_order": {
+      "label": "Ordem do título",
+      "help": "Partes do título, em ordem. Uma parte sem valor verificado fica de fora."
+    },
+    "title_max_length": {
+      "label": "Título: tamanho máximo",
+      "help": "Caracteres."
+    },
+    "short_description_min_length": {
+      "label": "Descrição curta: tamanho mínimo",
+      "help": "Caracteres."
+    },
+    "short_description_max_length": {
+      "label": "Descrição curta: tamanho máximo",
+      "help": "Caracteres."
+    },
+    "meta_description_min_length": {
+      "label": "Meta descrição: tamanho mínimo",
+      "help": "Caracteres."
+    },
+    "meta_description_max_length": {
+      "label": "Meta descrição: tamanho máximo",
+      "help": "Caracteres."
+    },
+    "meta_description_required_suffixes": {
+      "label": "Meta descrição: finais obrigatórios",
+      "help": "Quando definido, a meta descrição deve terminar com um deles."
+    },
+    "faq_enabled": {
+      "label": "Gerar FAQ",
+      "help": "As FAQs usam apenas fontes oficiais."
+    },
+    "units": {
+      "label": "Unidades",
+      "help": "Sistema de medidas usado no conteúdo.",
+      "values": {
+        "metric": "Métrico (cm, kg, L)",
+        "imperial": "Imperial (pol, lb, fl oz)"
+      }
+    },
+    "image_min_width": {
+      "label": "Imagem: largura mínima",
+      "help": "Pixels."
+    },
+    "image_min_height": {
+      "label": "Imagem: altura mínima",
+      "help": "Pixels."
+    },
+    "fact_sheet_layout": {
+      "label": "Estrutura da ficha técnica",
+      "help": "Seções e campos, em ordem. Editada no modelo."
+    },
+    "fact_sheet_must_include": {
+      "label": "Fatos sempre exibidos",
+      "help": "Um por linha."
+    },
+    "required_fact_labels": {
+      "label": "Fatos obrigatórios",
+      "help": "Um por linha."
+    },
+    "optional_fact_labels": {
+      "label": "Fatos opcionais",
+      "help": "Um por linha."
+    }
+  },
+  "origin": {
+    "from": "De: {{layer}} “{{label}}”",
+    "fromBare": "De: {{layer}}",
+    "revision": "rev {{revision}}",
+    "open": "Abrir o registro de onde vem este valor",
+    "shadow": "Também definido em {{layer}} (valor: {{value}}), sem uso aqui.",
+    "layers": {
+      "BASE": "Perfil",
+      "GLOBAL": "Configurações globais",
+      "TEMPLATE": "Modelo",
+      "DEPARTMENT": "Departamento",
+      "CATEGORY": "Categoria",
+      "SUBCATEGORY": "Subcategoria"
+    }
+  },
+  "rule": {
+    "reset": "Usar o valor herdado",
+    "resetDone": "Voltará a herdar ao salvar",
+    "changed": "Alterado",
+    "noTemplate": "Nenhum modelo cobre esta categoria, então esta regra não pode ser alterada aqui.",
+    "createTemplate": "Criar um modelo",
+    "editTemplate": "Editar no modelo",
+    "sharedTemplate": "Esta regra é do modelo “{{name}}”: salvar altera para todas as categorias que o modelo cobre.",
+    "inheritDefault": "Herdado: {{value}}",
+    "empty": "Vazio",
+    "yes": "Sim",
+    "no": "Não",
+    "listHint": "Um por linha.",
+    "up": "Mover para cima",
+    "down": "Mover para baixo",
+    "remove": "Remover {{name}}",
+    "addToken": "Adicionar uma parte",
+    "addTokenPh": "ex.: Voltagem",
+    "templateGone": "Não foi possível carregar o modelo que contém esta regra. Abra-o em Regras › Título e ficha técnica."
+  },
+  "saveBar": {
+    "unsaved": "Alterações não salvas",
+    "changes_one": "{{count}} alteração",
+    "changes_other": "{{count}} alterações",
+    "reasonLabel": "Motivo (opcional)",
+    "reasonPlaceholder": "Por quê? Fica no histórico",
+    "discard": "Descartar",
+    "save": "Salvar alterações",
+    "saving": "Salvando…",
+    "saved": "Salvo",
+    "writes": "Grava em",
+    "template": "modelo “{{name}}” (revisão {{from}} → {{to}})",
+    "scope": "exceção de {{name}}",
+    "addReason": "Adicionar motivo"
+  },
+  "leave": {
+    "title": "Sair sem salvar?",
+    "description": "Há alterações de regras não salvas. Se você sair, elas serão perdidas.",
+    "stay": "Continuar editando",
+    "leave": "Sair e descartar"
+  },
+  "conflict": {
+    "keysTitle": "Um modelo e uma exceção definem a mesma regra",
+    "keysDescription": "{{keys}} é definida pelo modelo “{{template}}” (revisão {{revision}}) e por uma exceção desta categoria. Remova de um dos dois e salve de novo.",
+    "versionTitle": "Alguém salvou estas regras antes",
+    "versionDescription": "Suas alterações não foram salvas. O rascunho continua aqui: recarregue para ver a versão dela e aplique suas alterações de novo.",
+    "reload": "Recarregar e manter meu rascunho"
+  },
+  "preview": {
+    "title": "Prévia ao vivo",
+    "titleLabel": "Título do produto",
+    "note": "Valores de exemplo, não um produto real.",
+    "counter": "{{length}} de {{max}} caracteres",
+    "over": "{{count}} acima do limite",
+    "ok": "Cabe",
+    "noOrder": "A ordem do título não está definida.",
+    "changes": "Suas alterações",
+    "noChanges": "Nenhuma alteração ainda. Edite uma regra e a prévia acompanha.",
+    "was": "era",
+    "samples": {
+      "product_type": "Fone de ouvido sem fio",
+      "brand": "Acme",
+      "model": "Tune 510",
+      "key_feature": "Bluetooth 5.3",
+      "secondary_feature": "40 h de bateria",
+      "color": "Preto",
+      "variant": "Over-ear",
+      "quantity": "1 unidade"
+    }
+  },
+  "images": {
+    "empty": "Ainda não há regras de imagem para esta categoria.",
+    "emptyHint": "Quando o pipeline de imagens definir mais regras (proporção, fundo, número de imagens), elas aparecem aqui com a origem.",
+    "workspace": "Os tamanhos de imagem fazem parte dos padrões do espaço de trabalho, em Origem. Escolha uma categoria para ver as regras de imagem que valem para ela."
+  },
+  "attributes": {
+    "pickTitle": "Os atributos são definidos por subcategoria",
+    "pickBody": "Escolha uma subcategoria de “{{name}}” para definir quais atributos são obrigatórios e quão crítico é cada um.",
+    "criticality": {
+      "label": "Criticidade na conferência",
+      "default": "Padrão: {{value}}",
+      "follow": "Seguir o padrão",
+      "CRITICAL": "Crítico",
+      "STANDARD": "Padrão",
+      "EDITORIAL": "Editorial",
+      "team": "Escolha da equipe",
+      "for": "Criticidade de {{name}}",
+      "conflict": "Alguém alterou esta criticidade antes. Recarregue e tente de novo.",
+      "loadErrorTitle": "Não foi possível carregar a criticidade na conferência",
+      "loadError": "A tabela continua funcionando; só falta a coluna de criticidade. {{reason}}"
+    }
+  },
+  "instructions": {
+    "version": "Instruções, versão {{version}}"
+  },
+  "readOnly": {
+    "title": "Somente leitura",
+    "description": "Apenas editores de regras e administradores podem alterar regras. Você pode ler todas elas e de onde vêm."
+  },
+  "history": {
+    "title": "Histórico de alterações",
+    "description": "Gravações que explicam as regras acima."
+  },
+  "empty": {
+    "none": "Nenhuma regra desta seção se aplica a esta categoria."
+  },
+  "source": {
+    "pointer": "Idioma do conteúdo, perfil editorial e mercado são definidos para todo o espaço de trabalho, ou para uma categoria, nos padrões do espaço de trabalho.",
+    "open": "Abrir padrões do espaço de trabalho"
+  },
+  "pending": {
+    "partialTitle": "Salvo em parte",
+    "noneTitle": "Não salvo",
+    "partial": "{{saved}} foi salvo. {{pending}} não: {{keys}} continuam no seu rascunho. Pressione Salvar para tentar de novo.",
+    "none": "{{pending}} não foi salvo: {{keys}} continuam no seu rascunho. Pressione Salvar para tentar de novo.",
+    "record": {
+      "template": "O modelo",
+      "scope": "A exceção da categoria"
+    }
+  }
+}

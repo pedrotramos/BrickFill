@@ -26,14 +26,14 @@ import {
   TableRow,
 } from '@databricks/appkit-ui/react';
 import { AlertCircle, Asterisk, Lock, PencilLine, Search } from 'lucide-react';
-import { useTranslation } from '../i18n/react';
-import { CategoryCombobox } from '../components/CategoryCombobox';
-import { ChangeLog } from '../components/ChangeLog';
-import { ToneBadge } from '../components/StatusBadge';
-import { PageHeader, RefreshButton } from '../components/PageHeader';
-import { ApiError, errorText, queryErrorText } from '../lib/api-errors';
-import { useCatalogQuery } from '../lib/catalog-query';
-import { categoryOptions, type CategoryTreeRow } from '../lib/category-tree';
+import { useTranslation } from '../../i18n/react';
+import { CategoryCombobox } from '../../components/CategoryCombobox';
+import { ChangeLog } from '../../components/ChangeLog';
+import { ToneBadge } from '../../components/StatusBadge';
+import { PageHeader, RefreshButton } from '../../components/PageHeader';
+import { ApiError, errorText, queryErrorText } from '../../lib/api-errors';
+import { useCatalogQuery } from '../../lib/catalog-query';
+import { categoryOptions, type CategoryTreeRow } from '../../lib/category-tree';
 import {
   loadRequirements,
   loadTemplates,
@@ -41,13 +41,56 @@ import {
   type AttributeRequirement,
   type CategoryTemplate,
   type RequirementsState,
-} from '../lib/editors';
-import { formatDate } from '../lib/formatters';
-import { groupEvents } from '../lib/history';
-import { matchesSearch } from '../lib/search';
+} from '../../lib/editors';
+import { formatDate } from '../../lib/formatters';
+import { groupEvents } from '../../lib/history';
+import { matchesSearch } from '../../lib/search';
+import {
+  loadCriticalityRead,
+  saveCriticality,
+  type AttributeCriticality,
+  type Criticality,
+  CRITICALITIES,
+} from '../../lib/rules-api';
 
 const NO_PARAMETERS = {};
 const FOLLOW = 'follow';
+
+/** Review criticality of one attribute: the default the contract gives, or the team's override of it. */
+function CriticalityCell({
+  row,
+  name,
+  disabled,
+  onChange,
+}: {
+  row: AttributeCriticality | null;
+  name: string;
+  disabled: boolean;
+  onChange: (row: AttributeCriticality, choice: string) => void;
+}) {
+  const { t } = useTranslation();
+  if (!row) return <span className="text-muted-foreground">—</span>;
+  return (
+    <div className="space-y-1">
+      <Select disabled={disabled} value={row.override ?? FOLLOW} onValueChange={(choice) => onChange(row, choice)}>
+        <SelectTrigger aria-label={t('rules:attributes.criticality.for', { name })} className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={FOLLOW}>{t('rules:attributes.criticality.follow')}</SelectItem>
+          {CRITICALITIES.map((item) => (
+            <SelectItem key={item} value={item}>
+              {t(`rules:attributes.criticality.${item}`)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <p className="text-xs text-muted-foreground">
+        {t('rules:attributes.criticality.default', { value: t(`rules:attributes.criticality.${row.default}`) })}
+      </p>
+    </div>
+  );
+}
 
 const isConflict = (error: unknown) =>
   error instanceof ApiError && (error.status === 409 || error.code === 'REQUIREMENT_VERSION_CONFLICT');
@@ -68,18 +111,29 @@ function RequirementBadge({ value }: { value: boolean | null }) {
 const OVERVIEW_ROWS = 12;
 
 /** Required or optional, per subcategory and attribute: the team's choice wins over the source and survives syncs. */
-export function AttributesPage() {
+export function AttributesPage({
+  embedded = false,
+  subcategoryId: fixedSubcategoryId = null,
+}: {
+  /** Inside the Rules screen, which owns the page title. */
+  embedded?: boolean;
+  /** The subcategory the Rules screen is about: no picker, no overview. */
+  subcategoryId?: string | null;
+} = {}) {
   const { t } = useTranslation();
   const tree = useCatalogQuery('category_tree', NO_PARAMETERS);
   const summary = useCatalogQuery('attribute_requirement_summary', NO_PARAMETERS);
   const [templates, setTemplates] = useState<CategoryTemplate[]>([]);
-  const [subcategoryId, setSubcategoryId] = useState<string | null>(null);
+  const [subcategoryId, setSubcategoryId] = useState<string | null>(fixedSubcategoryId);
   const [state, setState] = useState<RequirementsState | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [search, setSearch] = useState('');
+  const [criticality, setCriticality] = useState<Map<string, AttributeCriticality> | null>(null);
+  const [criticalityError, setCriticalityError] = useState<string | null>(null);
+  const [criticalityConflict, setCriticalityConflict] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -123,6 +177,40 @@ export function AttributesPage() {
     return () => controller.abort();
   }, [reload, subcategoryId]);
 
+  const reloadCriticality = useCallback(async (id: string | null, signal?: AbortSignal) => {
+    if (!id) return;
+    const read = await loadCriticalityRead(id, signal);
+    if (signal?.aborted) return;
+    setCriticality(read.error ? null : new Map(read.rows.map((row) => [row.attributeId, row])));
+    setCriticalityError(read.error);
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setCriticality(null);
+    setCriticalityError(null);
+    void reloadCriticality(subcategoryId, controller.signal);
+    return () => controller.abort();
+  }, [reloadCriticality, subcategoryId]);
+
+  const changeCriticality = async (row: AttributeCriticality, choice: string) => {
+    setSaving(row.attributeId);
+    setError(null);
+    setCriticalityConflict(false);
+    try {
+      await saveCriticality(subcategoryId ?? '', row.attributeId, {
+        criticality: choice === FOLLOW ? null : (choice as Criticality),
+        expectedRevision: row.revision,
+      });
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 409) setCriticalityConflict(true);
+      else setError(errorText(caught, 'errors:REVIEW_SAVE_FAILED'));
+    } finally {
+      await reloadCriticality(subcategoryId);
+      setSaving(null);
+    }
+  };
+
   const change = async (row: AttributeRequirement, choice: string) => {
     const required = choice === FOLLOW ? null : choice === 'true';
     setSaving(row.attributeId);
@@ -163,13 +251,15 @@ export function AttributesPage() {
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6">
-      <PageHeader
-        actions={
-          <RefreshButton busy={loading} label={t('attributes:reload')} onClick={() => void reload(subcategoryId)} />
-        }
-        description={t('attributes:subtitle')}
-        title={t('attributes:title')}
-      />
+      {embedded ? null : (
+        <PageHeader
+          actions={
+            <RefreshButton busy={loading} label={t('attributes:reload')} onClick={() => void reload(subcategoryId)} />
+          }
+          description={t('attributes:subtitle')}
+          title={t('attributes:title')}
+        />
+      )}
 
       {conflict ? (
         <Alert variant="destructive">
@@ -181,6 +271,29 @@ export function AttributesPage() {
               {t('common:actions.reload')}
             </Button>
           </AlertDescription>
+        </Alert>
+      ) : null}
+      {criticalityError ? (
+        <Alert data-testid="criticality-error" variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>{t('rules:attributes.criticality.loadErrorTitle')}</AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center gap-3">
+            {t('rules:attributes.criticality.loadError', { reason: criticalityError })}
+            <Button
+              data-testid="criticality-retry"
+              size="sm"
+              variant="outline"
+              onClick={() => void reloadCriticality(subcategoryId)}
+            >
+              {t('common:actions.retry')}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {criticalityConflict ? (
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>{t('rules:attributes.criticality.conflict')}</AlertDescription>
         </Alert>
       ) : null}
       {error || treeError ? (
@@ -197,39 +310,41 @@ export function AttributesPage() {
         </Alert>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle aria-level={2} role="heading">
-            {t('attributes:picker.title')}
-          </CardTitle>
-          <CardDescription>{t('attributes:picker.description')}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="max-w-xl space-y-1.5">
-            <Label htmlFor="attributes-subcategory">{t('attributes:picker.label')}</Label>
-            <CategoryCombobox
-              disabled={tree.loading}
-              id="attributes-subcategory"
-              options={options}
-              placeholder={t('attributes:picker.placeholder')}
-              value={subcategoryId}
-              onChange={(value) => setSubcategoryId(value)}
-            />
-          </div>
-          {selected ? (
-            <p className="text-sm text-muted-foreground">
-              {[selected.path, selected.name].filter(Boolean).join(' › ')}
-              {selectedCounts
-                ? ` · ${t('attributes:picker.counts', {
-                    attributes: selectedCounts.attribute_count,
-                    required: selectedCounts.required_count,
-                    overrides: selectedCounts.override_count,
-                  })}`
-                : ''}
-            </p>
-          ) : null}
-        </CardContent>
-      </Card>
+      {fixedSubcategoryId ? null : (
+        <Card>
+          <CardHeader>
+            <CardTitle aria-level={2} role="heading">
+              {t('attributes:picker.title')}
+            </CardTitle>
+            <CardDescription>{t('attributes:picker.description')}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="max-w-xl space-y-1.5">
+              <Label htmlFor="attributes-subcategory">{t('attributes:picker.label')}</Label>
+              <CategoryCombobox
+                disabled={tree.loading}
+                id="attributes-subcategory"
+                options={options}
+                placeholder={t('attributes:picker.placeholder')}
+                value={subcategoryId}
+                onChange={(value) => setSubcategoryId(value)}
+              />
+            </div>
+            {selected ? (
+              <p className="text-sm text-muted-foreground">
+                {[selected.path, selected.name].filter(Boolean).join(' › ')}
+                {selectedCounts
+                  ? ` · ${t('attributes:picker.counts', {
+                      attributes: selectedCounts.attribute_count,
+                      required: selectedCounts.required_count,
+                      overrides: selectedCounts.override_count,
+                    })}`
+                  : ''}
+              </p>
+            ) : null}
+          </CardContent>
+        </Card>
+      )}
 
       {!subcategoryId ? (
         <Card className="gap-0 overflow-hidden py-0">
@@ -318,6 +433,7 @@ export function AttributesPage() {
                   <TableHead>{t('attributes:table.source')}</TableHead>
                   <TableHead>{t('attributes:table.choice')}</TableHead>
                   <TableHead>{t('attributes:table.effective')}</TableHead>
+                  {criticality ? <TableHead>{t('rules:attributes.criticality.label')}</TableHead> : null}
                   <TableHead className="pr-6">{t('attributes:table.updated')}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -368,6 +484,16 @@ export function AttributesPage() {
                         ) : null}
                       </div>
                     </TableCell>
+                    {criticality ? (
+                      <TableCell className="min-w-44" data-label={t('rules:attributes.criticality.label')}>
+                        <CriticalityCell
+                          disabled={!state?.canEdit || saving !== null}
+                          name={row.attributeName ?? row.attributeId}
+                          row={criticality.get(row.attributeId) ?? null}
+                          onChange={(item, choice) => void changeCriticality(item, choice)}
+                        />
+                      </TableCell>
+                    ) : null}
                     <TableCell
                       className="pr-6 text-xs text-muted-foreground"
                       data-label={t('attributes:table.updated')}
