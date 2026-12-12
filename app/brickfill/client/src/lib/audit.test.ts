@@ -70,7 +70,7 @@ describe('the audit view in the URL', () => {
 
   it('counts the filters in use (the chip is not a filter)', () => {
     expect(activeAuditFilters(DEFAULT_AUDIT_VIEW)).toBe(0);
-    expect(activeAuditFilters({ ...DEFAULT_AUDIT_VIEW, actor: 'PERSON', q: 'x', from: '2026-12-01' })).toBe(3);
+    expect(activeAuditFilters({ ...DEFAULT_AUDIT_VIEW, actor: 'PERSON', q: 'x', from: '2026-12-01' })).toBe(2);
   });
 });
 
@@ -133,17 +133,25 @@ describe('the sentence of an event', () => {
     const sentence = describeEvent(
       event({
         action: 'ATTRIBUTE_CHECKED',
-        object: { kind: 'PRODUCT', id: '789', label: 'attribute.color' },
+        object: { kind: 'PRODUCT', id: '7891234567895', label: 'attribute.color' },
         after: 'ACCEPTED',
       })
     );
     expect(sentence.key).toBe('audit:event.ATTRIBUTE_CHECKED');
     expect(sentence.params).toMatchObject({
       actor: 'ana.admin@fixture.example',
-      product: '789',
+      product: '7891234567895',
       attribute: 'color',
       state: 'ACCEPTED',
     });
+  });
+
+  it('names the setting of a rule change from its field', () => {
+    const sentence = describeEvent(
+      event({ action: 'SETTING_CHANGED', object: { kind: 'SETTING', id: 'global:1', label: 'content_language' } })
+    );
+    expect(sentence.key).toBe('audit:event.SETTING_CHANGED');
+    expect(sentence.params.field).toBe('Content language');
   });
 
   it('uses a generic sentence, with a readable action, for an action it does not know', () => {
@@ -217,6 +225,30 @@ describe('the details of an event', () => {
     expect(details.ruleId).toBe('rule-7');
     expect(details.sampleIds).toEqual(['789', '790']);
     expect(details.runId).toBe('run-1');
+  });
+
+  it('reads a JSON document that the log carries as text (the view turns text columns into JSON strings)', () => {
+    const details = eventDetails(
+      event({
+        action: 'TEAM_LIMITS_CHANGED',
+        before: '{"alertPercent":80,"defaultRoles":["REVIEWER"]}',
+        after: '{"alertPercent":90,"defaultRoles":["REVIEWER","REQUESTER"]}',
+      })
+    );
+    expect(details.changes.map((change) => (change.kind === 'field' ? change.field : change.kind))).toEqual([
+      'alertPercent',
+      'defaultRoles',
+    ]);
+    const images = eventDetails(event({ action: 'IMAGE_ORDER_CHANGED', before: '["i1","i2"]', after: '["i2","i1"]' }))
+      .changes[0];
+    expect(images?.kind).toBe('images');
+  });
+
+  it('keeps text that only looks like JSON as text', () => {
+    const details = eventDetails(event({ action: 'REVIEW_UPDATED', before: '{not json', after: 'APPROVED' }));
+    expect(details.changes).toEqual([
+      { kind: 'field', field: 'REVIEW_UPDATED', before: '{not json', after: 'APPROVED' },
+    ]);
   });
 
   it('has no changes for an event with nothing before or after', () => {

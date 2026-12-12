@@ -68,9 +68,10 @@ describe('what a save would send', () => {
 
   it('refuses to leave the workspace without an active administrator', () => {
     const admin = member({ email: 'ana.admin@fixture.example', roles: ['ADMIN'] });
-    expect(wouldLoseLastAdmin([admin, member()])).toBe(false);
-    expect(wouldLoseLastAdmin([{ ...admin, roles: ['REVIEWER'] }, member()])).toBe(true);
-    expect(wouldLoseLastAdmin([{ ...admin, active: false }, member()])).toBe(true);
+    const loaded = [admin, member()];
+    expect(wouldLoseLastAdmin(loaded, loaded)).toBe(false);
+    expect(wouldLoseLastAdmin([{ ...admin, roles: ['REVIEWER'] }, member()], loaded)).toBe(true);
+    expect(wouldLoseLastAdmin([{ ...admin, active: false }, member()], loaded)).toBe(true);
     // a workspace that never had an administrator (bootstrap not done) is not made worse by a save
     expect(wouldLoseLastAdmin([member()], [member()])).toBe(false);
   });
