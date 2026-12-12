@@ -21,7 +21,7 @@ import { LimitsCard } from '../components/team/LimitsCard';
 import { MemberTable } from '../components/team/MemberTable';
 import { Meter } from '../components/team/Meter';
 import { RoleMatrix } from '../components/team/RoleMatrix';
-import { memberChanges, wouldLoseLastAdmin, type Member } from '../components/team/team-model';
+import { memberChanges, wouldLoseLastAdmin, type Member, type RosterEntry } from '../components/team/team-model';
 import { saveMembers, useMe, useRoster, useTeam, type Me, type TeamData } from '../components/team/use-team';
 import { errorText } from '../lib/api-errors';
 import { formatNumber } from '../lib/formatters';
@@ -221,6 +221,9 @@ function Administration({
   );
 }
 
+const rosterMembers = (entries: readonly RosterEntry[]): Member[] =>
+  entries.map((entry) => ({ ...entry, dailyProductLimit: null, active: true }));
+
 /** What everybody else sees: their own access, the month's credits and the roles, with the reason it is read-only. */
 function ReadOnly({ me }: { me: Me }) {
   const { t } = useTranslation();
@@ -291,8 +294,8 @@ function ReadOnly({ me }: { me: Me }) {
               editable={false}
               meEmail={me.email}
               median={8}
-              members={roster.data.map((entry) => ({ ...entry, dailyProductLimit: null, active: true }))}
-              original={[]}
+              members={rosterMembers(roster.data)}
+              original={rosterMembers(roster.data)}
               showLimits={false}
               usage={null}
               onAdd={() => undefined}

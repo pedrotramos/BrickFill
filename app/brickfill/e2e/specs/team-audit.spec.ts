@@ -140,6 +140,7 @@ test.describe('everybody else', () => {
     }
     await expect(page.getByTestId('team-row-ana.admin@fixture.example')).toContainText('Administrator');
     await expect(page.locator('[data-testid^="team-limit-text-"]')).toHaveCount(0);
+    await expect(page.getByTestId('team-people')).not.toContainText('New');
 
     await page.goto('/audit');
     await expect(page.getByTestId('audit-stream')).toBeVisible();
