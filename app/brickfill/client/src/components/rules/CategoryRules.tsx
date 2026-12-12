@@ -1,0 +1,482 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Skeleton,
+} from '@databricks/appkit-ui/react';
+import { AlertCircle, Lock } from 'lucide-react';
+import { useTranslation } from '../../i18n/react';
+import { ChangeLog } from '../ChangeLog';
+import { ConflictDialog } from '../ConflictDialog';
+import { formatDate } from '../../lib/formatters';
+import { groupEvents } from '../../lib/history';
+import { parseConflict, type ConflictInfo } from '../../lib/api/client';
+import { errorText } from '../../lib/api-errors';
+import {
+  planSave,
+  rulesBySection,
+  sectionFromParam,
+  sectionOfKey,
+  setDraftValue,
+  type RuleDraft,
+  type RuleSection,
+} from '../../lib/rules';
+import {
+  conflictKind,
+  keyConflictOf,
+  putScopeOverrides,
+  putTemplateOverrides,
+  RulesApiError,
+} from '../../lib/rules-api';
+import { InstructionsPage } from '../../pages/rules/InstructionsPage';
+import { AttributesPage } from '../../pages/rules/AttributesPage';
+import { LeaveGuard } from './LeaveGuard';
+import { LivePreview, type PreviewChange } from './LivePreview';
+import { RuleRow } from './RuleRow';
+import { RuleTest } from './RuleTest';
+import { SaveBar } from './SaveBar';
+import { SectionTabs } from './SectionTabs';
+import { useRulesData, type RulesData } from './use-rules';
+
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/** Labels and help of a rule key: the Rules namespace first, the key as written for one it does not know yet. */
+function useRuleText() {
+  const { t, i18n } = useTranslation();
+  return {
+    label: (key: string) => (i18n.exists(`rules:keys.${key}.label`) ? t(`rules:keys.${key}.label`) : key),
+    help: (key: string) => (i18n.exists(`rules:keys.${key}.help`) ? t(`rules:keys.${key}.help`) : null),
+  };
+}
+
+function EmptyCard({ title, body }: { title: string; body: string }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle aria-level={2} className="text-base" role="heading">
+          {title}
+        </CardTitle>
+        <CardDescription className="max-w-prose">{body}</CardDescription>
+      </CardHeader>
+    </Card>
+  );
+}
+
+/** One category's rules: five sections, the origin of every value, a draft, a live preview and one save. */
+export function CategoryRules({
+  categoryId,
+  basePath,
+  trail,
+}: {
+  categoryId: string;
+  basePath: string;
+  trail: string[];
+}) {
+  const { t } = useTranslation();
+  const text = useRuleText();
+  const [params] = useSearchParams();
+  const section = sectionFromParam(params.get('section'));
+  const { data, loading, error, reload } = useRulesData(categoryId);
+  const [draft, setDraft] = useState<RuleDraft>({});
+  const [reason, setReason] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [keyConflict, setKeyConflict] = useState<string | null>(null);
+  const [conflict, setConflict] = useState<ConflictInfo | null>(null);
+
+  // after a reload a draft value the server now has is no longer a change
+  useEffect(() => {
+    if (!data) return;
+    setDraft((current) => {
+      const next = Object.fromEntries(
+        Object.entries(current).filter(([key, value]) => {
+          const rule = data.explain.effective.find((item) => item.key === key);
+          return rule ? value === null || !sameJson(value, rule.value) : false;
+        })
+      );
+      return Object.keys(next).length === Object.keys(current).length ? current : next;
+    });
+  }, [data]);
+
+  const plan = useMemo(
+    () =>
+      data
+        ? planSave({ explain: data.explain, draft, scopeRow: data.scopeRow, template: data.template })
+        : { scope: null, template: null, blocked: [] as string[] },
+    [data, draft]
+  );
+  const dirtyKeys = Object.keys(draft);
+  const dirty = dirtyKeys.length > 0;
+  const changedSections = useMemo(() => new Set<RuleSection>(dirtyKeys.map(sectionOfKey)), [dirtyKeys.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const writes = data
+    ? [
+        ...(plan.template
+          ? [
+              t('rules:saveBar.template', {
+                name: data.templateFull?.name ?? plan.template.id,
+                from: plan.template.expectedRevision,
+                to: plan.template.expectedRevision + 1,
+              }),
+            ]
+          : []),
+        ...(plan.scope ? [t('rules:saveBar.scope', { name: data.explain.target.name })] : []),
+      ]
+    : [];
+
+  const change = (key: string, value: unknown) => {
+    if (!data) return;
+    const rule = data.explain.effective.find((item) => item.key === key);
+    if (!rule) return;
+    setSaveError(null);
+    if (value === undefined) {
+      setDraft((current) => {
+        const next = { ...current };
+        delete next[key];
+        return next;
+      });
+    } else {
+      setDraft((current) => setDraftValue(current, rule, value));
+    }
+  };
+
+  const save = async () => {
+    if (!data || (!plan.scope && !plan.template)) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const note = reason.trim() || undefined;
+      if (plan.template && data.templateFull) {
+        const full = data.templateFull;
+        await putTemplateOverrides(plan.template.id, {
+          name: full.name,
+          match: full.match,
+          active: full.active,
+          overrides: plan.template.overrides,
+          expectedRevision: plan.template.expectedRevision,
+          reason: note,
+        });
+      }
+      if (plan.scope) {
+        await putScopeOverrides(plan.scope.scope, plan.scope.scopeId, { ...plan.scope.body, reason: note });
+      }
+      setReason('');
+      setDraft({});
+      await reload();
+    } catch (caught) {
+      const kind = conflictKind(caught);
+      const keys = keyConflictOf(caught);
+      if (keys) {
+        setKeyConflict(
+          t('rules:conflict.keysDescription', {
+            keys: keys.keys.map((key) => text.label(key)).join(', '),
+            template: data.templateFull?.name ?? keys.templateId,
+            revision: keys.templateRevision,
+          })
+        );
+      } else if (kind === 'version') {
+        setConflict(
+          parseConflict(
+            (caught as RulesApiError).body && typeof (caught as RulesApiError).body === 'object'
+              ? ((caught as RulesApiError).body as { conflict?: unknown }).conflict
+              : null
+          )
+        );
+      } else {
+        setSaveError(errorText(caught, 'errors:SETTINGS_SAVE_FAILED'));
+      }
+      await reload();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!data) {
+    return (
+      <div className="space-y-4" data-testid="rules-loading">
+        {error ? (
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>{t('rules:loadError')}</AlertTitle>
+            <AlertDescription className="flex flex-wrap items-center gap-3">
+              {error}
+              <Button size="sm" variant="outline" onClick={() => void reload()}>
+                {t('common:actions.retry')}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : loading ? (
+          <>
+            <Skeleton className="h-10" />
+            <Skeleton className="h-72" />
+          </>
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5" data-testid="rules-category">
+      <LeaveGuard when={dirty && !saving} />
+      <ConflictDialog
+        conflict={conflict}
+        onDismiss={() => setConflict(null)}
+        onKeepMine={() => setConflict(null)}
+        onTakeTheirs={() => {
+          setConflict(null);
+          setDraft({});
+        }}
+      />
+      <Header data={data} trail={trail} />
+      {!data.canEdit ? (
+        <Alert data-testid="rules-readonly">
+          <Lock className="h-4 w-4" />
+          <AlertTitle>{t('rules:readOnly.title')}</AlertTitle>
+          <AlertDescription>{t('rules:readOnly.description')}</AlertDescription>
+        </Alert>
+      ) : null}
+      {keyConflict ? (
+        <Alert data-testid="rules-key-conflict" variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>{t('rules:conflict.keysTitle')}</AlertTitle>
+          <AlertDescription>{keyConflict}</AlertDescription>
+        </Alert>
+      ) : null}
+      {saveError ? (
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>{saveError}</AlertDescription>
+        </Alert>
+      ) : null}
+      <SectionTabs active={section} basePath={basePath} changed={changedSections} />
+      <SectionBody change={change} data={data} draft={draft} section={section} />
+      {section === 'attributes' || section === 'instructions' ? null : <HistoryCard data={data} />}
+      {dirty ? (
+        <SaveBar
+          blocked={plan.blocked.length > 0 || (!plan.scope && !plan.template)}
+          count={dirtyKeys.length}
+          reason={reason}
+          saving={saving}
+          writes={writes}
+          onDiscard={() => {
+            setDraft({});
+            setReason('');
+            setSaveError(null);
+            setKeyConflict(null);
+          }}
+          onReason={setReason}
+          onSave={() => void save()}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function Header({ data, trail }: { data: RulesData; trail: string[] }) {
+  const { t } = useTranslation();
+  const row = data.scopeVersion;
+  return (
+    <div className="space-y-1">
+      {trail.length ? (
+        <nav aria-label={t('rules:category.trail')}>
+          <ol className="flex flex-wrap items-center gap-x-1.5 text-sm" data-testid="rules-trail">
+            {trail.map((part, index) => (
+              <li className="flex items-center gap-1.5" key={`${part}-${index}`}>
+                {index > 0 ? (
+                  <span aria-hidden className="text-muted-foreground">
+                    ›
+                  </span>
+                ) : null}
+                <span
+                  aria-current={index === trail.length - 1 ? 'location' : undefined}
+                  className={index === trail.length - 1 ? 'font-medium' : 'text-muted-foreground'}
+                >
+                  {part}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      ) : null}
+      <p className="text-sm text-muted-foreground" data-testid="rules-revision">
+        {row
+          ? t('rules:category.saved', { revision: row.version, date: formatDate(row.updatedAt), user: row.updatedBy })
+          : t('rules:category.inherits')}
+      </p>
+    </div>
+  );
+}
+
+function SectionBody({
+  section,
+  data,
+  draft,
+  change,
+}: {
+  section: RuleSection;
+  data: RulesData;
+  draft: RuleDraft;
+  change: (key: string, value: unknown) => void;
+}) {
+  const { t } = useTranslation();
+  const text = useRuleText();
+  const { explain } = data;
+  const rules = rulesBySection(explain);
+  const manifest = data.settings.manifest.overrides;
+
+  if (section === 'attributes') {
+    return explain.target.scope === 'subcategory' ? (
+      <AttributesPage embedded key={explain.target.id} subcategoryId={explain.target.id} />
+    ) : (
+      <EmptyCard
+        body={t('rules:attributes.pickBody', { name: explain.target.name })}
+        title={t('rules:attributes.pickTitle')}
+      />
+    );
+  }
+  if (section === 'instructions') {
+    return (
+      <div className="space-y-4">
+        <p className="text-sm text-muted-foreground" data-testid="rules-instructions-origin">
+          {t('rules:sections.instructions.description')}{' '}
+          {explain.instructions.version !== null
+            ? `${t('rules:instructions.version', { version: explain.instructions.version })}. `
+            : ''}
+          {t('rules:instructions.global')}
+        </p>
+        <InstructionsPage embedded />
+      </div>
+    );
+  }
+
+  const list = rules[section];
+  const order = Array.isArray(draft.title_order)
+    ? (draft.title_order as string[])
+    : ((explain.effective.find((rule) => rule.key === 'title_order')?.value as string[] | undefined) ?? []);
+  const maxRule = explain.effective.find((rule) => rule.key === 'title_max_length');
+  const max =
+    typeof draft.title_max_length === 'number'
+      ? draft.title_max_length
+      : typeof maxRule?.value === 'number'
+        ? maxRule.value
+        : null;
+  const changes: PreviewChange[] = Object.entries(draft).flatMap(([key, value]) => {
+    const rule = explain.effective.find((item) => item.key === key);
+    return rule ? [{ key, label: text.label(key), before: rule.value, after: value }] : [];
+  });
+  const overrides = Object.fromEntries(Object.entries(draft).filter(([, value]) => value !== null));
+
+  return (
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
+      <Card className="gap-0 overflow-hidden py-0" data-testid={`rules-section-${section}`}>
+        <CardHeader className="border-b py-4">
+          <CardTitle aria-level={2} className="text-base" role="heading">
+            {t(`rules:sections.${section}.label`)}
+          </CardTitle>
+          <CardDescription>{t(`rules:sections.${section}.description`)}</CardDescription>
+        </CardHeader>
+        {section === 'source' ? (
+          <p className="border-b px-5 py-3 text-xs text-muted-foreground" data-testid="rules-source-pointer">
+            {t('rules:source.pointer')}{' '}
+            <Link className="font-medium text-foreground underline underline-offset-2" to="/rules?section=source">
+              {t('rules:source.open')}
+            </Link>
+          </p>
+        ) : null}
+        {list.length ? (
+          <div className="divide-y">
+            {list.map((rule) => {
+              const heldByTemplate =
+                rule.group === 'template' &&
+                rule.origin.layer === 'TEMPLATE' &&
+                rule.origin.recordId === explain.template?.id;
+              const holdsHere =
+                heldByTemplate ||
+                (rule.origin.layer === explain.target.scope.toUpperCase() &&
+                  rule.origin.recordId === explain.target.id);
+              return (
+                <RuleRow
+                  blockedReason={heldByTemplate && !data.template ? 'templateGone' : null}
+                  heldByTemplate={heldByTemplate}
+                  draft={draft[rule.key]}
+                  editable={data.canEdit}
+                  hasDraft={Object.hasOwn(draft, rule.key)}
+                  help={text.help(rule.key)}
+                  holdsHere={holdsHere}
+                  key={rule.key}
+                  label={text.label(rule.key)}
+                  rule={rule}
+                  spec={manifest[rule.key]}
+                  templateId={explain.template?.id ?? null}
+                  templateName={data.templateFull?.name ?? null}
+                  onChange={(value) => change(rule.key, value)}
+                />
+              );
+            })}
+          </div>
+        ) : (
+          <CardContent className="space-y-1 py-6" data-testid={`rules-empty-${section}`}>
+            <p className="text-sm font-medium">
+              {section === 'images' ? t('rules:images.empty') : t('rules:empty.none')}
+            </p>
+            {section === 'images' ? (
+              <p className="max-w-prose text-sm text-muted-foreground">{t('rules:images.emptyHint')}</p>
+            ) : null}
+          </CardContent>
+        )}
+      </Card>
+      <div className="space-y-4 lg:sticky lg:top-4">
+        <LivePreview changes={changes} max={max} order={order} showTitle={section === 'title'} />
+        <RuleTest
+          allowed={data.canEdit}
+          categoryId={explain.target.id}
+          hasChanges={changes.length > 0}
+          overrides={overrides}
+        />
+      </div>
+    </div>
+  );
+}
+
+function HistoryCard({ data }: { data: RulesData }) {
+  const { t, i18n } = useTranslation();
+  const fieldLabel = (fieldKey: string) => {
+    const key = fieldKey.startsWith('overrides.') ? fieldKey.slice('overrides.'.length) : fieldKey;
+    return i18n.exists(`rules:keys.${key}.label`)
+      ? t(`rules:keys.${key}.label`)
+      : i18n.exists(`settings:fields.${fieldKey}`)
+        ? t(`settings:fields.${fieldKey}`)
+        : key;
+  };
+  const scopeTitle = (scope: string, scopeId: string) => {
+    if (scope === 'global') return t('rules:origin.layers.GLOBAL');
+    if (scope === 'template')
+      return `${t('rules:origin.layers.TEMPLATE')} · ${data.templates.templates.find((item) => item.id === scopeId)?.name ?? scopeId}`;
+    const layer = scope.toUpperCase();
+    return `${i18n.exists(`rules:origin.layers.${layer}`) ? t(`rules:origin.layers.${layer}`) : scope} · ${data.explain.target.id === scopeId ? data.explain.target.name : scopeId}`;
+  };
+  return (
+    <Card className="gap-0 overflow-hidden py-0" data-testid="rules-history">
+      <CardHeader className="border-b py-4">
+        <CardTitle aria-level={2} className="text-base" role="heading">
+          {t('rules:history.title')}
+        </CardTitle>
+        <CardDescription>{t('rules:history.description')}</CardDescription>
+      </CardHeader>
+      <ChangeLog
+        empty="settings:history.empty"
+        fieldLabel={fieldLabel}
+        groups={groupEvents(data.history)}
+        title={(group) => scopeTitle(group.scope, group.scopeId)}
+      />
+    </Card>
+  );
+}

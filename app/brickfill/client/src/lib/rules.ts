@@ -121,6 +121,29 @@ export function parseExplain(raw: unknown): Explain | null {
   };
 }
 
+/** What people reach for first comes first; any other key keeps the server's order after these. */
+const KEY_ORDER = [
+  'title_order',
+  'title_max_length',
+  'fact_sheet_layout',
+  'fact_sheet_must_include',
+  'required_fact_labels',
+  'optional_fact_labels',
+  'short_description_min_length',
+  'short_description_max_length',
+  'meta_description_min_length',
+  'meta_description_max_length',
+  'meta_description_required_suffixes',
+  'faq_enabled',
+  'units',
+  'image_min_width',
+  'image_min_height',
+];
+const orderOf = (key: string) => {
+  const index = KEY_ORDER.indexOf(key);
+  return index === -1 ? KEY_ORDER.length : index;
+};
+
 export function rulesBySection(explain: Explain): Record<RuleSection, ExplainRule[]> {
   const grouped: Record<RuleSection, ExplainRule[]> = {
     source: [],
@@ -130,6 +153,8 @@ export function rulesBySection(explain: Explain): Record<RuleSection, ExplainRul
     images: [],
   };
   for (const rule of explain.effective) grouped[sectionOfKey(rule.key)].push(rule);
+  // Array#sort is stable: keys outside the list keep the server's relative order
+  for (const list of Object.values(grouped)) list.sort((a, b) => orderOf(a.key) - orderOf(b.key));
   return grouped;
 }
 
@@ -220,8 +245,14 @@ export function planSave(input: {
   for (const [key, value] of Object.entries(draft)) {
     const rule = known.get(key);
     if (!rule) continue;
-    if (rule.group === 'template') {
-      if (explain.template && template && template.id === explain.template.id) templateEdits.push([key, value]);
+    // a template's own value is edited in that template; any other value becomes this category's override
+    const heldByTemplate =
+      rule.group === 'template' &&
+      explain.template !== null &&
+      rule.origin.layer === 'TEMPLATE' &&
+      rule.origin.recordId === explain.template.id;
+    if (heldByTemplate) {
+      if (template && template.id === explain.template?.id) templateEdits.push([key, value]);
       else blocked.push(key);
     } else {
       scopeEdits.push([key, value]);
@@ -296,4 +327,18 @@ export function titlePreview(
     over: limit !== null && length > limit,
     remaining: limit === null ? null : limit - length,
   };
+}
+
+/** A rule value as people read it in a sentence (the origin's "also set in", the change list). */
+export function formatRuleValue(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—';
+  if (Array.isArray(value)) {
+    if (!value.length) return '—';
+    return value
+      .map((item) => (isRecord(item) && typeof item.section === 'string' ? item.section : String(item)))
+      .join(' / ');
+  }
+  if (typeof value === 'boolean') return value ? 'true' : 'false';
+  if (isRecord(value)) return JSON.stringify(value);
+  return String(value);
 }

@@ -1,1 +1,248 @@
-{}
+{
+  "title": "Rules",
+  "subtitle": "How the agent writes and how its work is checked, one category at a time. Every rule says where its value comes from.",
+  "reload": "Reload rules",
+  "loadError": "The rules could not be loaded",
+  "category": {
+    "label": "Category",
+    "placeholder": "Search a department, category or subcategory",
+    "workspace": "Workspace defaults",
+    "pick": "Pick a category to see where each rule comes from and to change it for that category only. Without one, you edit the workspace defaults.",
+    "level": {
+      "department": "Department",
+      "category": "Category",
+      "subcategory": "Subcategory"
+    },
+    "saved": "Revision {{revision}} · saved {{date}} by {{user}}",
+    "inherits": "No override saved for this category: every rule is inherited.",
+    "trail": "Where this category sits"
+  },
+  "nav": "Rules sections",
+  "sections": {
+    "source": {
+      "label": "Source",
+      "description": "Language, profile, market and units: what the content is written in and for."
+    },
+    "title": {
+      "label": "Title & fact sheet",
+      "description": "How titles are built and how long texts may be, plus the structure of the fact sheet."
+    },
+    "attributes": {
+      "label": "Attributes",
+      "description": "Which attributes are required and how carefully each one is checked in review."
+    },
+    "instructions": {
+      "label": "Instructions",
+      "description": "Extra guidance the agent reads after its fixed rules. It applies to every category."
+    },
+    "images": {
+      "label": "Images",
+      "description": "Minimum size and the other rules a photo must meet to be proposed."
+    }
+  },
+  "keys": {
+    "title_order": {
+      "label": "Title order",
+      "help": "Parts of the title, in order. A part without a verified value is left out."
+    },
+    "title_max_length": {
+      "label": "Title: maximum length",
+      "help": "Characters."
+    },
+    "short_description_min_length": {
+      "label": "Short description: minimum length",
+      "help": "Characters."
+    },
+    "short_description_max_length": {
+      "label": "Short description: maximum length",
+      "help": "Characters."
+    },
+    "meta_description_min_length": {
+      "label": "Meta description: minimum length",
+      "help": "Characters."
+    },
+    "meta_description_max_length": {
+      "label": "Meta description: maximum length",
+      "help": "Characters."
+    },
+    "meta_description_required_suffixes": {
+      "label": "Meta description: required endings",
+      "help": "When set, the meta description must end with one of them."
+    },
+    "faq_enabled": {
+      "label": "Generate FAQ",
+      "help": "FAQs use official sources only."
+    },
+    "units": {
+      "label": "Units",
+      "help": "Measurement system used in the content.",
+      "values": {
+        "metric": "Metric (cm, kg, L)",
+        "imperial": "Imperial (in, lb, fl oz)"
+      }
+    },
+    "image_min_width": {
+      "label": "Image: minimum width",
+      "help": "Pixels."
+    },
+    "image_min_height": {
+      "label": "Image: minimum height",
+      "help": "Pixels."
+    },
+    "fact_sheet_layout": {
+      "label": "Fact-sheet structure",
+      "help": "Sections and fields, in order. Edited in the template."
+    },
+    "fact_sheet_must_include": {
+      "label": "Facts always shown",
+      "help": "One per line."
+    },
+    "required_fact_labels": {
+      "label": "Required facts",
+      "help": "One per line."
+    },
+    "optional_fact_labels": {
+      "label": "Optional facts",
+      "help": "One per line."
+    }
+  },
+  "origin": {
+    "from": "From: {{layer}} “{{label}}”",
+    "fromBare": "From: {{layer}}",
+    "revision": "rev {{revision}}",
+    "open": "Open the record this value comes from",
+    "shadow": "Also set in {{layer}} (value: {{value}}), not used here.",
+    "layers": {
+      "BASE": "Profile",
+      "GLOBAL": "Global settings",
+      "TEMPLATE": "Template",
+      "DEPARTMENT": "Department",
+      "CATEGORY": "Category",
+      "SUBCATEGORY": "Subcategory"
+    }
+  },
+  "rule": {
+    "reset": "Use the inherited value",
+    "resetDone": "Will inherit again once saved",
+    "changed": "Changed",
+    "noTemplate": "No template covers this category, so this rule cannot be changed here.",
+    "createTemplate": "Create a template",
+    "editTemplate": "Edit in the template",
+    "sharedTemplate": "This rule belongs to template “{{name}}”: saving changes it for every category the template covers.",
+    "inheritDefault": "Inherited: {{value}}",
+    "empty": "Empty",
+    "yes": "Yes",
+    "no": "No",
+    "listHint": "One per line.",
+    "up": "Move up",
+    "down": "Move down",
+    "remove": "Remove {{name}}",
+    "addToken": "Add a part",
+    "addTokenPh": "e.g. Voltage",
+    "templateGone": "The template that holds this rule could not be loaded. Open it from Rules › Title & fact sheet."
+  },
+  "saveBar": {
+    "unsaved": "Unsaved changes",
+    "changes_one": "{{count}} change",
+    "changes_other": "{{count}} changes",
+    "reasonLabel": "Reason (optional)",
+    "reasonPlaceholder": "Recorded in the history",
+    "discard": "Discard",
+    "save": "Save changes",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "writes": "Saves to",
+    "template": "template “{{name}}” (revision {{from}} → {{to}})",
+    "scope": "{{name}} override"
+  },
+  "leave": {
+    "title": "Leave without saving?",
+    "description": "You have unsaved rule changes. If you leave, they are lost.",
+    "stay": "Keep editing",
+    "leave": "Leave and discard"
+  },
+  "conflict": {
+    "keysTitle": "A template and an override set the same rule",
+    "keysDescription": "{{keys}} is set by template “{{template}}” (revision {{revision}}) and by an override of this category. Remove it from one of them, then save again.",
+    "versionTitle": "Someone saved these rules first",
+    "versionDescription": "Your changes were not saved. Your draft is still here: reload to see their version, then apply your changes again.",
+    "reload": "Reload and keep my draft"
+  },
+  "preview": {
+    "title": "Live preview",
+    "titleLabel": "Product title",
+    "note": "Sample values, not a real product.",
+    "counter": "{{length}} of {{max}} characters",
+    "over": "{{count}} over the limit",
+    "ok": "Fits",
+    "noOrder": "The title order is not set.",
+    "changes": "Your changes",
+    "noChanges": "No changes yet. Edit a rule and the preview follows.",
+    "was": "was",
+    "samples": {
+      "product_type": "Wireless headphones",
+      "brand": "Acme",
+      "model": "Tune 510",
+      "key_feature": "Bluetooth 5.3",
+      "secondary_feature": "40 h battery",
+      "color": "Black",
+      "variant": "Over-ear",
+      "quantity": "1 unit"
+    }
+  },
+  "test": {
+    "title": "Test before saving",
+    "description": "Run your draft rules on a few real products and compare the results. Optional: you can always save without it.",
+    "count": "Products to test",
+    "run": "Run test",
+    "noChanges": "Change a rule to test it.",
+    "unavailable": "Testing a draft is not available on this server yet. You can still save.",
+    "estimate": "Estimated cost: {{min}} to {{max}} credits",
+    "estimateUnknown": "Cost is not known yet.",
+    "confirmTitle": "Run the draft rules on {{count}} products?",
+    "confirmDescription": "This spends credits. The saved rules do not change, and nothing is published.",
+    "confirm": "Run test on {{count}}",
+    "cancel": "Cancel",
+    "started": "Test started. Follow it in Runs.",
+    "planning": "Estimating…"
+  },
+  "images": {
+    "empty": "No image rules apply to this category yet.",
+    "emptyHint": "When the image pipeline defines more rules (aspect ratio, background, number of images), they appear here with their origin.",
+    "workspace": "Image sizes are part of the workspace defaults under Source. Pick a category to see the image rules that apply to it."
+  },
+  "attributes": {
+    "pickTitle": "Attributes are set per subcategory",
+    "pickBody": "Pick a subcategory under “{{name}}” to set which attributes are required and how critical each one is.",
+    "criticality": {
+      "label": "Review criticality",
+      "default": "Default: {{value}}",
+      "follow": "Follow the default",
+      "CRITICAL": "Critical",
+      "STANDARD": "Standard",
+      "EDITORIAL": "Editorial",
+      "team": "Team choice",
+      "for": "Criticality of {{name}}",
+      "conflict": "Someone changed this criticality first. Reload and try again."
+    }
+  },
+  "instructions": {
+    "global": "Applies to every category.",
+    "version": "Instructions version {{version}}"
+  },
+  "readOnly": {
+    "title": "Read-only",
+    "description": "Only rules editors and admins can change rules. You can read every rule and where it comes from."
+  },
+  "history": {
+    "title": "Change history",
+    "description": "Saves that explain the rules above."
+  },
+  "empty": {
+    "none": "No rules in this section apply to this category."
+  },
+  "source": {
+    "pointer": "Content language, editorial profile and market are set for the whole workspace, or for one category, in the workspace defaults.",
+    "open": "Open workspace defaults"
+  }
+}

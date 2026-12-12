@@ -93,7 +93,28 @@ describe('sections', () => {
     expect(sectionOfKey('something_new')).toBe('source');
   });
 
-  it('groups the server rules by section without reordering them', () => {
+  it('puts the title order first and keeps unknown keys in the server order after the known ones', () => {
+    const base = explain();
+    const extra = (key: string) => ({
+      key,
+      group: 'settings' as const,
+      value: 1,
+      origin: origin('BASE', 'default', 'D'),
+      shadowed: [],
+    });
+    const grouped = rulesBySection({
+      ...base,
+      effective: [extra('title_zzz'), extra('title_aaa'), ...base.effective],
+    });
+    expect(grouped.title.map((rule) => rule.key)).toEqual([
+      'title_order',
+      'title_max_length',
+      'title_zzz',
+      'title_aaa',
+    ]);
+  });
+
+  it('groups the server rules by section', () => {
     const grouped = rulesBySection(explain());
     expect(grouped.title.map((rule) => rule.key)).toEqual(['title_order', 'title_max_length']);
     expect(grouped.source.map((rule) => rule.key)).toEqual(['units']);
@@ -192,7 +213,7 @@ describe('planSave', () => {
     overrides: { title_order: ['brand', 'model'], faq_enabled: false },
   };
 
-  it('writes settings keys to the category override and template keys to the matched template', () => {
+  it('writes settings keys to the category override and the keys the matched template holds to that template', () => {
     const plan = planSave({
       explain: explain(),
       draft: { title_max_length: 120, title_order: ['model'] },
@@ -251,13 +272,26 @@ describe('planSave', () => {
     expect(plan.template?.overrides).toEqual({ faq_enabled: false });
   });
 
-  it('blocks template keys when no template matches, and never plans a write for them', () => {
+  it('writes a template key the template does not hold to the category override, so no template is needed', () => {
     const plan = planSave({
-      explain: explain({ template: null }),
-      draft: { title_order: ['x'] },
+      explain: explain({
+        template: null,
+        effective: explain().effective.map((rule) =>
+          rule.key === 'title_order' ? { ...rule, origin: origin('BASE', 'default', 'Default') } : rule
+        ),
+      }),
+      draft: { title_order: ['model'] },
       scopeRow: null,
       template: null,
     });
+    expect(plan.scope?.keys).toEqual(['title_order']);
+    expect(plan.scope?.body.overrides).toEqual({ title_order: ['model'] });
+    expect(plan.template).toBeNull();
+    expect(plan.blocked).toEqual([]);
+  });
+
+  it('blocks a rule the template holds when the template record is not available to write to', () => {
+    const plan = planSave({ explain: explain(), draft: { title_order: ['x'] }, scopeRow: null, template: null });
     expect(plan.blocked).toEqual(['title_order']);
     expect(plan.scope).toBeNull();
     expect(plan.template).toBeNull();
