@@ -281,8 +281,10 @@ export function createQueue(deps: QueueDeps) {
   async function staleConflict(eans: string[], changes: PlanChange[]): Promise<Record<string, unknown>> {
     const latest = await db
       .query(
+        // audit_event.id in the ORDER BY: the number, not the text output column of the same name
         `SELECT id::text AS id, actor, created_at FROM ${S}.audit_event
-         WHERE event_type = 'ENRICHMENT_REQUESTED' AND product_ean = ANY($1::text[]) ORDER BY id DESC LIMIT 1`,
+         WHERE event_type = 'ENRICHMENT_REQUESTED' AND product_ean = ANY($1::text[])
+         ORDER BY audit_event.id DESC LIMIT 1`,
         [eans]
       )
       .then((result) => result.rows[0] as Row | undefined)

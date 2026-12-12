@@ -357,7 +357,7 @@ export function setupReviewRoutes(
            FROM ${S}.audit_event
            WHERE product_ean = $1 AND event_type IN ('ATTRIBUTE_OVERRIDDEN', 'ATTRIBUTE_OVERRIDE_REMOVED')
              AND created_at > (SELECT published_at FROM ${results}.publication WHERE ean = $1)
-           ORDER BY id`,
+           ORDER BY audit_event.id`, // the number, not the text output column of the same name
           [ean.data]
         );
         const ai = run

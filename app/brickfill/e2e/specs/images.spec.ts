@@ -95,54 +95,20 @@ async function ensureFixturePictures(page: Page) {
   for (const file of missing) writeFileSync(join(folder, file), Buffer.from(jpeg, 'base64'));
 }
 
-/**
- * Opens the Images step. Reads are limited per address (300 a minute), and a step costs about twenty-five (the workstation's
- * and one for every picture), so this waits and presses "Try again" if the limiter answered, instead of failing on it.
- */
+/** Opens the Images step of a product. */
 async function openImages(page: Page, ean = IMAGES.withCandidates) {
   await openProduct(page, ean);
   await page.getByTestId('step-images').click();
   await showGallery(page);
 }
 async function showGallery(page: Page) {
-  const gallery = page.getByTestId('images-gallery');
-  const retry = page.getByTestId('images-error').getByRole('button');
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const state = await Promise.race([
-      gallery.waitFor({ timeout: 15_000 }).then(() => 'ready' as const),
-      retry.waitFor({ timeout: 15_000 }).then(() => 'retry' as const),
-    ]).catch(() => 'timeout' as const);
-    if (state !== 'retry') break;
-    await page.waitForTimeout(6_000);
-    if (await retry.isVisible()) await retry.click();
-  }
-  await expect(gallery).toBeVisible();
+  await expect(page.getByTestId('images-gallery')).toBeVisible();
 }
-/** The catalog as a gallery; when the read limiter answered, waits and presses "Try again" (bounded). */
+/** The catalog as a gallery. */
 async function openCatalogGallery(page: Page, path = '/catalog?view=gallery') {
   await page.goto(path);
-  const grid = page.getByTestId('catalog-gallery-grid');
-  const retry = page.getByTestId('catalog-error').getByRole('button');
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const state = await Promise.race([
-      grid.waitFor({ timeout: 15_000 }).then(() => 'ready' as const),
-      retry.waitFor({ timeout: 15_000 }).then(() => 'retry' as const),
-    ]).catch(() => 'timeout' as const);
-    if (state !== 'retry') break;
-    await page.waitForTimeout(6_000);
-    if (await retry.isVisible()) await retry.click();
-  }
-  await expect(grid).toBeVisible();
+  await expect(page.getByTestId('catalog-gallery-grid')).toBeVisible();
 }
-
-// The read limiter (300 reads a minute) runs before the fixture's X-Dev-User is read, so in fixture mode every spec shares
-// ONE bucket (README: "per address"). A step costs about twenty-five reads (its own and one per picture) and this file opens
-// it a dozen times: the specs that run after it (smoke, workstation) would start with an empty bucket and fail on the
-// limiter, not on what they test. A minute refills it (5 a second), so this file waits that long when it is done.
-test.afterAll(async () => {
-  test.setTimeout(120_000);
-  await new Promise((resolve) => setTimeout(resolve, 60_000));
-});
 
 /** Opens the list of rejected images if it is closed (the page is shared, so an earlier test may have opened it). */
 async function openRejected(page: Page) {
@@ -225,6 +191,9 @@ test.describe('the set of a product with candidates', () => {
     const orderInstructions = await orderList.getAttribute('aria-describedby');
     expect(orderInstructions).toBeTruthy();
     await expect(page.locator(`#${orderInstructions}`)).toContainText(/Space/);
+    // and the accessibility tree announces them with the list (name from its title, description from the instructions)
+    await expect(orderList).toHaveAccessibleDescription(/Space or Enter to lift.*Esc to cancel/);
+    await expect(page.getByTestId('images-candidates-list')).toHaveAccessibleDescription(/Space or Enter to add/);
   });
 
   test('the step is in the address: a link opens Images, switching writes it, a reload keeps it', async () => {
@@ -523,38 +492,51 @@ test.describe('a product with no candidates', () => {
     page,
     request,
   }) => {
-    await openImages(page, IMAGES.withoutCandidates);
-    await expect(page.getByTestId('images-empty')).toContainText('No usable images found');
-    await expect(page.getByTestId('images-empty')).toContainText('requires an image before approval');
-    await expect.soft(page.getByTestId('decision-approve')).toBeDisabled();
-
-    const bundle = (await (await request.get(`/api/products/${IMAGES.withoutCandidates}/review`)).json()) as {
-      runId: string | null;
-      lastEventId: string | null;
-    };
-    const approval = await request.put(`/api/products/${IMAGES.withoutCandidates}/review`, {
-      data: { status: 'APPROVED', runId: bundle.runId, basedOnEventId: bundle.lastEventId },
+    // the fixture catalog asks for no images; this subcategory asks for one for the length of this test
+    const rule = `/api/settings/subcategory/S-HEAD`;
+    const admin = { 'X-Dev-User': USERS.admin };
+    const set = await request.put(rule, {
+      headers: admin,
+      data: { scopeName: 'Headphones', overrides: { images_required: true, images_min_images: 1 }, expectedVersion: 0 },
     });
-    expect.soft(approval.status()).toBe(409);
-    expect.soft(((await approval.json()) as { blockers?: { code: string }[] }).blockers?.map((item) => item.code)).toContain(
-      'IMAGES_BELOW_MINIMUM'
-    );
+    expect(set.status()).toBe(200);
+    try {
+      await openImages(page, IMAGES.withoutCandidates);
+      await expect(page.getByTestId('images-empty')).toContainText('No usable images found');
+      await expect(page.getByTestId('images-empty')).toContainText('requires an image before approval');
+      await expect.soft(page.getByTestId('decision-approve')).toBeDisabled();
 
-    await expect(page.getByTestId('image-upload')).toBeVisible();
-    // a type the server does not take is refused before it is sent
-    await page
-      .getByTestId('image-upload-input')
-      .setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('x') });
-    await expect(page.getByTestId('image-upload-notes')).toContainText('not a PNG, JPEG or WebP');
-    // a real picture goes to the server; the answer (queued, or "uploads are not set up" in fixture mode) is shown either way
-    const png = Buffer.from(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-      'base64'
-    );
-    await page
-      .getByTestId('image-upload-input')
-      .setInputFiles({ name: 'front.png', mimeType: 'image/png', buffer: png });
-    await expect(page.getByTestId('image-upload-notes')).toContainText('front.png');
+      const bundle = (await (await request.get(`/api/products/${IMAGES.withoutCandidates}/review`)).json()) as {
+        runId: string | null;
+        lastEventId: string | null;
+      };
+      const approval = await request.put(`/api/products/${IMAGES.withoutCandidates}/review`, {
+        data: { status: 'APPROVED', runId: bundle.runId, basedOnEventId: bundle.lastEventId },
+      });
+      expect.soft(approval.status()).toBe(409);
+      expect
+        .soft(((await approval.json()) as { blockers?: { code: string }[] }).blockers?.map((item) => item.code))
+        .toContain('IMAGES_BELOW_MINIMUM');
+
+      await expect(page.getByTestId('image-upload')).toBeVisible();
+      // a type the server does not take is refused before it is sent
+      await page
+        .getByTestId('image-upload-input')
+        .setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('x') });
+      await expect(page.getByTestId('image-upload-notes')).toContainText('not a PNG, JPEG or WebP');
+      // a real picture goes to the server; the answer (queued, or "uploads are not set up" in fixture mode) is shown either way
+      const png = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        'base64'
+      );
+      await page
+        .getByTestId('image-upload-input')
+        .setInputFiles({ name: 'front.png', mimeType: 'image/png', buffer: png });
+      await expect(page.getByTestId('image-upload-notes')).toContainText('front.png');
+    } finally {
+      const removed = await request.delete(`${rule}?expectedVersion=1`, { headers: admin });
+      expect(removed.status()).toBeLessThan(300);
+    }
   });
 });
 
