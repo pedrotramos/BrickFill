@@ -1,6 +1,6 @@
 import type { Application, Request, Response } from 'express';
 import { readAppSchema } from '../app-config';
-import { canExportAudit } from '../audit/admin-gate';
+import { requireCapability } from '../authz';
 import { sendAuditError } from '../audit/errors';
 import { auditEvent, encodeCursor, eventLogQuery, PAGE_SIZE, parseAuditFilters } from '../audit/event-log';
 import { EXPORT_CAP, EXPORT_FORMATS, exceedsCap, writeExport, type ExportFormat } from '../audit/export';
@@ -24,6 +24,7 @@ export function setupAuditRoutes(appkit: AppKitWithLakebase, env: NodeJS.Process
   const S = readAppSchema(env).sql;
   const db = appkit.lakebase;
 
+  const mayExport = requireCapability('audit.export', { forbiddenCode: 'AUDIT_EXPORT_FORBIDDEN' });
   appkit.server.extend((app) => {
     app.get('/api/audit', async (req: Request, res: Response) => {
       if (!reviewer(req, env)) return sendError(res, 401, 'UNIDENTIFIED_USER');
@@ -47,10 +48,7 @@ export function setupAuditRoutes(appkit: AppKitWithLakebase, env: NodeJS.Process
       }
     });
 
-    app.get('/api/audit/export', async (req: Request, res: Response) => {
-      const user = reviewer(req, env);
-      if (!user) return sendError(res, 401, 'UNIDENTIFIED_USER');
-      if (!(await canExportAudit(db, S, user))) return sendAuditError(res, 403, 'AUDIT_EXPORT_FORBIDDEN');
+    app.get('/api/audit/export', mayExport, async (req: Request, res: Response) => {
       const format = req.query.format;
       if (typeof format !== 'string' || !(EXPORT_FORMATS as readonly string[]).includes(format)) {
         return sendAuditError(res, 400, 'INVALID_AUDIT_QUERY', 'format must be csv or jsonl');

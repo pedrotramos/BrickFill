@@ -1,6 +1,7 @@
 import type { StartOptions } from '../app';
 import { fixtureWorkspaceClient, type FixtureConfig } from './fixture-mode';
-import { setupFixtureMode } from './setup';
+import { migrationStep } from '../db/migrate';
+import { seedAfterMigrations, setupFixtureMode } from './setup';
 
 /**
  * What fixture mode changes about the app, as the options of `startServer`: the offline workspace client, a password
@@ -16,6 +17,9 @@ export function fixtureStartOptions(config: FixtureConfig, env: NodeJS.ProcessEn
       // there is a database now: the registry's migration step runs (it skips in plain development)
       process.env.BRICKFILL_MIGRATE_ON_START = '1';
       await setupFixtureMode(appkit as never, config, env);
+      // the extension layers (team, workflow, ...) need the migrated tables: migrate now, then seed them in this start
+      await migrationStep(env).run({ appkit, manualEvidenceRoot: undefined } as never);
+      await seedAfterMigrations(config, env);
     },
   };
 }

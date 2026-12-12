@@ -1,7 +1,8 @@
 import type { SeedContext } from './layers';
 
 /**
- * TEST ONLY. The tables later tasks create, in the shape design.md gives them (sections 4.1, 4.2, 4.9, 4.10), so
+ * TEST ONLY. The tables later tasks create (team_member and app_limit left when BE-4 shipped 020_team.sql, work_item when BE-6 shipped 030_runs.sql), in the
+ * shape design.md gives them (sections 4.1, 4.9, 4.10), so
  * seed.pg.test.ts can prove each extension layer writes valid rows. The seed itself never creates these tables: when
  * a task's real migration lands, its owner enables the layer and runs this test against the real DDL. The runs layer
  * is enabled: `work_item` comes from migration 030_runs (BE-6), which the test applies before this DDL.
@@ -12,14 +13,6 @@ ALTER TABLE ${app.sql}.product_review ADD COLUMN IF NOT EXISTS ever_approved_at 
 CREATE TABLE ${results.sql}.publication (
   ean TEXT PRIMARY KEY, run_id TEXT NOT NULL, decision_updated_at TIMESTAMPTZ NOT NULL,
   published_at TIMESTAMPTZ NOT NULL, publish_job_run_id BIGINT);
-CREATE TABLE ${app.sql}.team_member (
-  email TEXT PRIMARY KEY CHECK (email = lower(email)), roles TEXT[] NOT NULL,
-  daily_product_limit INT CHECK (daily_product_limit >= 0), active BOOLEAN NOT NULL DEFAULT TRUE,
-  source TEXT NOT NULL DEFAULT 'APP', updated_by TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
-CREATE TABLE ${app.sql}.app_limit (
-  id SMALLINT PRIMARY KEY CHECK (id = 1), default_daily_product_limit INT, monthly_credit_budget INT,
-  alert_percent SMALLINT NOT NULL DEFAULT 80, default_roles TEXT[] NOT NULL DEFAULT '{REVIEWER,REQUESTER}',
-  version INT NOT NULL DEFAULT 1, updated_by TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
 CREATE TABLE ${results.sql}.product_image (
   ean TEXT, image_id TEXT, origin TEXT CHECK (origin IN ('SCRAPED','UPLOADED')), last_seen_run_id TEXT,
   source_url TEXT, source_host TEXT, page_url TEXT, page_title TEXT, source_tier INT, capture_id TEXT,
