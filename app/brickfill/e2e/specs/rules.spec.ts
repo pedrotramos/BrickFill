@@ -99,6 +99,13 @@ test.describe('editing as the admin', () => {
     await expect(page.getByTestId('rules-revision')).toContainText('Revision 1');
     await expect(page.getByTestId('rule-origin-title_max_length')).toContainText('From: Subcategory');
     await expect(maxLength).toHaveValue('40');
+    // a saved record's origin is a link with a revision: its accessible name must contain what it shows
+    const saved = await scan(page, testInfo, 'rules-title-saved-origin');
+    expect({ serious: saved.serious, critical: saved.critical, rules: saved.rules }).toEqual({
+      serious: 0,
+      critical: 0,
+      rules: [],
+    });
 
     // the old value is still there to go back to: "Use the inherited value" then Save removes the override again
     await page.getByTestId('rule-reset-title_max_length').click();
