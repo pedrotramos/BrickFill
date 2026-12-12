@@ -1,14 +1,24 @@
 import { expect, test, type Page } from '@playwright/test';
 import { scan } from '../support/a11y';
-import { BATCH, chooseCategory, countReads, openBatchPage, passWithKey, settled } from '../support/batch';
-import { PRODUCTS, USERS } from '../support/fixture';
+import {
+  BATCH,
+  chooseCategory,
+  countReads,
+  me,
+  openBatchPage,
+  passWithKey,
+  setBatchSwitch,
+  settled,
+} from '../support/batch';
+import { USERS } from '../support/fixture';
 import { clearValues, waitForScreen } from '../support/review';
 
 /**
  * The release flow, start to finish: a defect in the sample blocks the release; the product is corrected and a new
  * batch is drawn; the whole sample is judged with the keyboard; a product changes behind the page's back and the
  * release refuses with what changed (nothing is approved); the person confirms the new list and it is released.
- * It approves fixture phones, so it is named to run after every other spec.
+ * It approves fixture phones of this server's database. The workstation specs have a server and database of their own
+ * (playwright.config.ts), so they never see it; it still runs after the other specs of its project.
  */
 
 test.use({ extraHTTPHeaders: { 'X-Dev-User': USERS.reviewer } });
@@ -27,6 +37,7 @@ const sampleEans = async (page: Page) =>
 test('a defect blocks the release; once corrected, a new batch is judged and released after a confirmation', async ({
   page,
   request,
+  browser,
 }, testInfo) => {
   const reads = countReads(page, testInfo);
   await openBatchPage(page);
@@ -38,6 +49,8 @@ test('a defect blocks the release; once corrected, a new batch is judged and rel
   if ((await page.getByTestId('batch-over-limit').count()) === 0) {
     await page.getByTestId('batch-open-next').click();
     await waitForScreen(page, 'workstation');
+    // the keys only work once the product is open for judging
+    await expect(page.getByTestId('sample-decision')).toBeVisible();
     await page.keyboard.press('r');
     await page.getByTestId('sample-reason-VALUE_CONTRADICTS_SOURCE').click();
     await page.getByTestId('sample-defect-confirm').click();
@@ -49,7 +62,9 @@ test('a defect blocks the release; once corrected, a new batch is judged and rel
   await expect(page.getByTestId('batch-lock')).toHaveAttribute('data-locked', 'true');
   const defectLink = await page.getByTestId('batch-open-defect').getAttribute('href');
   const defectEan = /\/review\/(\d+)\?/.exec(defectLink ?? '')?.[1];
+  const cancelledId = /batch=([0-9a-f-]{36})/.exec(defectLink ?? '')?.[1];
   expect(defectEan).toBeTruthy();
+  expect(cancelledId).toBeTruthy();
 
   // 2. the reviewer corrects the product (a value is cleared and goes back to "to check"), then cancels the batch
   await clearValues(request, defectEan!, 1);
@@ -128,7 +143,8 @@ test('a defect blocks the release; once corrected, a new batch is judged and rel
   await page.getByTestId('batch-confirm-approve').click();
   const answer = await released;
   expect(answer.status()).toBe(200);
-  expect(((await answer.json()) as { approved: number }).approved).toBe(size - 1);
+  const outcome = (await answer.json()) as { approved: number; id: string };
+  expect(outcome.approved).toBe(size - 1);
   await expect(page.getByTestId('batch-released-title')).toHaveText(`${size - 1} products approved`);
   await expect(page.getByTestId('batch-released')).toContainText('Nothing is published yet');
   await settled(page);
@@ -140,18 +156,32 @@ test('a defect blocks the release; once corrected, a new batch is judged and rel
   await expect(page.getByTestId('batch-released')).toHaveCount(0);
   await expect(page.getByTestId('batch-sample-list')).toHaveCount(0);
 
-  // 9. leave the fixture as the other specs expect it: the products they use that the batch took are back to review
-  for (const { ean } of [PRODUCTS.phone, PRODUCTS.clear]) {
-    const bundle = (await (await request.get(`/api/products/${ean}/review`)).json()) as {
-      runId: string | null;
-      lastEventId: string | null;
-      review?: { status?: string } | null;
-    };
-    if (bundle.review?.status !== 'APPROVED') continue;
-    const restored = await request.put(`/api/products/${ean}/review`, {
-      data: { status: 'PENDING', runId: bundle.runId, basedOnEventId: bundle.lastEventId },
-    });
-    expect(restored.status(), `restoring ${ean}`).toBe(200);
+  // 9. the addresses of batches that are over say so, and offer nothing to judge: the cancelled one and the released one
+  for (const id of [cancelledId!, outcome.id]) {
+    await page.goto(`/review/${sample[0]}?batch=${id}`);
+    await expect(page.getByTestId('sample-problem')).toHaveAttribute('data-state', 'closed');
+    await expect(page.getByTestId('sample-pass')).toHaveCount(0);
+    await expect(page.getByTestId('sample-banner')).toHaveCount(0);
+  }
+
+  // 10. the workspace switch off closes the batch for everyone, an administrator included, on the server too
+  const admin = await browser.newContext({ extraHTTPHeaders: { 'X-Dev-User': USERS.admin } });
+  try {
+    await setBatchSwitch(admin.request, false);
+    await expect.poll(async () => (await me(admin.request)).setup.batchEnabled, { timeout: 20_000 }).toBe(false);
+    for (const who of [admin.request, request]) {
+      const refused = await who.get(`/api/review/batch/eligibility?category=${BATCH.categoryId}`);
+      expect(refused.status()).toBe(403);
+      expect(((await refused.json()) as { code: string }).code).toBe('BATCH_DISABLED');
+    }
+    const adminPage = await admin.newPage();
+    await adminPage.goto('/review/batch');
+    await expect(adminPage.getByTestId('batch-no-access')).toHaveAttribute('data-reason', 'feature-off');
+    await expect(adminPage.getByTestId('batch-open-rules')).toBeVisible();
+  } finally {
+    await setBatchSwitch(admin.request, true);
+    await expect.poll(async () => (await me(admin.request)).setup.batchEnabled, { timeout: 20_000 }).toBe(true);
+    await admin.close();
   }
   reads.report();
 });

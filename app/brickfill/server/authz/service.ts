@@ -38,6 +38,8 @@ export interface Authz {
   limits(): Promise<Limits>;
   /** True while nobody can edit rules: no active ADMIN or RULES_EDITOR, and the default roles grant none. */
   rulesEditingClosed(): Promise<boolean>;
+  /** The workspace switch of guarded batch approval (`batch.enabled`), for `/api/me`: the screens hide the feature while it is off. */
+  batchEnabled?(): boolean;
   invalidate(): void;
   /** Inserts the members the deployment variables name; never overwrites a row. */
   bootstrap(): Promise<void>;
@@ -138,6 +140,10 @@ export function createAuthz(options: AuthzOptions): Authz {
     async rulesEditingClosed() {
       const { hasEditor, limits } = await load();
       return !hasEditor && !limits.defaultRoles.some((role) => role === 'ADMIN' || role === 'RULES_EDITOR');
+    },
+
+    batchEnabled() {
+      return options.batchEnabled?.() ?? false;
     },
 
     invalidate() {

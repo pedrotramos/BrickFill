@@ -22,6 +22,7 @@ import { useTranslation } from '../../i18n/react';
 import { ConflictDialog } from '../../components/ConflictDialog';
 import { SampleBanner } from '../../components/batch/SampleBanner';
 import { SampleDecisionBar } from '../../components/batch/SampleDecisionBar';
+import { SampleProblem } from '../../components/batch/SampleProblem';
 import { useSampleMode } from '../../components/batch/use-sample-mode';
 import { EvidencePanel } from '../../components/evidence/EvidencePanel';
 import { EnrichProductButton } from '../../components/EnrichProductButton';
@@ -58,8 +59,9 @@ export function WorkstationPage() {
   // nothing here edits the product: a changed product leaves the batch.
   const [searchParams] = useSearchParams();
   const sample = useSampleMode(parseBatchId(searchParams.get('batch')), ean);
-  const sampling = sample.enabled;
-  const mayAct = work.capabilities.act && !sampling;
+  const sampling = sample.enabled && sample.mode === 'active';
+  // while a batch address is being checked, or when it is not a sample, nothing here changes or decides the product
+  const mayAct = work.capabilities.act && !sample.enabled;
   const wide = useMediaQuery('(min-width: 1024px)');
   // below 1024px the decision bar sticks to the bottom of the screen: whatever scrolls into view (a focused control, the
   // selected value) stops above it, not behind it (WCAG 2.4.11)
@@ -184,12 +186,16 @@ export function WorkstationPage() {
     'workstation.compare': () => work.compare.setOpen(!work.compare.open),
     'workstation.images': () => setStep('images'),
     'workstation.content': () => setStep('content'),
-    ...(sampling ? {} : changing),
+    ...(sample.enabled ? {} : changing),
   });
 
   /* ---- states of the whole page ---- */
 
-  if (!work.loaded || (work.detailLoading && !work.product)) {
+  if (sample.enabled && sample.mode !== 'active' && sample.mode !== 'loading') {
+    // an old, foreign, closed or failed batch address, or a product outside the sample: said plainly, nothing to judge
+    return <SampleProblem ean={ean} sample={sample} state={sample.mode} />;
+  }
+  if (!work.loaded || (sample.enabled && sample.mode === 'loading') || (work.detailLoading && !work.product)) {
     return (
       <div className="space-y-3" data-testid="workstation-loading" role="status">
         <span className="sr-only">{t('review:loading')}</span>

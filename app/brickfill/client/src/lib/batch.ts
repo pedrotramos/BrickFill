@@ -163,6 +163,60 @@ export function stepOf(batch: Batch | null): 1 | 2 | 3 | 'done' {
   return releaseLock(batch).locked ? 2 : 3;
 }
 
+/* ---- who may use it ---- */
+
+export type BatchAvailability = 'loading' | 'failed' | 'allowed' | 'feature-off' | 'no-role';
+
+export type BatchIdentity =
+  | { state: 'loading' }
+  | { state: 'failed' }
+  | {
+      state: 'ready';
+      roles: readonly string[];
+      /** `undefined` when the server did not say: unknown, so closed. */
+      capabilities: readonly string[] | undefined;
+      /** `setup.batchEnabled` of `/api/me`: the workspace switch, which holds for every role, ADMIN included. */
+      batchEnabled: boolean | undefined;
+    };
+
+/**
+ * Whether the person may use guarded batch approval, failing closed: it opens only for a Reviewer or an Admin who
+ * holds `review.batch` while the workspace switch is on. Unknown (loading, a failed or partial answer) is never open;
+ * the server refuses the same cases on every route, this only decides what to show.
+ */
+export function batchAvailability(identity: BatchIdentity): BatchAvailability {
+  if (identity.state !== 'ready') return identity.state;
+  if (!identity.roles.some((role) => role === 'REVIEWER' || role === 'ADMIN')) return 'no-role';
+  if (identity.capabilities === undefined) return 'failed';
+  if (identity.batchEnabled !== true) return 'feature-off';
+  return identity.capabilities.includes('review.batch') ? 'allowed' : 'no-role';
+}
+
+/* ---- what a ?batch= address really is, in the workstation ---- */
+
+export type SampleModeState = 'loading' | 'active' | 'not-found' | 'unavailable' | 'error' | 'closed' | 'not-in-sample';
+
+/**
+ * Sample mode is for a product of the sample of an open batch, and nothing else. Every other case says what it is:
+ * a batch that does not exist (old, foreign or made up), one the person may not use, a failed read, a batch that is
+ * over, or a product that is not part of the sample.
+ */
+export function sampleModeState(input: {
+  status: 'loading' | 'ready' | 'error';
+  errorCode: string | null;
+  batch: Pick<Batch, 'state' | 'sample'> | null;
+  ean: string;
+}): SampleModeState {
+  if (input.status === 'loading') return 'loading';
+  if (input.status === 'error' || !input.batch) {
+    if (input.errorCode === 'BATCH_NOT_FOUND' || input.errorCode === 'INVALID_BATCH') return 'not-found';
+    if (input.errorCode === 'BATCH_DISABLED' || input.errorCode === 'FORBIDDEN') return 'unavailable';
+    return 'error';
+  }
+  if (input.batch.state !== 'SAMPLING' && input.batch.state !== 'BLOCKED') return 'closed';
+  return input.batch.sample.some((item) => item.ean === input.ean) ? 'active' : 'not-in-sample';
+}
+
 /* ---- why products are not in the batch ---- */
 
 export const KNOWN_REASONS = [

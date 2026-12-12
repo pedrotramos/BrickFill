@@ -158,7 +158,11 @@
     "requester": "Seu papel é {{roles}}. Revisores e administradores liberam lotes; você ainda pode conferir produtos na fila de conferência.",
     "disabled": "A aprovação em lote protegida está desligada neste workspace. Um administrador pode ligá-la em Regras.",
     "unknown": "Sua conta ainda não tem papel neste workspace. Peça a um administrador para incluir você na equipe.",
-    "rules": "Abrir Regras"
+    "rules": "Abrir Regras",
+    "offTitle": "A aprovação em lote protegida está desligada",
+    "failedTitle": "Não foi possível verificar o seu acesso",
+    "failed": "Não foi possível ler o seu acesso, então o lote fica fechado. Tente de novo.",
+    "offAdmin": "Ela está desligada para todos, administradores inclusive. Ligue-a em Regras (Configurações, \"Aprovação em lote protegida\") e volte aqui."
   },
   "mode": {
     "title": "Modo amostra",
@@ -179,9 +183,33 @@
     "defectTitle": "O que está errado?",
     "defectDescription": "Escolha um motivo. Ele fica registrado na auditoria com o lote.",
     "defectConfirm": "Marcar como defeito",
-    "notInSample": "Este produto não está na amostra deste lote.",
-    "closed": "Este lote está encerrado, então a amostra não pode mais ser conferida.",
     "loadFailed": "Não foi possível carregar o lote.",
-    "pending": "Aguardando o seu veredito"
+    "pending": "Aguardando o seu veredito",
+    "problem": {
+      "notFound": {
+        "title": "Este lote não existe",
+        "description": "O endereço aponta para um lote que não está lá (pode ser antigo ou de outro workspace). Nada aqui faz parte de uma amostra."
+      },
+      "unavailable": {
+        "title": "Você não pode usar este lote",
+        "description": "A aprovação em lote protegida está desligada, ou o seu papel não a inclui, então esta amostra não pode ser conferida."
+      },
+      "error": {
+        "title": "Não foi possível carregar o lote",
+        "description": "Nada foi alterado. Tente de novo, ou volte para a tela do lote."
+      },
+      "closed": {
+        "title": "Este lote está encerrado",
+        "description": "Ele já foi liberado ou cancelado, então a amostra dele não pode mais ser conferida."
+      },
+      "notInSample": {
+        "title": "Este produto não faz parte da amostra",
+        "description": "A amostra deste lote tem outros produtos. Você pode conferir um deles, ou abrir este produto como uma conferência normal."
+      },
+      "toBatch": "Voltar para a tela do lote",
+      "toQueue": "Voltar para a fila",
+      "normal": "Abrir como conferência normal",
+      "nextSample": "Ir para o próximo produto da amostra"
+    }
   }
 }

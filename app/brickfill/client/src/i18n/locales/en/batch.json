@@ -158,7 +158,11 @@
     "requester": "Your role is {{roles}}. Reviewers and admins release batches; you can still check products in the review queue.",
     "disabled": "Guarded batch approval is turned off in this workspace. An admin can turn it on in Rules.",
     "unknown": "Your account has no role in this workspace yet. Ask an admin to add you to the team.",
-    "rules": "Open Rules"
+    "rules": "Open Rules",
+    "offTitle": "Guarded batch approval is turned off",
+    "failedTitle": "We could not check your access",
+    "failed": "Your access could not be read, so the batch is closed. Try again.",
+    "offAdmin": "It is off for everyone, administrators included. Turn it on in Rules (Settings, \"Guarded batch approval\"), then come back."
   },
   "mode": {
     "title": "Sample mode",
@@ -179,9 +183,33 @@
     "defectTitle": "What is wrong with it?",
     "defectDescription": "Choose a reason. It is recorded in the audit with the batch.",
     "defectConfirm": "Mark as defect",
-    "notInSample": "This product is not in the sample of this batch.",
-    "closed": "This batch is closed, so its sample can no longer be judged.",
     "loadFailed": "The batch could not be loaded.",
-    "pending": "Waiting for your verdict"
+    "pending": "Waiting for your verdict",
+    "problem": {
+      "notFound": {
+        "title": "This batch does not exist",
+        "description": "The address points to a batch that is not there (it may be old, or from another workspace). Nothing here is part of a sample."
+      },
+      "unavailable": {
+        "title": "You cannot use this batch",
+        "description": "Guarded batch approval is turned off, or your role does not include it, so this sample cannot be judged."
+      },
+      "error": {
+        "title": "The batch could not be loaded",
+        "description": "Nothing was changed. Try again, or go back to the batch screen."
+      },
+      "closed": {
+        "title": "This batch is closed",
+        "description": "It was already released or cancelled, so its sample can no longer be judged."
+      },
+      "notInSample": {
+        "title": "This product is not part of the sample",
+        "description": "The sample of this batch holds other products. You can judge one of them, or open this product as a normal review."
+      },
+      "toBatch": "Back to the batch screen",
+      "toQueue": "Back to the queue",
+      "normal": "Open as normal review",
+      "nextSample": "Go to the next sample product"
+    }
   }
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { errorText } from '../../lib/api-errors';
-import { nextToJudge, progressOf, samplePhase, type Batch, type SampleItem } from '../../lib/batch';
+import { ApiError, errorText } from '../../lib/api-errors';
+import { nextToJudge, progressOf, samplePhase, sampleModeState, type Batch, type SampleItem } from '../../lib/batch';
 import { judgeProduct, readBatch, type VerdictInput } from '../../lib/batch-api';
 
 /**
@@ -12,6 +12,7 @@ export function useSampleMode(batchId: string | null, ean: string) {
   const [batch, setBatch] = useState<Batch | null>(null);
   const [status, setStatus] = useState<'off' | 'loading' | 'ready' | 'error'>(batchId ? 'loading' : 'off');
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [justJudged, setJustJudged] = useState<SampleItem['verdict']>(null);
@@ -28,6 +29,7 @@ export function useSampleMode(batchId: string | null, ean: string) {
     if (!batchId) return;
     const controller = new AbortController();
     setStatus('loading');
+    setErrorCode(null);
     readBatch(batchId, { signal: controller.signal })
       .then((loaded) => {
         if (controller.signal.aborted) return;
@@ -37,6 +39,8 @@ export function useSampleMode(batchId: string | null, ean: string) {
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         setLoadError(errorText(error, 'errors:BATCH_FAILED'));
+        setErrorCode(error instanceof ApiError ? error.code : null);
+        setBatch(null);
         setStatus('error');
       });
     return () => controller.abort();
@@ -71,6 +75,14 @@ export function useSampleMode(batchId: string | null, ean: string) {
     batchId,
     status,
     loadError,
+    errorCode,
+    /** What the address really is: only `active` is sample mode (a product of the sample of an open batch). */
+    mode: sampleModeState({
+      status: status === 'off' ? 'ready' : status,
+      errorCode,
+      batch: status === 'ready' ? batch : null,
+      ean,
+    }),
     retry: () => setAttempt((count) => count + 1),
     batch,
     item,
@@ -79,8 +91,6 @@ export function useSampleMode(batchId: string | null, ean: string) {
     progress,
     phase: progress ? samplePhase(progress) : null,
     next: batch ? nextToJudge(batch.sample, ean) : null,
-    closed: batch !== null && batch.state !== 'SAMPLING' && batch.state !== 'BLOCKED',
-    notInSample: status === 'ready' && batch !== null && item === null,
     saving,
     saveError,
     /** The verdict given in this visit, for the "Marked as…" row (a verdict from an earlier visit shows the buttons). */

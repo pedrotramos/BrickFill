@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { scan } from '../support/a11y';
-import { BATCH, chooseCategory, countReads, openBatchPage } from '../support/batch';
-import { USERS } from '../support/fixture';
+import { BATCH, SEEDED_BATCH_ID, UNKNOWN_BATCH_ID, chooseCategory, countReads, openBatchPage } from '../support/batch';
+import { PRODUCTS, USERS } from '../support/fixture';
 import { waitForScreen } from '../support/review';
 import { fadingControls, touchTargetFailures } from '../support/touch';
 
@@ -38,6 +38,143 @@ test('a requester sees no entry on the queue, and an explanation (not the steps)
   expect((await scan(page, testInfo, 'batch-no-access')).rules).toEqual([]);
   reads.report();
   await context.close();
+});
+
+test('access fails closed: while unknown, when the identity read fails, or when it is partial, nothing of the workflow shows', async ({
+  page,
+}, testInfo) => {
+  const reads = countReads(page, testInfo);
+  const batchCalls: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/api/review/batch')) batchCalls.push(request.url());
+  });
+  // 1. the identity read fails (HTTP 500): the batch address is closed, with a Retry, and no batch call is made
+  await page.route('**/api/me', (route) =>
+    route.fulfill({ status: 500, json: { code: 'ME_LOAD_FAILED', error: 'no' } })
+  );
+  await page.goto('/review/batch');
+  await expect(page.getByTestId('batch-no-access')).toHaveAttribute('data-reason', 'failed');
+  await expect(page.getByTestId('batch-access-retry')).toBeVisible();
+  for (const hidden of ['batch-draw', 'batch-release-button', 'batch-eligible', 'batch-sample']) {
+    await expect(page.getByTestId(hidden)).toHaveCount(0);
+  }
+  // the queue shows no entry either
+  await page.goto('/review');
+  await expect(page.getByTestId('page-review')).toBeVisible();
+  await expect(page.getByTestId('batch-entry')).toHaveCount(0);
+  // 2. a partial answer (no capability list) is unknown, so closed as well
+  await page.unroute('**/api/me');
+  await page.route('**/api/me', (route) =>
+    route.fulfill({
+      json: { email: 'maria.reviewer@fixture.example', roles: ['REVIEWER'], setup: { batchEnabled: true } },
+    })
+  );
+  await page.goto('/review/batch');
+  await expect(page.getByTestId('batch-no-access')).toHaveAttribute('data-reason', 'failed');
+  expect(batchCalls).toEqual([]);
+  // 3. Retry reads the identity again, and the workflow opens only now
+  await page.unroute('**/api/me');
+  await page.getByTestId('batch-access-retry').click();
+  await expect(page.getByTestId('batch-eligible')).toBeVisible();
+  reads.report();
+});
+
+for (const role of ['reviewer', 'admin'] as const) {
+  test(`the workspace switch off closes it for a ${role} too, and an administrator is told where to turn it on`, async ({
+    browser,
+  }, testInfo) => {
+    const context = await browser.newContext({ extraHTTPHeaders: { 'X-Dev-User': USERS[role] } });
+    const page = await context.newPage();
+    const reads = countReads(page, testInfo);
+    // the server's own answer, with the switch off
+    await page.route('**/api/me', async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as { setup: Record<string, unknown> };
+      await route.fulfill({ response, json: { ...body, setup: { ...body.setup, batchEnabled: false } } });
+    });
+    await page.goto('/review');
+    await expect(page.getByTestId('page-review')).toBeVisible();
+    await expect(page.getByTestId('batch-entry')).toHaveCount(0);
+    await page.goto('/review/batch');
+    await expect(page.getByTestId('batch-no-access')).toHaveAttribute('data-reason', 'feature-off');
+    await expect(page.getByTestId('batch-draw')).toHaveCount(0);
+    if (role === 'admin') {
+      await expect(page.getByTestId('batch-no-access')).toContainText('Rules');
+      await expect(page.getByTestId('batch-open-rules')).toBeVisible();
+    } else {
+      await expect(page.getByTestId('batch-open-rules')).toHaveCount(0);
+    }
+    expect((await scan(page, testInfo, `batch-off-${role}`)).rules).toEqual([]);
+    reads.report();
+    await context.close();
+  });
+}
+
+test('an admin with the switch on finds the entry and the screen', async ({ browser }, testInfo) => {
+  const context = await browser.newContext({ extraHTTPHeaders: { 'X-Dev-User': USERS.admin } });
+  const page = await context.newPage();
+  const reads = countReads(page, testInfo);
+  await page.goto('/review');
+  await expect(page.getByTestId('batch-entry-link')).toBeVisible();
+  await page.goto('/review/batch');
+  await expect(page.getByTestId('batch-eligible')).toBeVisible();
+  reads.report();
+  await context.close();
+});
+
+test('a ?batch= address that is not a sample says what it is: unknown, refused, failed, not in the sample', async ({
+  browser,
+  page,
+}, testInfo) => {
+  const reads = countReads(page, testInfo);
+  const noSampleControls = async () => {
+    for (const hidden of ['sample-banner', 'sample-pass', 'sample-defect', 'decision-approve']) {
+      await expect(page.getByTestId(hidden)).toHaveCount(0);
+    }
+  };
+  const ean = PRODUCTS.conflict.ean;
+  // an old, foreign or made-up batch
+  await page.goto(`/review/${ean}?batch=${UNKNOWN_BATCH_ID}`);
+  await expect(page.getByTestId('sample-problem')).toHaveAttribute('data-state', 'not-found');
+  await expect(page.getByTestId('sample-problem-batch')).toHaveAttribute('href', '/review/batch');
+  await noSampleControls();
+  expect((await scan(page, testInfo, 'sample-not-found')).rules).toEqual([]);
+
+  // a failed read: a message and Retry; once it works the sample opens (a product that is in the sample)
+  let failing = true;
+  await page.route(`**/api/review/batch/${SEEDED_BATCH_ID}`, (route) =>
+    failing ? route.fulfill({ status: 500, json: { code: 'BATCH_FAILED', error: 'no' } }) : route.continue()
+  );
+  const sampleEan = '7900000000075';
+  await page.goto(`/review/${sampleEan}?batch=${SEEDED_BATCH_ID}`);
+  await expect(page.getByTestId('sample-problem')).toHaveAttribute('data-state', 'error');
+  await noSampleControls();
+  failing = false;
+  await page.getByTestId('sample-problem-retry').click();
+  await expect(page.getByTestId('sample-banner')).toBeVisible();
+  await page.unroute(`**/api/review/batch/${SEEDED_BATCH_ID}`);
+
+  // a product that is not part of the sample: the way to the next sample product, or to a normal review
+  await page.goto(`/review/${ean}?batch=${SEEDED_BATCH_ID}`);
+  await expect(page.getByTestId('sample-problem')).toHaveAttribute('data-state', 'not-in-sample');
+  await noSampleControls();
+  await expect(page.getByTestId('sample-problem-next')).toHaveAttribute('href', /\/review\/\d+\?batch=/);
+  await page.getByTestId('sample-problem-normal').click();
+  await waitForScreen(page, 'workstation');
+  await expect(page.getByTestId('decision-bar')).toBeVisible();
+  // a normal review: its own Approve, and none of the sample's controls
+  for (const hidden of ['sample-banner', 'sample-pass', 'sample-defect']) {
+    await expect(page.getByTestId(hidden)).toHaveCount(0);
+  }
+
+  // someone who may not use the batch cannot read it through this address either
+  const requester = await browser.newContext({ extraHTTPHeaders: { 'X-Dev-User': USERS.requester } });
+  const other = await requester.newPage();
+  await other.goto(`/review/${sampleEan}?batch=${SEEDED_BATCH_ID}`);
+  await expect(other.getByTestId('sample-problem')).toHaveAttribute('data-state', 'unavailable');
+  await expect(other.getByTestId('sample-banner')).toHaveCount(0);
+  await requester.close();
+  reads.report();
 });
 
 test('a reviewer finds the entry, reads the rule, the count and the reasons, and nothing offers to pick products', async ({
@@ -149,6 +286,14 @@ test.describe('on a phone', () => {
     await page.getByTestId('sample-defect').click();
     await expect(page.getByTestId('sample-defect-popover')).toBeVisible();
     expect(await touchTargetFailures(page, { root: '[data-testid="sample-defect-popover"]' })).toEqual([]);
+
+    // the normal workstation's reject popover: five reasons and the suggest-a-rule checkbox are 44 x 44 too
+    await page.goto(`/review/${PRODUCTS.conflict.ean}`);
+    await waitForScreen(page, 'workstation');
+    await page.getByTestId('decision-reject').click();
+    await expect(page.getByTestId('reject-popover')).toBeVisible();
+    await expect(page.getByTestId('reject-suggest-rule')).toBeVisible();
+    expect(await touchTargetFailures(page, { root: '[data-testid="reject-popover"]' })).toEqual([]);
     reads.report();
   });
 });

@@ -158,7 +158,11 @@
     "requester": "Su rol es {{roles}}. Los revisores y administradores liberan lotes; usted todavía puede revisar productos en la cola de revisión.",
     "disabled": "La aprobación por lotes protegida está desactivada en este workspace. Un administrador puede activarla en Reglas.",
     "unknown": "Su cuenta todavía no tiene rol en este workspace. Pida a un administrador que la agregue al equipo.",
-    "rules": "Abrir Reglas"
+    "rules": "Abrir Reglas",
+    "offTitle": "La aprobación por lotes protegida está desactivada",
+    "failedTitle": "No pudimos comprobar su acceso",
+    "failed": "No se pudo leer su acceso, así que el lote queda cerrado. Inténtelo de nuevo.",
+    "offAdmin": "Está desactivada para todos, administradores incluidos. Actívela en Reglas (Ajustes, \"Aprobación por lotes protegida\") y vuelva aquí."
   },
   "mode": {
     "title": "Modo muestra",
@@ -179,9 +183,33 @@
     "defectTitle": "¿Qué tiene mal?",
     "defectDescription": "Elija un motivo. Queda registrado en la auditoría con el lote.",
     "defectConfirm": "Marcar como defecto",
-    "notInSample": "Este producto no está en la muestra de este lote.",
-    "closed": "Este lote está cerrado, así que ya no se puede revisar su muestra.",
     "loadFailed": "No se pudo cargar el lote.",
-    "pending": "Esperando su veredicto"
+    "pending": "Esperando su veredicto",
+    "problem": {
+      "notFound": {
+        "title": "Este lote no existe",
+        "description": "La dirección apunta a un lote que no está (puede ser antiguo o de otro workspace). Nada aquí es parte de una muestra."
+      },
+      "unavailable": {
+        "title": "No puede usar este lote",
+        "description": "La aprobación por lotes protegida está desactivada, o su rol no la incluye, así que esta muestra no se puede revisar."
+      },
+      "error": {
+        "title": "No se pudo cargar el lote",
+        "description": "No se cambió nada. Inténtelo de nuevo, o vuelva a la pantalla del lote."
+      },
+      "closed": {
+        "title": "Este lote está cerrado",
+        "description": "Ya fue liberado o cancelado, así que su muestra ya no se puede revisar."
+      },
+      "notInSample": {
+        "title": "Este producto no es parte de la muestra",
+        "description": "La muestra de este lote tiene otros productos. Puede revisar uno de ellos, o abrir este producto como una revisión normal."
+      },
+      "toBatch": "Volver a la pantalla del lote",
+      "toQueue": "Volver a la cola",
+      "normal": "Abrir como revisión normal",
+      "nextSample": "Ir al siguiente producto de la muestra"
+    }
   }
 }

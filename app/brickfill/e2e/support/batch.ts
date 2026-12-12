@@ -1,4 +1,4 @@
-import { expect, type Page, type TestInfo } from '@playwright/test';
+import { expect, type APIRequestContext, type Page, type TestInfo } from '@playwright/test';
 import { waitForScreen } from './review';
 
 /** The fixture's batch category: 43 phones, 40 of them eligible. */
@@ -60,5 +60,47 @@ export function countReads(page: Page, testInfo: TestInfo) {
       testInfo.annotations.push({ type: 'reads', description: String(reads.length) });
       console.log(`reads: ${reads.length}  ${testInfo.title}`);
     },
+  };
+}
+
+/** The batch the fixture seeds (server/dev/seed/extensions/batch.ts): fixed id, blocked by one defect. */
+export const SEEDED_BATCH_ID = '00000000-0000-4000-8000-000000000001';
+
+/** An id in the shape the server makes that no batch has: an old or foreign address. */
+export const UNKNOWN_BATCH_ID = '00000000-0000-4000-8000-0000000000ff';
+
+/** Turns the workspace switch of guarded batch approval on or off, as an administrator (the `X-Dev-User` of `request`). */
+export async function setBatchSwitch(request: APIRequestContext, enabled: boolean): Promise<void> {
+  const current = (await (await request.get('/api/settings')).json()) as {
+    app: {
+      contentLanguage: string;
+      catalogLanguage: string | null;
+      contentProfile: unknown;
+      market: string | null;
+      overrides: Record<string, unknown>;
+      version: number;
+    };
+  };
+  const { app } = current;
+  const saved = await request.put('/api/settings', {
+    data: {
+      contentLanguage: app.contentLanguage,
+      catalogLanguage: app.catalogLanguage,
+      contentProfile: app.contentProfile,
+      market: app.market,
+      overrides: { ...app.overrides, batch_enabled: enabled },
+      expectedVersion: app.version,
+      reason: 'e2e: guarded batch switch',
+    },
+  });
+  expect(saved.status(), await saved.text()).toBe(200);
+}
+
+/** The answer of `/api/me` as the server gives it, read the way the page does. */
+export async function me(request: APIRequestContext) {
+  return (await (await request.get('/api/me')).json()) as {
+    roles: string[];
+    capabilities: string[];
+    setup: { batchEnabled: boolean };
   };
 }

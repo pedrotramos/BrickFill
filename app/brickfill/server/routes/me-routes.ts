@@ -18,8 +18,9 @@ export interface MeOptions {
 
 /**
  * GET /api/me (design 4.13): who the signed-in person is to the app: roles, capabilities, their daily limit and what
- * they used today, the monthly budget and `setup.rulesEditingClosed` (true while nobody can edit rules, so the screens
- * can say how to set `app_admins`). Any signed-in person, including a deactivated one (roles are then empty).
+ * they used today, the monthly budget, `setup.batchEnabled` (the workspace switch of guarded batch approval; it holds
+ * for every role, ADMIN included) and `setup.rulesEditingClosed` (true while nobody can edit rules, so the screens can
+ * say how to set `app_admins`). Any signed-in person, including a deactivated one (roles are then empty).
  */
 export function setupMeRoutes(appkit: AppKitWithLakebase, authz: Authz, options: MeOptions = {}): void {
   const env = options.env ?? process.env;
@@ -56,7 +57,7 @@ export function setupMeRoutes(appkit: AppKitWithLakebase, authz: Authz, options:
             alertPercent: budget.alertPercent,
             alert: budget.alert,
           },
-          setup: { rulesEditingClosed: closed },
+          setup: { rulesEditingClosed: closed, batchEnabled: authz.batchEnabled?.() ?? false },
         });
       } catch (error) {
         console.error('[me] failed', (error as Error).message);
