@@ -401,9 +401,16 @@ describe.skipIf(!enabled)('enrichment plan, queue API, dispatcher, reconciler an
         for (const ean of eans) await item(r, ean, 'SUCCEEDED', { created_at: '2026-12-10T12:00:00Z' });
       };
       const cases: [string, () => Promise<void>, number][] = [
-        ['legacy rows only', () => legacy([E(21), E(22)]), 2],
+        ['legacy rows only', async () => void (await legacy([E(21), E(22)])), 2],
         ['work items only', () => queued([E(21), E(22), E(23)]), 3],
-        ['both, with a product in each', async () => (await queued([E(21), E(22)]), await legacy([E(22), E(23)])), 3],
+        [
+          'both, with a product in each',
+          async () => {
+            await queued([E(21), E(22)]);
+            await legacy([E(22), E(23)]);
+          },
+          3,
+        ],
       ];
       for (const [label, seed, expected] of cases) {
         it(label, async () => {

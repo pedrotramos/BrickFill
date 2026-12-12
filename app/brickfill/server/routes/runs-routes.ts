@@ -80,7 +80,12 @@ export function setupRunsRoutes(
       if (!user) return sendError(res, 401, 'UNIDENTIFIED_USER');
       try {
         const access = res.locals.access as Access;
-        res.json(await runs.cancel(parseRunId(req.params.id), user, access));
+        const raw = (req.body as { reason?: unknown } | undefined)?.reason;
+        if (raw !== undefined && (typeof raw !== 'string' || raw.length > 500)) {
+          return sendEnrichmentError(res, 400, 'INVALID_RUN');
+        }
+        const reason = typeof raw === 'string' && raw.trim() ? raw.trim() : null;
+        res.json(await runs.cancel(parseRunId(req.params.id), user, access, reason));
       } catch (error) {
         fail(res, error, 'RUN_CANCEL_FAILED');
       }

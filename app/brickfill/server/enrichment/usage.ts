@@ -1,6 +1,4 @@
 import type { Queryable } from '../lakebase-lock';
-import { budgetView, type BudgetView } from '../authz/usage';
-import type { Limits } from '../authz';
 
 /**
  * What a person asked for today and what the workspace spent this month, for the plan and the confirmation (design
@@ -17,16 +15,23 @@ export async function productsRequestedToday(
   now: Date
 ): Promise<number> {
   const start = `(date_trunc('day', $2::timestamptz AT TIME ZONE $3) AT TIME ZONE $3)`;
-  const result = await db.query(
-    `SELECT count(DISTINCT ean)::int AS n FROM (
-       SELECT w.ean
+  // a database that has not been migrated to the queue yet has no work_item: only the legacy rows exist then
+  const queued =
+    (await db.query('SELECT to_regclass($1) IS NOT NULL AS exists', [`${S}.work_item`])).rows[0]?.exists === true;
+  const fromItems = queued
+    ? `SELECT w.ean
        FROM ${S}.work_item w JOIN ${S}.enrichment_request r ON r.id = w.request_id
        WHERE lower(r.requested_by) = $1 AND w.state <> 'CANCELLED' AND w.created_at >= ${start}
-       UNION ALL
+       UNION ALL`
+    : '';
+  const notItemised = queued ? `AND NOT EXISTS (SELECT 1 FROM ${S}.work_item w WHERE w.request_id = r.id)` : '';
+  const result = await db.query(
+    `SELECT count(DISTINCT ean)::int AS n FROM (
+       ${fromItems}
        SELECT ean
        FROM ${S}.enrichment_request r, unnest(r.product_eans) AS ean
        WHERE lower(r.requested_by) = $1 AND r.state <> 'CANCELLED' AND r.requested_at >= ${start}
-         AND NOT EXISTS (SELECT 1 FROM ${S}.work_item w WHERE w.request_id = r.id)
+         ${notItemised}
      ) asked`,
     [email, now.toISOString(), timezone]
   );
@@ -54,14 +59,4 @@ export async function creditHistory(db: Queryable, S: string): Promise<CreditHis
   const row = found.rows[0];
   if (!row || Number(row.n) === 0) return null;
   return { sampleSize: Number(row.n), min: Number(row.low), median: Number(row.median), max: Number(row.high) };
-}
-
-export async function monthlyBudget(
-  db: Queryable,
-  S: string,
-  limits: Limits,
-  timezone: string,
-  now: Date
-): Promise<BudgetView> {
-  return budgetView(db, S, limits, timezone, now);
 }

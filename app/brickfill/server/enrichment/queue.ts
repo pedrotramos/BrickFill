@@ -17,7 +17,8 @@ import {
   type PlanSkip,
 } from './plan';
 import { planExpiry, PlanStore, type StoredPlan } from './plan-store';
-import { creditHistory, monthlyBudget, productsRequestedToday } from './usage';
+import { budgetView } from '../authz/usage';
+import { creditHistory, productsRequestedToday } from './usage';
 
 /**
  * The plan and the queue (design 4.5, 4.13). `plan` is a dry run; `confirm` turns a plan into a request with its work
@@ -143,7 +144,7 @@ export function createQueue(deps: QueueDeps) {
     ]);
     const [used, budget] = await Promise.all([
       productsRequestedToday(reader, S, person.email, deps.timezone, now),
-      monthlyBudget(reader, S, limits, deps.timezone, now),
+      budgetView(reader, S, limits, deps.timezone, now),
     ]);
     const input: PlanContext = {
       products: facts.products,

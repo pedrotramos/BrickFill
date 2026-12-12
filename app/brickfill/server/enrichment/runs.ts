@@ -162,7 +162,12 @@ export function createRuns(deps: RunsDeps) {
    * running ones are asked to stop (the job checks between stages; credits already spent stay on the item). The Jobs
    * run is cancelled only when no other item of it is still going. Only who asked, or `enrich.cancel.any`.
    */
-  async function cancel(id: string, person: { email: string }, access: Pick<Access, 'capabilities'>) {
+  async function cancel(
+    id: string,
+    person: { email: string; id?: string },
+    access: Pick<Access, 'capabilities'>,
+    reason: string | null = null
+  ) {
     const found = await db.query(
       `SELECT lower(requested_by) AS owner FROM ${S}.enrichment_request WHERE id = $1::bigint`,
       [id]
@@ -190,6 +195,20 @@ export function createRuns(deps: RunsDeps) {
              error_params = jsonb_build_object('cancelledBy', $2::text), finished_at = $3::timestamptz, stage_at = $3::timestamptz
          WHERE request_id = $1::bigint AND state = 'QUEUED' RETURNING id`,
         [id, person.email, at]
+      );
+      // written with the cancel, so the trail and the rows can never disagree: who, which run, why
+      await client.query(
+        `INSERT INTO ${S}.audit_event
+           (product_ean, event_type, field_key, after_value, reason, actor, actor_id, actor_type, object_kind, object_id, request_id, created_at)
+         VALUES (NULL, 'RUN_CANCEL_REQUESTED', 'enrichment.run', $1, $2, $3, $4, 'PERSON', 'RUN', $5, $5, $6::timestamptz)`,
+        [
+          JSON.stringify({ cancelled: cancelled.rows.length, stopping: asked.rows.length }),
+          reason ?? 'Run cancelled in the app.',
+          person.email,
+          person.id ?? person.email,
+          id,
+          at,
+        ]
       );
       return {
         cancelled: cancelled.rows.length,

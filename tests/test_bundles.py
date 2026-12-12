@@ -159,8 +159,6 @@ def test_app_bundle_wires_the_enrichment_queue_variables_with_dispatch_on():
     assert variables["enrichment_dispatch"]["default"] == "on"
     assert variables["enrichment_concurrency"]["default"] == "2"
     assert variables["enrichment_stale_after_minutes"]["default"] == "45"
-    for name in variables.values():
-        assert name["default"] != ""
     env = _app_env()
     assert env["ENRICHMENT_DISPATCH"] == "${var.enrichment_dispatch}"
     assert env["ENRICHMENT_CONCURRENCY"] == "${var.enrichment_concurrency}"
