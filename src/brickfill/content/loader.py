@@ -33,6 +33,8 @@ OVERRIDE_SPECS: dict[str, dict[str, Any]] = {
     "meta_description_max_length": {"type": "integer", "minimum": 50, "maximum": 320},
     "meta_description_required_suffixes": {"type": "string_list", "max_items": 5, "max_length": 40},
     "faq_enabled": {"type": "boolean"},
+    # Guarded batch approval (design 4.8): read by the app only; not part of the generated content.
+    "batch_enabled": {"type": "boolean"},
     "units": {"type": "enum", "values": ["metric", "imperial"]},
     "image_min_width": {"type": "integer", "minimum": 100, "maximum": 5000},
     "image_min_height": {"type": "integer", "minimum": 100, "maximum": 5000},
@@ -60,6 +62,7 @@ _OVERRIDE_TARGETS: dict[str, tuple[str | None, str]] = {
     "meta_description_max_length": ("meta_description", "max_length"),
     "meta_description_required_suffixes": ("meta_description", "required_suffixes"),
     "faq_enabled": ("faq", "enabled"),
+    "batch_enabled": ("batch", "enabled"),
     "units": (None, "units"),
     "image_min_width": ("images", "min_width"),
     "image_min_height": ("images", "min_height"),

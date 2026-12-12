@@ -204,17 +204,19 @@ describe.skipIf(!enabled)('guarded batch approval on Postgres', () => {
       query: options.query,
     })) as Reply;
   }
-  const eligibility = (categoryId: string, headers = RITA) =>
+  const eligibility = (categoryId: string, headers: Record<string, string> = RITA) =>
     call('get', '/api/review/batch/eligibility', {}, { headers, query: { category: categoryId } });
-  const create = (categoryId: string, headers = RITA, extra: Record<string, unknown> = {}) =>
+  const create = (categoryId: string, headers: Record<string, string> = RITA, extra: Record<string, unknown> = {}) =>
     call('post', '/api/review/batch', {}, { headers, body: { categoryId, ...extra } });
-  const read = (id: string, headers = RITA) => call('get', '/api/review/batch/:id', { id }, { headers });
-  const verdict = (id: string, ean: string, body: unknown, headers = RITA) =>
+  const read = (id: string, headers: Record<string, string> = RITA) =>
+    call('get', '/api/review/batch/:id', { id }, { headers });
+  const verdict = (id: string, ean: string, body: unknown, headers: Record<string, string> = RITA) =>
     call('put', '/api/review/batch/:id/sample/:ean', { id, ean }, { headers, body });
-  const release = (id: string, eligibilityHash: unknown, headers = RITA) =>
+  const release = (id: string, eligibilityHash: unknown, headers: Record<string, string> = RITA) =>
     call('post', '/api/review/batch/:id/release', { id }, { headers, body: { eligibilityHash } });
-  const cancel = (id: string, headers = RITA) => call('post', '/api/review/batch/:id/cancel', { id }, { headers });
-  const edit = (ean: string, headers = RITA) =>
+  const cancel = (id: string, headers: Record<string, string> = RITA) =>
+    call('post', '/api/review/batch/:id/cancel', { id }, { headers });
+  const edit = (ean: string, headers: Record<string, string> = RITA) =>
     call(
       'post',
       '/api/products/:ean/attribute-overrides',

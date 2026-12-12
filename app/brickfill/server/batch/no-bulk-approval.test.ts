@@ -17,16 +17,19 @@ function sources(directory: string): string[] {
     return /\.ts$/.test(name) && !/\.test\.ts$/.test(name) ? [path] : [];
   });
 }
-const files = sources(SERVER).map((path) => ({
-  path: relative(SERVER, path),
-  text: readFileSync(path, 'utf8'),
-}));
+// the fixture seed (dev/) is not a route: it only loads sample data in local development
+const files = sources(SERVER)
+  .filter((path) => !relative(SERVER, path).startsWith('dev/'))
+  .map((path) => ({
+    path: relative(SERVER, path),
+    text: readFileSync(path, 'utf8'),
+  }));
 const inBatch = (path: string) => path.startsWith('batch/') || path === 'routes/batch-routes.ts';
 
 describe('no approval outside the guarded path', () => {
   it('only the single-product review route and the batch module write a decision', () => {
     const writers = files
-      .filter((file) => /(INSERT INTO|UPDATE)\s+\$\{\w+\}\.product_review/.test(file.text))
+      .filter((file) => /(INSERT INTO|UPDATE)\s+\$\{[\w.]+\}\.product_review/.test(file.text))
       .map((file) => file.path)
       .sort();
     // review-common reopens an approval (APPROVED -> IN_REVIEW); review-routes decides one product

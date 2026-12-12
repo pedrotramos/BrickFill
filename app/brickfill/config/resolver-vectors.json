@@ -67,6 +67,11 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -185,6 +190,11 @@
           },
           "faq_enabled": {
             "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "batch_enabled": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -309,6 +319,11 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -427,6 +442,11 @@
           },
           "faq_enabled": {
             "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "batch_enabled": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -551,6 +571,11 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -669,6 +694,11 @@
           },
           "faq_enabled": {
             "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "batch_enabled": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -793,6 +823,11 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -911,6 +946,11 @@
           },
           "faq_enabled": {
             "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "batch_enabled": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -1035,6 +1075,11 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -1153,6 +1198,11 @@
           },
           "faq_enabled": {
             "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "batch_enabled": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -1277,6 +1327,11 @@
             "layer": "BASE",
             "record_id": "default"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -1395,6 +1450,11 @@
           },
           "faq_enabled": {
             "value": true,
+            "layer": "BASE",
+            "record_id": "default"
+          },
+          "batch_enabled": {
+            "value": false,
             "layer": "BASE",
             "record_id": "default"
           },
@@ -1529,6 +1589,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -1659,6 +1724,11 @@
             "value": false,
             "layer": "GLOBAL",
             "record_id": "app_settings"
+          },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
           },
           "units": {
             "value": "metric",
@@ -1791,6 +1861,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -1921,6 +1996,11 @@
             "value": false,
             "layer": "GLOBAL",
             "record_id": "app_settings"
+          },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
           },
           "units": {
             "value": "metric",
@@ -2053,6 +2133,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -2183,6 +2268,11 @@
             "value": false,
             "layer": "GLOBAL",
             "record_id": "app_settings"
+          },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
           },
           "units": {
             "value": "metric",
@@ -2315,6 +2405,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -2445,6 +2540,11 @@
             "value": false,
             "layer": "GLOBAL",
             "record_id": "app_settings"
+          },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
           },
           "units": {
             "value": "metric",
@@ -2577,6 +2677,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -2707,6 +2812,11 @@
             "value": false,
             "layer": "GLOBAL",
             "record_id": "app_settings"
+          },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
           },
           "units": {
             "value": "metric",
@@ -2839,6 +2949,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -2969,6 +3084,11 @@
             "value": false,
             "layer": "GLOBAL",
             "record_id": "app_settings"
+          },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
           },
           "units": {
             "value": "metric",
@@ -3220,6 +3340,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -3468,6 +3593,11 @@
             "value": false,
             "layer": "GLOBAL",
             "record_id": "app_settings"
+          },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
           },
           "units": {
             "value": "metric",
@@ -3719,6 +3849,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -3968,6 +4103,11 @@
             "value": true,
             "layer": "TEMPLATE",
             "record_id": "coffee"
+          },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
           },
           "units": {
             "value": "imperial",
@@ -4219,6 +4359,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -4468,6 +4613,11 @@
             "value": false,
             "layer": "GLOBAL",
             "record_id": "app_settings"
+          },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
           },
           "units": {
             "value": "metric",
@@ -4719,6 +4869,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -4963,6 +5118,11 @@
             "value": false,
             "layer": "GLOBAL",
             "record_id": "app_settings"
+          },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
           },
           "units": {
             "value": "metric",
@@ -5209,6 +5369,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -5453,6 +5618,11 @@
             "value": false,
             "layer": "GLOBAL",
             "record_id": "app_settings"
+          },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
           },
           "units": {
             "value": "metric",
@@ -5704,6 +5874,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -5952,6 +6127,11 @@
             "value": false,
             "layer": "GLOBAL",
             "record_id": "app_settings"
+          },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
           },
           "units": {
             "value": "metric",
@@ -6259,6 +6439,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "imperial",
             "layer": "SUBCATEGORY",
@@ -6563,6 +6748,11 @@
             "value": false,
             "layer": "GLOBAL",
             "record_id": "app_settings"
+          },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
           },
           "units": {
             "value": "metric",
@@ -6870,6 +7060,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -7175,6 +7370,11 @@
             "value": true,
             "layer": "TEMPLATE",
             "record_id": "coffee"
+          },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
           },
           "units": {
             "value": "imperial",
@@ -7482,6 +7682,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -7787,6 +7992,11 @@
             "value": false,
             "layer": "GLOBAL",
             "record_id": "app_settings"
+          },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
           },
           "units": {
             "value": "metric",
@@ -8094,6 +8304,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -8394,6 +8609,11 @@
             "value": false,
             "layer": "GLOBAL",
             "record_id": "app_settings"
+          },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
           },
           "units": {
             "value": "metric",
@@ -8696,6 +8916,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -8995,6 +9220,11 @@
             "value": false,
             "layer": "GLOBAL",
             "record_id": "app_settings"
+          },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
           },
           "units": {
             "value": "metric",
@@ -9302,6 +9532,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -9607,6 +9842,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -9810,6 +10050,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -10011,6 +10256,11 @@
             "value": false,
             "layer": "GLOBAL",
             "record_id": "app_settings"
+          },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
           },
           "units": {
             "value": "metric",
@@ -10215,6 +10465,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -10410,6 +10665,11 @@
             "value": false,
             "layer": "GLOBAL",
             "record_id": "app_settings"
+          },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
           },
           "units": {
             "value": "metric",
@@ -10614,6 +10874,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -10816,6 +11081,11 @@
             "value": false,
             "layer": "GLOBAL",
             "record_id": "app_settings"
+          },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
           },
           "units": {
             "value": "metric",
@@ -11020,6 +11290,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -11222,6 +11497,11 @@
             "value": false,
             "layer": "GLOBAL",
             "record_id": "app_settings"
+          },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
           },
           "units": {
             "value": "metric",
@@ -11426,6 +11706,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -11628,6 +11913,11 @@
             "value": false,
             "layer": "GLOBAL",
             "record_id": "app_settings"
+          },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
           },
           "units": {
             "value": "metric",
@@ -11832,6 +12122,11 @@
             "layer": "GLOBAL",
             "record_id": "app_settings"
           },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
+          },
           "units": {
             "value": "metric",
             "layer": "BASE",
@@ -12033,6 +12328,11 @@
             "value": false,
             "layer": "GLOBAL",
             "record_id": "app_settings"
+          },
+          "batch_enabled": {
+            "value": false,
+            "layer": "BASE",
+            "record_id": "default"
           },
           "units": {
             "value": "metric",

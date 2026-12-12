@@ -66,3 +66,27 @@ describe('createBatchFlag', () => {
     expect(calls).toHaveLength(2);
   });
 });
+
+describe('setupAuthz wires batch.enabled into the reviewer capabilities', () => {
+  const lakebaseWith = (overrides: unknown) => ({
+    async query(text: string) {
+      if (text.includes('app_settings')) return { rows: [{ overrides }] };
+      if (text.includes('has_editor')) return { rows: [{ has_editor: false }] };
+      return { rows: [] };
+    },
+  });
+  const capabilitiesOf = async (overrides: unknown) => {
+    const { setupAuthz } = await import('../authz');
+    const authz = await setupAuthz(
+      { lakebase: lakebaseWith(overrides), server: { extend: () => undefined } } as never,
+      { LAKEBASE_APP_SCHEMA: 'app_test' }
+    );
+    return (await authz.access('rita@x.com')).capabilities;
+  };
+
+  it('gives a reviewer review.batch only while the setting is on', async () => {
+    expect(await capabilitiesOf({ batch_enabled: true })).toContain('review.batch');
+    expect(await capabilitiesOf({})).not.toContain('review.batch');
+    expect(await capabilitiesOf({ batch_enabled: 'true' })).not.toContain('review.batch');
+  });
+});

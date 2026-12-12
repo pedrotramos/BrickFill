@@ -89,6 +89,12 @@ class FAQRules(_Strict):
     official_sources_only: bool = True
 
 
+class BatchRules(_Strict):
+    """Guarded batch approval (design 4.8). Off until a person turns it on; the thresholds live in the app's server."""
+
+    enabled: bool = False
+
+
 class ImageRules(_Strict):
     required: bool = True
     min_width: int = Field(default=1000, ge=1, le=20000)
@@ -169,6 +175,7 @@ class ContentProfile(_Strict):
     meta_description: MetaDescriptionRules = Field(default_factory=MetaDescriptionRules)
     fact_sheet: FactSheetRules = Field(default_factory=FactSheetRules)
     faq: FAQRules = Field(default_factory=FAQRules)
+    batch: BatchRules = Field(default_factory=BatchRules)
     images: ImageRules = Field(default_factory=ImageRules)
     criticality: CriticalityRules = Field(default_factory=CriticalityRules)
     units: Literal["metric", "imperial"] = "metric"

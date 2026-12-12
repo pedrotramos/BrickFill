@@ -90,5 +90,15 @@
   "INVALID_PAGING": "O tamanho ou a posição da página não é válido. Recarregue o catálogo.",
   "INVALID_CATALOG_QUERY": "Esses filtros não são válidos. Limpe-os e tente novamente.",
   "SIGNALS_UNAVAILABLE": "A ordenação por impacto precisa de sinais de impacto, que este catálogo não tem.",
-  "CATALOG_LOAD_FAILED": "Não foi possível carregar o catálogo. Tente novamente."
+  "CATALOG_LOAD_FAILED": "Não foi possível carregar o catálogo. Tente novamente.",
+  "BATCH_DISABLED": "A aprovação em lote protegida está desligada neste workspace.",
+  "INVALID_BATCH": "Pedido de lote inválido.",
+  "BATCH_NOT_FOUND": "Lote não encontrado.",
+  "NOT_IN_SAMPLE": "Este produto não está na amostra do lote.",
+  "BATCH_EMPTY": "Nenhum produto desta categoria está apto para um lote.",
+  "BATCH_CLOSED": "Este lote já foi liberado ou cancelado.",
+  "BATCH_LOCKED": "O lote ainda não pode ser liberado: confira toda a amostra, com defeitos dentro do limite.",
+  "BATCH_CHANGED": "Os produtos mudaram desde que você viu o lote. Revise a lista e confirme de novo.",
+  "SAMPLE_TOO_SMALL": "Produtos demais saíram do lote: a amostra não o cobre mais. Gere um novo lote.",
+  "BATCH_FAILED": "Não foi possível concluir a operação do lote."
 }
