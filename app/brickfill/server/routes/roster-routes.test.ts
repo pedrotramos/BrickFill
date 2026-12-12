@@ -30,6 +30,7 @@ function fakeDb(members: Member[], options: { fail?: boolean } = {}) {
         return {
           rows: members
             .filter((member) => member.active)
+            .sort((a, b) => a.email.localeCompare(b.email))
             .map((member) => ({ email: member.email, roles: member.roles, daily_product_limit: 50, updated_by: 'x' })),
         };
       }

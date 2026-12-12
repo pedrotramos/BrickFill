@@ -7,6 +7,16 @@ import { USERS } from '../support/fixture';
  * everybody else reads with the reason; the audit log filters, expands, pages by cursor and exports (ADMIN only).
  */
 
+/*
+ * Fixture mode counts every request in ONE rate-limit bucket (ip:127.0.0.1, 300 reads a minute): the rate limiter is
+ * moved ahead of the fixture identity middleware, so X-Dev-User never reaches it. A spec that reads a lot leaves the
+ * next one (workstation.spec.ts) with 429s. Until the middleware order is fixed, this spec waits for the bucket to
+ * refill (5 tokens a second) before it ends. Evidence and the proposed fix are in the PR description.
+ */
+test.afterAll(async () => {
+  await new Promise((resolve) => setTimeout(resolve, 30_000));
+});
+
 const as = (user: string) => ({ extraHTTPHeaders: { 'X-Dev-User': user } });
 
 /** No CSP violation and no console error while a page is used. */
@@ -115,18 +125,34 @@ test.describe('administrator', () => {
 test.describe('everybody else', () => {
   test.use(as(USERS.reviewer));
 
-  test('reads the team with the reason it is read-only, and cannot export', async ({ page }) => {
+  test('reads the team with the reason it is read-only, sees the roster without limits, and cannot export', async ({
+    page,
+  }) => {
     await page.goto('/team');
     await expect(page.getByTestId('team-readonly')).toContainText('Only administrators');
     await expect(page.getByTestId('team-yours-summary')).toContainText('of 50');
     await expect(page.getByRole('button', { name: 'Edit limits' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
     await expect(page.getByTestId('team-matrix')).toBeVisible();
+    // everybody is listed with roles; limits and usage of other people are not part of what the server sends
+    for (const email of ['ana.admin', 'maria.reviewer', 'rui.requester']) {
+      await expect(page.getByTestId(`team-row-${email}@fixture.example`)).toBeVisible();
+    }
+    await expect(page.getByTestId('team-row-ana.admin@fixture.example')).toContainText('Administrator');
+    await expect(page.locator('[data-testid^="team-limit-text-"]')).toHaveCount(0);
 
     await page.goto('/audit');
     await expect(page.getByTestId('audit-stream')).toBeVisible();
     await expect(page.getByTestId('audit-export')).toHaveCount(0);
     await expect(page.getByTestId('audit-footer')).toContainText('Only administrators can export');
+  });
+
+  test('the roster is readable by the requester too', async ({ browser }) => {
+    const context = await browser.newContext({ ...as(USERS.requester) });
+    const page = await context.newPage();
+    await page.goto('/team');
+    await expect(page.getByTestId('team-row-maria.reviewer@fixture.example')).toBeVisible();
+    await context.close();
   });
 });
 
@@ -210,6 +236,60 @@ test.describe('audit log', () => {
     await page.getByTestId('audit-empty-clear').click();
     await expect(page.getByTestId('audit-stream')).toBeVisible();
     await noCsp();
+  });
+
+  test('finds an event by its id', async ({ page }) => {
+    await page.goto('/audit');
+    await expect(page.getByTestId('audit-stream')).toBeVisible();
+    const id = (await page.getByTestId('audit-event-id').nth(2).textContent())!.trim();
+    await page.getByTestId('audit-search').fill(id);
+    await expect(page).toHaveURL(/q=/);
+    await expect(page.getByTestId(`audit-row-${id}`)).toBeVisible();
+    expect(await page.getByTestId('audit-event-id').count()).toBeLessThan(50);
+  });
+
+  test('shows the part of an e-mail before the @ with the full address in a title, and states in words', async ({
+    page,
+  }) => {
+    await page.route(/\/api\/audit(\?|$)/, (route) =>
+      route.fulfill({
+        json: {
+          events: [
+            event(1, {
+              action: 'ATTRIBUTE_CHECKED',
+              before: 'TO_CHECK',
+              after: 'ACCEPTED',
+              object: { kind: 'PRODUCT', id: '1', label: 'attribute.color' },
+            }),
+            event(2, { before: 'AWAITING_REVIEW', after: 'SHELF_READY' }),
+            event(3, {
+              action: 'ATTRIBUTE_OVERRIDDEN',
+              before: 'USB',
+              after: 'LED',
+              object: { kind: 'PRODUCT', id: '1', label: 'attribute.connector' },
+            }),
+          ],
+          nextCursor: null,
+        },
+      })
+    );
+    await page.goto('/audit');
+    const sentence = page.getByTestId('audit-row-a:1').getByTestId('audit-sentence');
+    await expect(sentence).toContainText('maria.reviewer marked color');
+    await expect(sentence).toHaveAttribute('title', 'maria.reviewer@fixture.example');
+    await expect(sentence).toContainText('(maria.reviewer@fixture.example)'); // the accessible name keeps the address
+    await expect(sentence).toContainText('accepted');
+    await page.getByTestId('audit-row-a:1').getByTestId('audit-row-toggle').click();
+    await expect(page.getByTestId('audit-row-a:1')).toContainText('To check');
+
+    await page.getByTestId('audit-row-a:2').getByTestId('audit-row-toggle').click();
+    await expect(page.getByTestId('audit-row-a:2')).toContainText('Awaiting review');
+    await expect(page.getByTestId('audit-row-a:2')).toContainText('Shelf ready');
+
+    // a product value is never reworded
+    await page.getByTestId('audit-row-a:3').getByTestId('audit-row-toggle').click();
+    await expect(page.getByTestId('audit-row-a:3')).toContainText('USB');
+    await expect(page.getByTestId('audit-row-a:3')).toContainText('LED');
   });
 
   test('says when the log cannot be loaded and tries again', async ({ page }) => {

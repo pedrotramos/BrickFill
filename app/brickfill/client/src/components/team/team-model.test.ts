@@ -7,6 +7,7 @@ import {
   memberChanges,
   parseBudget,
   parseMembers,
+  parseRoster,
   roleAllows,
   toggleRole,
   validateNewMember,
@@ -191,5 +192,21 @@ describe('parsing what the server sends', () => {
       alert: false,
       medianCredits: 9,
     });
+  });
+});
+
+describe('the roster everybody can read', () => {
+  it('keeps e-mail and known roles, drops what it cannot read, and ignores anything else it was given', () => {
+    expect(
+      parseRoster({
+        members: [
+          { email: 'a@x.example', roles: ['REVIEWER', 'BOGUS'], dailyProductLimit: 5 },
+          { roles: ['ADMIN'] },
+          'nope',
+        ],
+      })
+    ).toEqual([{ email: 'a@x.example', roles: ['REVIEWER'] }]);
+    expect(parseRoster(null)).toEqual([]);
+    expect(parseRoster({ members: 'x' })).toEqual([]);
   });
 });

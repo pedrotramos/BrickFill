@@ -2,8 +2,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { z } from 'zod';
 import { api, ConflictError } from '../../lib/api/client';
 import { ApiError, errorText } from '../../lib/api-errors';
-import { parseBudget, parseMembers, type Budget, type Member, type Role, type WorkspaceLimits } from './team-model';
-import { ROLE_ORDER } from './team-model';
+import {
+  ROLE_ORDER,
+  parseBudget,
+  parseMembers,
+  parseRoster,
+  type Budget,
+  type Member,
+  type Role,
+  type RosterEntry,
+  type WorkspaceLimits,
+} from './team-model';
 
 /** `GET /api/me`: who the signed-in person is and what the server lets them do (tolerant: an older server still works). */
 const MeSchema = z.object({
@@ -153,3 +162,35 @@ export async function saveLimits(draft: LimitsDraft, expectedVersion: number, re
 
 export const isVersionConflict = (error: unknown) =>
   error instanceof ConflictError || (error instanceof ApiError && error.code === 'TEAM_VERSION_CONFLICT');
+
+const RosterReply = z.unknown().transform(parseRoster);
+
+/** Who is on the team and with which roles, for everybody (the people table of a person who is not an administrator). */
+export function useRoster(enabled: boolean): { roster: Load<RosterEntry[]>; reload: () => void } {
+  const [answer, setAnswer] = useState<{
+    token: number;
+    result: { data: RosterEntry[] } | { error: { message: string; code: string | null } };
+  } | null>(null);
+  const [token, setToken] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    api
+      .request('/api/team/roster', RosterReply, { signal: controller.signal, fallbackKey: 'errors:TEAM_LOAD_FAILED' })
+      .then((data) => setAnswer({ token, result: { data } }))
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        const { message, code } = failure(error, 'errors:TEAM_LOAD_FAILED');
+        setAnswer({ token, result: { error: { message, code } } });
+      });
+    return () => controller.abort();
+  }, [enabled, token]);
+  const reload = useCallback(() => setToken((value) => value + 1), []);
+  const roster: Load<RosterEntry[]> =
+    !answer || answer.token !== token
+      ? { status: 'loading' }
+      : 'error' in answer.result
+        ? { status: 'error', ...answer.result.error }
+        : { status: 'ready', data: answer.result.data };
+  return { roster, reload };
+}

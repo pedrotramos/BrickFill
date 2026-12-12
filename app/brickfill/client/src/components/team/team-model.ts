@@ -173,3 +173,22 @@ export function parseBudget(payload: unknown): Budget | null {
   const parsed = BudgetSchema.safeParse(payload);
   return parsed.success ? parsed.data : null;
 }
+
+export interface RosterEntry {
+  email: string;
+  roles: Role[];
+}
+
+const RosterSchema = z.object({ email: z.string().min(1), roles: z.array(z.unknown()).catch([]) });
+
+/** `GET /api/team/roster`: e-mail and roles only, whatever else the body carries is ignored. */
+export function parseRoster(payload: unknown): RosterEntry[] {
+  const body = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {};
+  if (!Array.isArray(body.members)) return [];
+  const entries: RosterEntry[] = [];
+  for (const raw of body.members) {
+    const parsed = RosterSchema.safeParse(raw);
+    if (parsed.success) entries.push({ email: parsed.data.email, roles: rolesOf(parsed.data.roles) });
+  }
+  return entries;
+}

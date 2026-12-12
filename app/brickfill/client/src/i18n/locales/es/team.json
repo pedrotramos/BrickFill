@@ -113,8 +113,8 @@
     "lastAdmin": "Debe haber un administrador activo. Conserva un administrador antes de guardar.",
     "empty": "Todavía no hay nadie en el equipo.",
     "emptyHint": "Agrega a la primera persona arriba.",
-    "onlyYou": "Aquí ves tu propio acceso. Solo los administradores ven todo el equipo.",
-    "inactiveHint": "Las personas desactivadas conservan su historial y no pueden actuar en la app."
+    "inactiveHint": "Las personas desactivadas conservan su historial y no pueden actuar en la app.",
+    "rosterNote": "Ves quién está en el equipo y sus roles. Los límites y el uso los ven los administradores y, en tu caso, tú."
   },
   "matrix": {
     "heading": "Qué puede hacer cada rol",

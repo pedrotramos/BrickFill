@@ -113,8 +113,8 @@
     "lastAdmin": "There must be one active administrator. Keep an administrator before you save.",
     "empty": "Nobody is on the team yet.",
     "emptyHint": "Add the first person above.",
-    "onlyYou": "You see your own access here. Only administrators see the whole team.",
-    "inactiveHint": "Deactivated people keep their history and cannot sign in to act."
+    "inactiveHint": "Deactivated people keep their history and cannot sign in to act.",
+    "rosterNote": "You see who is on the team and their roles. Limits and usage are visible to administrators, and to you for yourself."
   },
   "matrix": {
     "heading": "What each role can do",

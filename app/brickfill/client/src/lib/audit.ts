@@ -313,3 +313,33 @@ export function eventDetails(row: AuditEvent): EventDetails {
     sampleIds: event.sampleIds ?? [],
   };
 }
+
+// --- who and what a row shows ------------------------------------------------------------------------------------
+
+/** The part of an e-mail before the `@`; any other actor (a job, a seed) as it is. The full address goes in a title. */
+export function personLabel(name: string): string {
+  const at = name.indexOf('@');
+  return at > 0 ? name.slice(0, at) : name;
+}
+
+/** `TO_CHECK` as "To check": the words of a code we have no label for. */
+export function stateWords(code: string): string {
+  const words = code.toLowerCase().replace(/_+/g, ' ').trim();
+  return words ? words[0]!.toUpperCase() + words.slice(1) : '';
+}
+
+/**
+ * Where a state code's label may live, in order: the workflow vocabulary every screen uses (the labels of
+ * `WorkflowBadge`), the review statuses of the catalog, the attribute check states. The caller takes the first that
+ * exists and falls back to `stateWords`.
+ */
+export function stateLabelKeys(code: string): string[] {
+  return [`workflow:state.${code}`, `common:status.${code}`, `audit:checkState.${code}`];
+}
+
+/** Whether a field of an event holds a state code (and so is worded), as opposed to a product value like `USB`. */
+export function isStateField(event: Pick<AuditEvent, 'action'>, field: string): boolean {
+  return (
+    event.action === 'ATTRIBUTE_CHECKED' || /^ENRICHMENT_/.test(event.action) || field === 'status' || field === 'state'
+  );
+}

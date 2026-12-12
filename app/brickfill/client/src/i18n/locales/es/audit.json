@@ -62,7 +62,9 @@
   "checkState": {
     "ACCEPTED": "aceptado",
     "EDITED": "editado",
-    "CLEARED": "borrado"
+    "CLEARED": "borrado",
+    "TO_CHECK": "por revisar",
+    "VERIFIED_BY_RULE": "verificado por regla"
   },
   "row": {
     "copyId": "Copiar id del evento {{id}}",

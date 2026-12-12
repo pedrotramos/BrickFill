@@ -186,6 +186,7 @@ export function MemberTable({
   defaultLimit,
   median,
   usage,
+  showLimits = true,
   onChange,
   onAdd,
 }: {
@@ -196,6 +197,8 @@ export function MemberTable({
   defaultLimit: number | null;
   median: number;
   usage: Usage | null;
+  /** False for the roster everybody may read: it holds e-mails and roles, not limits or usage. */
+  showLimits?: boolean;
   onChange: (next: Member) => void;
   onAdd: (email: string) => void;
 }) {
@@ -214,15 +217,19 @@ export function MemberTable({
               <th className="px-4 py-2.5 font-medium" scope="col">
                 {t('team:people.rolesColumn')}
               </th>
-              <th className="px-4 py-2.5 font-medium" scope="col">
-                {t('team:people.today')}
-              </th>
-              <th className="px-4 py-2.5 font-medium" scope="col">
-                {t('team:people.dailyLimit')}
-              </th>
-              <th className="px-4 py-2.5 font-medium" scope="col">
-                {t('team:people.active')}
-              </th>
+              {showLimits ? (
+                <>
+                  <th className="px-4 py-2.5 font-medium" scope="col">
+                    {t('team:people.today')}
+                  </th>
+                  <th className="px-4 py-2.5 font-medium" scope="col">
+                    {t('team:people.dailyLimit')}
+                  </th>
+                  <th className="px-4 py-2.5 font-medium" scope="col">
+                    {t('team:people.active')}
+                  </th>
+                </>
+              ) : null}
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -292,75 +299,79 @@ export function MemberTable({
                       </ul>
                     )}
                   </td>
-                  <td
-                    className={`px-4 py-3 align-top ${mine ? '' : 'max-lg:hidden'}`}
-                    data-label={t('team:people.today')}
-                  >
-                    {mine ? (
-                      <div className="w-32 space-y-1.5">
-                        <span className="text-sm text-foreground tabular-nums">
-                          {mine.limit === null
-                            ? t('team:people.usedTodayUnlimited', { used: formatNumber(mine.used) })
-                            : t('team:people.usedToday', {
-                                used: formatNumber(mine.used),
-                                limit: formatNumber(mine.limit),
-                              })}
-                        </span>
-                        {mine.limit !== null && mine.limit > 0 ? (
-                          <Meter
-                            label={t('team:people.usageMeter', { used: mine.used, limit: mine.limit })}
-                            tone={percent >= 100 ? 'exhausted' : percent >= 80 ? 'alert' : 'ok'}
-                            value={percent}
+                  {showLimits ? (
+                    <>
+                      <td
+                        className={`px-4 py-3 align-top ${mine ? '' : 'max-lg:hidden'}`}
+                        data-label={t('team:people.today')}
+                      >
+                        {mine ? (
+                          <div className="w-32 space-y-1.5">
+                            <span className="text-sm text-foreground tabular-nums">
+                              {mine.limit === null
+                                ? t('team:people.usedTodayUnlimited', { used: formatNumber(mine.used) })
+                                : t('team:people.usedToday', {
+                                    used: formatNumber(mine.used),
+                                    limit: formatNumber(mine.limit),
+                                  })}
+                            </span>
+                            {mine.limit !== null && mine.limit > 0 ? (
+                              <Meter
+                                label={t('team:people.usageMeter', { used: mine.used, limit: mine.limit })}
+                                tone={percent >= 100 ? 'exhausted' : percent >= 80 ? 'alert' : 'ok'}
+                                value={percent}
+                              />
+                            ) : null}
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground">
+                            <span aria-hidden>–</span>
+                            <span className="sr-only">{t('team:people.usageUnknown')}</span>
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 align-top" data-label={t('team:people.dailyLimit')}>
+                        {editable ? (
+                          <LimitPopover
+                            defaultLimit={defaultLimit}
+                            key={`${member.email}-${member.dailyProductLimit}`}
+                            median={median}
+                            member={member}
+                            onApply={(limit) => onChange({ ...member, dailyProductLimit: limit })}
                           />
-                        ) : null}
-                      </div>
-                    ) : (
-                      <span className="text-muted-foreground">
-                        <span aria-hidden>–</span>
-                        <span className="sr-only">{t('team:people.usageUnknown')}</span>
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 align-top" data-label={t('team:people.dailyLimit')}>
-                    {editable ? (
-                      <LimitPopover
-                        defaultLimit={defaultLimit}
-                        key={`${member.email}-${member.dailyProductLimit}`}
-                        median={median}
-                        member={member}
-                        onApply={(limit) => onChange({ ...member, dailyProductLimit: limit })}
-                      />
-                    ) : (
-                      <span className="tabular-nums" data-testid={`team-limit-text-${member.email}`}>
-                        {member.dailyProductLimit === null
-                          ? defaultLimit === null
-                            ? t('team:people.unlimited')
-                            : t('team:people.defaultWith', { limit: formatNumber(defaultLimit) })
-                          : t('team:people.perDay', {
-                              count: member.dailyProductLimit,
-                            })}
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 align-top" data-label={t('team:people.active')}>
-                    {editable ? (
-                      <label className="touch-min flex items-center gap-2 text-foreground">
-                        <input
-                          aria-label={t('team:people.activeOf', { person: member.email })}
-                          checked={member.active}
-                          className={checkbox}
-                          data-testid={`team-active-${member.email}`}
-                          type="checkbox"
-                          onChange={(event) => onChange({ ...member, active: event.target.checked })}
-                        />
-                        <span className="lg:sr-only">
-                          {member.active ? t('team:people.active') : t('team:people.inactive')}
-                        </span>
-                      </label>
-                    ) : (
-                      <span>{member.active ? t('team:people.active') : t('team:people.inactive')}</span>
-                    )}
-                  </td>
+                        ) : (
+                          <span className="tabular-nums" data-testid={`team-limit-text-${member.email}`}>
+                            {member.dailyProductLimit === null
+                              ? defaultLimit === null
+                                ? t('team:people.unlimited')
+                                : t('team:people.defaultWith', { limit: formatNumber(defaultLimit) })
+                              : t('team:people.perDay', {
+                                  count: member.dailyProductLimit,
+                                })}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 align-top" data-label={t('team:people.active')}>
+                        {editable ? (
+                          <label className="touch-min flex items-center gap-2 text-foreground">
+                            <input
+                              aria-label={t('team:people.activeOf', { person: member.email })}
+                              checked={member.active}
+                              className={checkbox}
+                              data-testid={`team-active-${member.email}`}
+                              type="checkbox"
+                              onChange={(event) => onChange({ ...member, active: event.target.checked })}
+                            />
+                            <span className="lg:sr-only">
+                              {member.active ? t('team:people.active') : t('team:people.inactive')}
+                            </span>
+                          </label>
+                        ) : (
+                          <span>{member.active ? t('team:people.active') : t('team:people.inactive')}</span>
+                        )}
+                      </td>
+                    </>
+                  ) : null}
                 </tr>
               );
             })}

@@ -3,7 +3,17 @@ import { Link } from 'react-router';
 import { Bot, Check, ChevronDown, Copy, Cog, User } from 'lucide-react';
 import { Button } from '@databricks/appkit-ui/react';
 import { useTranslation } from '../../i18n/react';
-import { describeEvent, eventDetails, type AuditEvent, type EventChange, type ImageRef } from '../../lib/audit';
+import {
+  describeEvent,
+  eventDetails,
+  isStateField,
+  personLabel,
+  stateLabelKeys,
+  stateWords,
+  type AuditEvent,
+  type EventChange,
+  type ImageRef,
+} from '../../lib/audit';
 import i18n from '../../i18n';
 import { ChangeValue } from '../ChangeLog';
 import { formatDate } from '../../lib/formatters';
@@ -14,7 +24,7 @@ const ICONS = { PERSON: User, AI: Bot, SYSTEM: Cog } as const;
 /** The name of an actor as the log shows it: a person's e-mail as it is, the job and the system by what they are. */
 function actorName(event: AuditEvent, t: (key: string) => string): string {
   const { type, name } = event.actor;
-  if (type === 'PERSON') return name || t('audit:actor.system');
+  if (type === 'PERSON') return personLabel(name) || t('audit:actor.system');
   if (type === 'AI') return t('audit:actor.AI');
   return t('audit:actor.SYSTEM');
 }
@@ -67,12 +77,23 @@ function PhotoOrder({
   );
 }
 
+/** A state code in words: the shared workflow vocabulary first, then the other state labels, then the code as words. */
+function stateText(code: string): string {
+  const key = stateLabelKeys(code).find((candidate) => i18n.exists(candidate));
+  return key ? i18n.t(key) : stateWords(code);
+}
+
+const CODE = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/;
+/** In a diff the value stands alone, so it starts with a capital ("To check"); in a sentence it stays lower case. */
+const capital = (text: string) => (text ? text[0]!.toUpperCase() + text.slice(1) : text);
+const worded = (value: unknown) => (typeof value === 'string' && CODE.test(value) ? capital(stateText(value)) : value);
+
 function fieldLabel(field: string): string {
   const bare = field.replace(/^attribute\./, '');
   return i18n.exists(`audit:fields.${bare}`) ? i18n.t(`audit:fields.${bare}`) : bare;
 }
 
-function Change({ change }: { change: EventChange }) {
+function Change({ change, event }: { change: EventChange; event: AuditEvent }) {
   const { t } = useTranslation();
   if (change.kind === 'images') {
     return (
@@ -86,7 +107,11 @@ function Change({ change }: { change: EventChange }) {
     <div className="grid gap-1 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)] sm:gap-x-4" data-testid="audit-field-diff">
       <dt className="text-xs leading-5 text-muted-foreground">{fieldLabel(change.field)}</dt>
       <dd className="min-w-0 text-sm break-words">
-        <ChangeValue after={change.after} before={change.before} />
+        {isStateField(event, change.field) ? (
+          <ChangeValue after={worded(change.after)} before={worded(change.before)} />
+        ) : (
+          <ChangeValue after={change.after} before={change.before} />
+        )}
       </dd>
     </div>
   );
@@ -103,7 +128,7 @@ function Details({ event, id }: { event: AuditEvent; id: string }) {
           <h3 className="text-xs font-medium text-muted-foreground">{t('audit:details.changes')}</h3>
           <dl className="grid gap-3">
             {details.changes.map((change, index) => (
-              <Change change={change} key={`${change.kind}-${index}`} />
+              <Change change={change} event={event} key={`${change.kind}-${index}`} />
             ))}
           </dl>
         </section>
@@ -214,8 +239,15 @@ export function AuditEventRow({ event, now, language }: { event: AuditEvent; now
             <Icon className="h-4 w-4" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm leading-5 font-medium break-words" data-testid="audit-sentence">
+            <span
+              className="block text-sm leading-5 font-medium break-words"
+              data-testid="audit-sentence"
+              title={event.actor.type === 'PERSON' ? event.actor.name : undefined}
+            >
               {t(sentence.key, params)}
+              {event.actor.type === 'PERSON' && event.actor.name !== params.actor ? (
+                <span className="sr-only"> ({event.actor.name})</span>
+              ) : null}
             </span>
             {event.reason ? (
               <span className="mt-0.5 line-clamp-2 block text-sm text-muted-foreground" data-testid="audit-row-reason">

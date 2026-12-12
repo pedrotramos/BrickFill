@@ -31,6 +31,7 @@ describe('route registry', () => {
       'audit',
       'me',
       'team',
+      'roster',
       'rules',
       'criticality',
       'catalog-list',

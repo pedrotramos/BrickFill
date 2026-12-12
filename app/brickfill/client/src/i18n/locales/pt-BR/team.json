@@ -113,8 +113,8 @@
     "lastAdmin": "É preciso haver um administrador ativo. Mantenha um administrador antes de salvar.",
     "empty": "Ainda não há ninguém na equipe.",
     "emptyHint": "Adicione a primeira pessoa acima.",
-    "onlyYou": "Aqui você vê o seu próprio acesso. Só administradores veem a equipe toda.",
-    "inactiveHint": "Pessoas desativadas mantêm o histórico e não podem agir no app."
+    "inactiveHint": "Pessoas desativadas mantêm o histórico e não podem agir no app.",
+    "rosterNote": "Você vê quem está na equipe e os perfis. Limites e uso aparecem para administradores e, no seu caso, para você."
   },
   "matrix": {
     "heading": "O que cada perfil pode fazer",

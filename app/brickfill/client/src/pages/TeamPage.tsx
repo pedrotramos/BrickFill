@@ -22,7 +22,7 @@ import { MemberTable } from '../components/team/MemberTable';
 import { Meter } from '../components/team/Meter';
 import { RoleMatrix } from '../components/team/RoleMatrix';
 import { memberChanges, wouldLoseLastAdmin, type Member } from '../components/team/team-model';
-import { saveMembers, useMe, useTeam, type Me, type TeamData } from '../components/team/use-team';
+import { saveMembers, useMe, useRoster, useTeam, type Me, type TeamData } from '../components/team/use-team';
 import { errorText } from '../lib/api-errors';
 import { formatNumber } from '../lib/formatters';
 
@@ -224,7 +224,7 @@ function Administration({
 /** What everybody else sees: their own access, the month's credits and the roles, with the reason it is read-only. */
 function ReadOnly({ me }: { me: Me }) {
   const { t } = useTranslation();
-  const own: Member = { email: me.email, roles: me.roles, dailyProductLimit: me.limits.dailyProducts, active: true };
+  const { roster, reload: reloadRoster } = useRoster(true);
   const limit = me.limits.dailyProducts;
   const percent = limit ? Math.min(100, (me.limits.usedToday / limit) * 100) : 0;
   return (
@@ -259,24 +259,46 @@ function ReadOnly({ me }: { me: Me }) {
       </div>
       <Card className="gap-3 py-5" data-testid="team-people-card">
         <CardHeader className="px-5">
-          <CardTitle className="text-sm font-semibold">{t('team:people.heading')}</CardTitle>
+          <CardTitle className="text-sm font-semibold">
+            {t('team:people.heading')}
+            {roster.status === 'ready' ? (
+              <span className="ml-2 font-normal text-muted-foreground">
+                {t('team:people.count', { count: roster.data.length })}
+              </span>
+            ) : null}
+          </CardTitle>
           <p className="flex items-start gap-2 text-xs text-muted-foreground">
             <Info aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            {t('team:people.onlyYou')}
+            {t('team:people.rosterNote')}
           </p>
         </CardHeader>
         <CardContent className="px-5">
-          <MemberTable
-            defaultLimit={null}
-            editable={false}
-            meEmail={me.email}
-            median={8}
-            members={[own]}
-            original={[own]}
-            usage={{ used: me.limits.usedToday, limit: me.limits.dailyProducts }}
-            onAdd={() => undefined}
-            onChange={() => undefined}
-          />
+          {roster.status === 'error' ? (
+            <Alert data-testid="team-roster-error" variant="destructive">
+              <AlertCircle aria-hidden className="h-4 w-4" />
+              <AlertDescription className="flex flex-wrap items-center gap-3">
+                {roster.message}
+                <Button size="sm" type="button" variant="outline" onClick={reloadRoster}>
+                  {t('team:retry')}
+                </Button>
+              </AlertDescription>
+            </Alert>
+          ) : roster.status === 'loading' ? (
+            <Skeleton aria-hidden className="h-24 rounded-lg" />
+          ) : (
+            <MemberTable
+              defaultLimit={null}
+              editable={false}
+              meEmail={me.email}
+              median={8}
+              members={roster.data.map((entry) => ({ ...entry, dailyProductLimit: null, active: true }))}
+              original={[]}
+              showLimits={false}
+              usage={null}
+              onAdd={() => undefined}
+              onChange={() => undefined}
+            />
+          )}
         </CardContent>
       </Card>
     </>
