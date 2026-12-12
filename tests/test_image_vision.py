@@ -577,6 +577,81 @@ def test_a_rejected_response_only_fails_its_own_batch():
     assert set(result.failed) == {"img0", "img1", "img2", "img3"} and len(result.scores) == 5
 
 
+# --- duplicate JSON keys (QA FAIL round 2 on PR #47): a malformed answer fails the whole batch ----------------------
+
+
+def _dumps(value: Any) -> str:
+    return json.dumps(value, separators=(",", ":"))
+
+
+@pytest.mark.parametrize("mode", ["tolerant", "strict"])
+def test_duplicate_top_level_images_keys_fail_the_batch(mode):
+    one = _dumps([_item(0)])
+    raw = '{"images":' + one + ',"images":' + one + "}"  # QA's payload: two images keys, same value
+    result = _score(Stub(lambda c, n: raw), _settings(parse_mode=mode, repair_attempts=0), FACTS, _images(1))
+    assert result.scores == {} and result.failed == {"img0": "IMG_VISION_FAILED"}
+
+
+@pytest.mark.parametrize("mode", ["tolerant", "strict"])
+def test_a_duplicate_key_that_hides_an_injected_value_fails_the_batch(mode):
+    good = _dumps([_item(0), _item(1)])
+    raw = '{"images":[{"index":0}],"images":' + good + "}"  # last-wins decoding would accept the valid list
+    result = _score(Stub(lambda c, n: raw), _settings(parse_mode=mode, repair_attempts=0), FACTS, _images(2))
+    assert result.scores == {} and set(result.failed) == {"img0", "img1"}
+
+
+@pytest.mark.parametrize("mode", ["tolerant", "strict"])
+@pytest.mark.parametrize("nested", ["role", "confidence", "match"])
+def test_a_duplicate_key_inside_an_item_fails_the_whole_batch(mode, nested):
+    item0 = _dumps(_item(0))
+    item1 = _dumps(_item(1))
+    if nested == "role":
+        item0 = item0.replace('"role":"FRONT"', '"role":"FRONT","role":"BACK"')
+    elif nested == "confidence":
+        item0 = item0.replace('"confidence":0.0', '"confidence":0.0,"confidence":0.9', 1)
+    else:
+        item0 = item0.replace('"match":"YES"', '"match":"NO","match":"YES"')
+    assert item0 != _dumps(_item(0))
+    raw = '{"images":[' + item0 + "," + item1 + "]}"
+    result = _score(Stub(lambda c, n: raw), _settings(parse_mode=mode, repair_attempts=0), FACTS, _images(2))
+    assert result.scores == {} and set(result.failed) == {"img0", "img1"}
+
+
+def test_a_duplicate_key_in_the_tolerant_path_survives_fences_and_notes():
+    one = _dumps([_item(0)])
+    raw = '```json\n{"images":' + one + ',"images":' + one + "}\n```\nDone."
+    result = _score(Stub(lambda c, n: raw), _settings(repair_attempts=0), FACTS, _images(1))
+    assert result.scores == {} and result.failed == {"img0": "IMG_VISION_FAILED"}
+
+
+def test_a_duplicate_key_in_the_repair_answer_fails_the_batch():
+    one = _dumps([_item(0)])
+
+    def answer(call, n):
+        return "not json" if n == 1 else '{"images":' + one + ',"images":' + one + "}"
+
+    stub = Stub(answer)
+    result = _score(stub, _settings(repair_attempts=1), FACTS, _images(1))
+    assert len(stub.calls) == 2
+    assert result.scores == {} and result.failed == {"img0": "IMG_VISION_FAILED"}
+
+
+def test_a_duplicate_key_in_the_first_answer_gets_the_repair_turn_in_tolerant_mode():
+    one = _dumps([_item(0)])
+
+    def answer(call, n):
+        return '{"images":' + one + ',"images":' + one + "}" if n == 1 else _dumps({"images": [_item(0)]})
+
+    stub = Stub(answer)
+    result = _score(stub, _settings(repair_attempts=1), FACTS, _images(1))
+    assert len(stub.calls) == 2 and set(result.scores) == {"img0"}
+
+
+def test_the_same_key_in_different_objects_is_not_a_duplicate():
+    result = _score(Stub(lambda c, n: _dumps({"images": [_item(0), _item(1)]})), _settings(), FACTS, _images(2))
+    assert set(result.scores) == {"img0", "img1"}
+
+
 def test_injected_keys_inside_an_item_fail_that_item():
     poisoned = _item(0, verdict="GOOD", selected=True, proposed_position=1, notes=INJECTION)
     result = _score(Stub(lambda c, n: json.dumps({"images": [poisoned, _item(1)]})), _settings(), FACTS, _images(2))
