@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from './api-errors';
 import { ConflictError } from './api/client';
 import {
+  CLEAR_QUICK_REASONS,
+  CLEAR_REASON_MAX_LENGTH,
+  CLEAR_REASON_MIN_LENGTH,
   NOTE_MAX_LENGTH,
   REJECT_REASONS,
   UNDO_SECONDS,
@@ -9,6 +12,8 @@ import {
   blockerJump,
   blockerViews,
   classifyDecisionFailure,
+  clearReasonProblem,
+  clearRequest,
   decisionRequest,
   isRejectReason,
   recallRejectReason,
@@ -224,5 +229,30 @@ describe('classifyDecisionFailure', () => {
       message: 'Choose why',
     });
     expect(classifyDecisionFailure(new Error('boom'))).toMatchObject({ kind: 'error', message: 'boom' });
+  });
+});
+
+describe('clearing a value (R)', () => {
+  it('offers five quick reasons, each once', () => {
+    expect(CLEAR_QUICK_REASONS).toHaveLength(5);
+    expect(new Set(CLEAR_QUICK_REASONS).size).toBe(5);
+  });
+
+  it('needs 3 to 500 characters once trimmed, the server limits', () => {
+    expect([CLEAR_REASON_MIN_LENGTH, CLEAR_REASON_MAX_LENGTH]).toEqual([3, 500]);
+    expect(clearReasonProblem('')).toBe('short');
+    expect(clearReasonProblem('  ab  ')).toBe('short');
+    expect(clearReasonProblem('abc')).toBeNull();
+    expect(clearReasonProblem(`  ${'x'.repeat(500)}  `)).toBeNull();
+    expect(clearReasonProblem('x'.repeat(501))).toBe('long');
+  });
+
+  it('sends the state, the trimmed reason and what the page was based on', () => {
+    expect(clearRequest('  Not on the source  ', { runId: 'run-2', basedOnEventId: '41' })).toEqual({
+      state: 'CLEARED',
+      reason: 'Not on the source',
+      runId: 'run-2',
+      expectedEventId: '41',
+    });
   });
 });

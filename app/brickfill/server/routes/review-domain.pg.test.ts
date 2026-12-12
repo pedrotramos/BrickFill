@@ -507,10 +507,70 @@ describe.skipIf(!enabled)('review domain on Postgres', () => {
     it('changes and clears the state, one row per product, run and attribute', async () => {
       const ean = await product({ attributes: [{ code: 'material' }] });
       await check(ean, 'material', { state: 'ACCEPTED', expectedEventId: null });
-      const cleared = await check(ean, 'material', { state: 'CLEARED', expectedEventId: await lastEvent(ean) });
+      const cleared = await check(ean, 'material', {
+        state: 'CLEARED',
+        reason: 'Not on the manufacturer page',
+        expectedEventId: await lastEvent(ean),
+      });
       expect(cleared.body?.state).toBe('CLEARED');
       expect((await rows(`SELECT state FROM ${A}.attribute_check WHERE product_ean = $1`, [ean])).length).toBe(1);
       expect(attrOf(await bundle(ean), 'material').checkState).toBe('CLEARED');
+    });
+
+    it('needs a reason of 3 to 500 characters to clear a value: 400 REASON_REQUIRED and nothing written', async () => {
+      const ean = await product({ attributes: [{ code: 'material' }] });
+      const before = await lastEvent(ean);
+      for (const extra of [{}, { reason: '' }, { reason: '  ab  ' }, { reason: 'x'.repeat(501) }, { reason: 7 }]) {
+        const reply = await check(ean, 'material', { state: 'CLEARED', expectedEventId: before, ...extra });
+        expect([reply.status, reply.body?.code], JSON.stringify(extra)).toEqual([400, 'REASON_REQUIRED']);
+      }
+      expect(await lastEvent(ean)).toBe(before);
+      expect((await rows(`SELECT 1 FROM ${A}.attribute_check WHERE product_ean = $1`, [ean])).length).toBe(0);
+    });
+
+    it('writes the trimmed reason of a clearing into the ATTRIBUTE_CHECKED audit event', async () => {
+      const ean = await product({ attributes: [{ code: 'material' }] });
+      const reply = await check(ean, 'material', {
+        state: 'CLEARED',
+        reason: '  Value is not on the source page  ',
+        expectedEventId: await lastEvent(ean),
+      });
+      expect(reply.status).toBe(200);
+      const [event] = await rows(
+        `SELECT event_type, after_value, reason FROM ${A}.audit_event WHERE product_ean = $1 ORDER BY id DESC LIMIT 1`,
+        [ean]
+      );
+      expect(event).toEqual({
+        event_type: 'ATTRIBUTE_CHECKED',
+        after_value: 'CLEARED',
+        reason: 'Value is not on the source page',
+      });
+    });
+
+    it('takes an optional reason when accepting, and refuses one that is out of range', async () => {
+      const ean = await product({ attributes: [{ code: 'material' }] });
+      const refused = await check(ean, 'material', {
+        state: 'ACCEPTED',
+        reason: 'x'.repeat(501),
+        expectedEventId: null,
+      });
+      expect([refused.status, refused.body?.code]).toEqual([400, 'INVALID_CHECK']);
+      const short = await check(ean, 'material', { state: 'ACCEPTED', reason: 'no', expectedEventId: null });
+      expect([short.status, short.body?.code]).toEqual([400, 'INVALID_CHECK']);
+      const accepted = await check(ean, 'material', {
+        state: 'ACCEPTED',
+        reason: 'Matches the datasheet',
+        expectedEventId: null,
+      });
+      expect(accepted.status).toBe(200);
+      const [event] = await rows(
+        `SELECT reason FROM ${A}.audit_event WHERE product_ean = $1 AND event_type = 'ATTRIBUTE_CHECKED'`,
+        [ean]
+      );
+      expect(event?.reason).toBe('Matches the datasheet');
+      // no reason at all stays fine for ACCEPTED
+      const bare = await product({ attributes: [{ code: 'material' }] });
+      expect((await check(bare, 'material', { state: 'ACCEPTED', expectedEventId: null })).status).toBe(200);
     });
 
     it('answers 409 REVIEW_STALE with conflict.latestEventId when the product changed since the page loaded', async () => {
