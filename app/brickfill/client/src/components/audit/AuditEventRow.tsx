@@ -152,7 +152,7 @@ function Details({ event, id }: { event: AuditEvent; id: string }) {
                   <li key={sample}>
                     {/^\d{8,14}$/.test(sample) ? (
                       <Link
-                        className="rounded-[4px] bg-secondary px-1.5 py-0.5 font-mono text-xs hover:underline"
+                        className="touch-min inline-flex items-center rounded-[4px] bg-secondary px-1.5 py-0.5 font-mono text-xs hover:underline"
                         to={`/review/${sample}`}
                       >
                         {sample}
@@ -176,7 +176,10 @@ function Details({ event, id }: { event: AuditEvent; id: string }) {
             </span>
           ) : null}
           {event.requestId ? (
-            <Link className="underline-offset-2 hover:underline" to={`/runs/${encodeURIComponent(event.requestId)}`}>
+            <Link
+              className="touch-min inline-flex items-center underline-offset-2 hover:underline"
+              to={`/runs/${encodeURIComponent(event.requestId)}`}
+            >
               {t('audit:details.request')}: <code className="text-xs">{event.requestId}</code>
             </Link>
           ) : null}

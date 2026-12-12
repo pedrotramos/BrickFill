@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { AuditFilters } from '../components/audit/AuditFilters';
 import { AuditStream } from '../components/audit/AuditStream';
@@ -8,13 +8,7 @@ import { PageHeader, RefreshButton } from '../components/PageHeader';
 import { useMe } from '../components/team/use-team';
 import { useTranslation } from '../i18n/react';
 import i18n from '../i18n';
-import {
-  DEFAULT_AUDIT_VIEW,
-  activeAuditFilters,
-  parseAuditSearch,
-  serializeAuditView,
-  type AuditView,
-} from '../lib/audit';
+import { activeAuditFilters, parseAuditSearch, serializeAuditView, type AuditView } from '../lib/audit';
 
 /**
  * The audit log (ui-spec §4.11): every change in the app as a sentence, newest first, filtered by who did it, a search,
@@ -31,7 +25,16 @@ export function AuditPage() {
   const canExport = me.status === 'ready' && me.data.capabilities.includes('audit.export');
   const language = i18n.resolvedLanguage ?? i18n.language ?? 'en';
 
-  const go = (next: AuditView) => setSearchParams(new URLSearchParams(serializeAuditView(next)), { replace: false });
+  // A change is a patch on the newest view, not on the one this render saw: typing a search and tapping a chip in the
+  // same breath (the box commits on blur) is two changes before the URL has re-rendered, and router updates are not queued.
+  const pending = useRef(view);
+  useEffect(() => {
+    pending.current = view;
+  }, [view]);
+  const go = (patch: Partial<AuditView>) => {
+    pending.current = { ...pending.current, ...patch };
+    setSearchParams(new URLSearchParams(serializeAuditView(pending.current)));
+  };
   const filtered = activeAuditFilters(view) > 0;
 
   return (
@@ -58,7 +61,7 @@ export function AuditPage() {
         filtered={filtered}
         language={language}
         stream={stream}
-        onClear={() => go({ ...DEFAULT_AUDIT_VIEW, actor: view.actor })}
+        onClear={() => go({ q: '', from: '', to: '', action: '' })}
         onRetry={() => setRefreshToken(Date.now())}
       />
       <footer className="space-y-1 border-t pt-4 text-xs text-muted-foreground" data-testid="audit-footer">

@@ -157,27 +157,27 @@ test.describe('everybody else', () => {
   });
 });
 
+const event = (n: number, over: Record<string, unknown> = {}) => ({
+  id: `a:${n}`,
+  at: new Date(Date.now() - n * 60_000).toISOString(),
+  actor: { type: 'PERSON', name: 'maria.reviewer@fixture.example' },
+  action: 'REVIEW_UPDATED',
+  object: { kind: 'PRODUCT', id: `79000000${n}`, label: 'status' },
+  productEan: `79000000${n}`,
+  before: 'PENDING',
+  after: 'APPROVED',
+  reason: null,
+  reasonCode: null,
+  runId: null,
+  ruleId: null,
+  sampleIds: null,
+  requestId: null,
+  source: 'audit',
+  ...over,
+});
+
 test.describe('audit log', () => {
   test.use(as(USERS.admin));
-
-  const event = (n: number, over: Record<string, unknown> = {}) => ({
-    id: `a:${n}`,
-    at: new Date(Date.now() - n * 60_000).toISOString(),
-    actor: { type: 'PERSON', name: 'maria.reviewer@fixture.example' },
-    action: 'REVIEW_UPDATED',
-    object: { kind: 'PRODUCT', id: `79000000${n}`, label: 'status' },
-    productEan: `79000000${n}`,
-    before: 'PENDING',
-    after: 'APPROVED',
-    reason: null,
-    reasonCode: null,
-    runId: null,
-    ruleId: null,
-    sampleIds: null,
-    requestId: null,
-    source: 'audit',
-    ...over,
-  });
 
   test('pages by cursor, filters by actor, expands image-order and batch rows, and explains an empty result', async ({
     page,
@@ -308,29 +308,137 @@ test.describe('audit log', () => {
   });
 });
 
+/**
+ * Every visible interactive element of the page, whatever its kind, measured by where a finger lands: the element, or
+ * the label that wraps a checkbox. Returns the ones under 44 x 44. Nothing is selected by hand, so a new control on
+ * these screens is covered without touching this test.
+ */
+async function targetsUnder44(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const SELECTOR = [
+      'a[href]',
+      'button',
+      'input:not([type=hidden])',
+      'select',
+      'textarea',
+      'summary',
+      '[role=button]',
+      '[role=link]',
+      '[role=checkbox]',
+      '[role=radio]',
+      '[role=switch]',
+      '[role=tab]',
+      '[role=combobox]',
+      '[role=menuitem]',
+      '[role=option]',
+      '[tabindex]:not([tabindex="-1"])',
+    ].join(',');
+    const bad: string[] = [];
+    for (const element of document.querySelectorAll<HTMLElement>(SELECTOR)) {
+      const style = getComputedStyle(element);
+      if (style.visibility === 'hidden' || style.display === 'none') continue;
+      const own = element.getBoundingClientRect();
+      if (own.width === 0 || own.height === 0) continue;
+      // the skip link belongs to the shell and is only visible on focus
+      if (element.textContent?.startsWith('Skip to')) continue;
+      // a scroll container made focusable for keyboard users is not a control to tap
+      if (element.getAttribute('role') === 'region') continue;
+      const label = element.closest('label');
+      const box = (label ?? element).getBoundingClientRect();
+      if (box.width < 43.5 || box.height < 43.5) {
+        const name =
+          element.getAttribute('data-testid') ??
+          element.getAttribute('aria-label') ??
+          element.textContent?.trim().slice(0, 28);
+        bad.push(
+          `${element.tagName.toLowerCase()}[${element.getAttribute('role') ?? element.getAttribute('type') ?? ''}] ${name} ${Math.round(box.width)}x${Math.round(box.height)}`
+        );
+      }
+    }
+    return bad;
+  });
+}
+
+/** Waits for every running animation (a popover opens with a small scale-up: measured mid-way it is under 44 px). */
+const settled = (page: Page) =>
+  page.evaluate(() =>
+    Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)))
+  );
+
 test.describe('on a phone (coarse pointer)', () => {
   test.use({ ...as(USERS.admin), viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('controls have 44px hit areas and nothing overflows sideways', async ({ page }) => {
-    for (const path of ['/team', '/audit']) {
-      await page.goto(path);
-      await expect(page.getByTestId(path === '/team' ? 'team-people' : 'audit-stream')).toBeVisible();
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      expect(overflow, `${path} horizontal overflow`).toBeLessThanOrEqual(0);
-    }
-    const small = await page.evaluate(() => {
-      const bad: string[] = [];
-      for (const element of document.querySelectorAll<HTMLElement>('button, input, a[href], [role=radio]')) {
-        const box = element.getBoundingClientRect();
-        if (box.width === 0 || box.height === 0 || element.textContent?.startsWith('Skip')) continue;
-        if (box.height < 43.5 || (element.tagName !== 'A' && box.width < 43.5 && !element.closest('label'))) {
-          bad.push(
-            `${element.tagName} ${element.getAttribute('data-testid') ?? element.textContent?.trim().slice(0, 24)} ${Math.round(box.width)}x${Math.round(box.height)}`
-          );
-        }
-      }
-      return bad;
+  const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+  test('Team: every interactive element is 44 x 44, with the limit popover and the limits form open', async ({
+    page,
+  }) => {
+    await page.goto('/team');
+    await expect(page.getByTestId('team-people')).toBeVisible();
+    expect(await overflow(page), 'horizontal overflow').toBeLessThanOrEqual(0);
+    expect(await targetsUnder44(page), 'the Team page').toEqual([]);
+
+    await page.getByTestId('team-limit-maria.reviewer@fixture.example').click();
+    await expect(page.getByTestId('team-limit-popover')).toBeVisible();
+    await settled(page);
+    expect(await targetsUnder44(page), 'with the limit popover open').toEqual([]);
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: 'Edit limits' }).click();
+    await expect(page.getByTestId('team-limits-form')).toBeVisible();
+    await settled(page);
+    expect(await targetsUnder44(page), 'with the limits form open').toEqual([]);
+  });
+
+  test('Team, read-only (a reviewer): every interactive element is 44 x 44', async ({ browser }) => {
+    const context = await browser.newContext({
+      ...as(USERS.reviewer),
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
     });
-    expect(small, 'targets under 44px on /audit').toEqual([]);
+    const page = await context.newPage();
+    await page.goto('/team');
+    await expect(page.getByTestId('team-readonly')).toBeVisible();
+    expect(await overflow(page), 'horizontal overflow').toBeLessThanOrEqual(0);
+    expect(await targetsUnder44(page)).toEqual([]);
+    await context.close();
+  });
+
+  test('Audit: every interactive element is 44 x 44, with rows open and the filters in use', async ({ page }) => {
+    await page.route(/\/api\/audit(\?|$)/, (route) =>
+      route.fulfill({
+        json: {
+          events: [
+            event(1, {
+              action: 'BATCH_APPROVED',
+              ruleId: 'rule-headphones-v3',
+              sampleIds: ['7900000001027', '7900000001034'],
+              runId: 'run-9',
+              requestId: '42',
+              reason: 'Sample checked',
+            }),
+            event(2, { action: 'IMAGE_ORDER_CHANGED', before: '["i1","i2"]', after: '["i2","i1"]' }),
+            event(3),
+          ],
+          nextCursor: 'more',
+        },
+      })
+    );
+    await page.goto('/audit');
+    await expect(page.getByTestId('audit-stream')).toBeVisible();
+    expect(await overflow(page), 'horizontal overflow').toBeLessThanOrEqual(0);
+    expect(await targetsUnder44(page), 'the Audit page').toEqual([]);
+
+    for (const id of ['a:1', 'a:2']) await page.getByTestId(`audit-row-${id}`).getByTestId('audit-row-toggle').click();
+    expect(await targetsUnder44(page), 'with rows open (links to samples and the request)').toEqual([]);
+
+    await page.getByTestId('audit-search').fill('maria');
+    await page.getByTestId('audit-actor-PERSON').click();
+    // typing and tapping a chip straight after keeps both (the box commits on blur, the chip in the same tick)
+    await expect(page).toHaveURL(/q=maria/);
+    await expect(page).toHaveURL(/actor=PERSON/);
+    await expect(page.getByTestId('audit-clear')).toBeVisible();
+    expect(await targetsUnder44(page), 'with filters in use').toEqual([]);
   });
 });

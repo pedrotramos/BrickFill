@@ -84,7 +84,7 @@ function SearchBox({ value, onCommit }: { value: string; onCommit: (q: string) =
  * The filters of the audit log (ui-spec §4.11): who (Everyone · People · AI · System) as chips, a search for a product,
  * person or event id, a date range and an event type. Everything is in the URL, so a link reproduces the view.
  */
-export function AuditFilters({ view, onChange }: { view: AuditView; onChange: (next: AuditView) => void }) {
+export function AuditFilters({ view, onChange }: { view: AuditView; onChange: (patch: Partial<AuditView>) => void }) {
   const { t } = useTranslation();
   const active = activeAuditFilters(view);
   return (
@@ -98,7 +98,7 @@ export function AuditFilters({ view, onChange }: { view: AuditView; onChange: (n
         variant="outline"
         onValueChange={(value) => {
           // choosing the chosen chip again would clear the group: the log always has a "who"
-          if (value) onChange({ ...view, actor: value as ActorFilter });
+          if (value) onChange({ actor: value as ActorFilter });
         }}
       >
         {ACTOR_FILTERS.map((actor) => (
@@ -113,7 +113,7 @@ export function AuditFilters({ view, onChange }: { view: AuditView; onChange: (n
         ))}
       </ToggleGroup>
       <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end">
-        <SearchBox value={view.q} onCommit={(q) => onChange({ ...view, q })} />
+        <SearchBox value={view.q} onCommit={(q) => onChange({ q })} />
         <div className="grid grid-cols-2 gap-3 md:flex md:items-end">
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground" htmlFor="audit-from">
@@ -126,7 +126,7 @@ export function AuditFilters({ view, onChange }: { view: AuditView; onChange: (n
               max={view.to || undefined}
               type="date"
               value={view.from}
-              onChange={(event) => onChange({ ...view, from: event.target.value })}
+              onChange={(event) => onChange({ from: event.target.value })}
             />
           </div>
           <div className="space-y-1">
@@ -140,7 +140,7 @@ export function AuditFilters({ view, onChange }: { view: AuditView; onChange: (n
               min={view.from || undefined}
               type="date"
               value={view.to}
-              onChange={(event) => onChange({ ...view, to: event.target.value })}
+              onChange={(event) => onChange({ to: event.target.value })}
             />
           </div>
         </div>
@@ -150,7 +150,7 @@ export function AuditFilters({ view, onChange }: { view: AuditView; onChange: (n
           </Label>
           <Select
             value={view.action || ALL}
-            onValueChange={(value) => onChange({ ...view, action: value === ALL ? '' : value })}
+            onValueChange={(value) => onChange({ action: value === ALL ? '' : value })}
           >
             <SelectTrigger className="w-full" data-testid="audit-action" id="audit-action">
               <SelectValue />
@@ -171,7 +171,7 @@ export function AuditFilters({ view, onChange }: { view: AuditView; onChange: (n
             data-testid="audit-clear"
             type="button"
             variant="ghost"
-            onClick={() => onChange({ ...view, q: '', from: '', to: '', action: '' })}
+            onClick={() => onChange({ q: '', from: '', to: '', action: '' })}
           >
             <X aria-hidden className="mr-1 h-4 w-4" />
             {t('audit:clearFilters')}
