@@ -473,6 +473,26 @@ describe.skipIf(!enabled)('roles, limits and budget on Postgres', () => {
       expect((await put('/api/team/limits', REVIEWER, body({ expectedVersion: 2 }))).status).toBe(403);
     });
 
+    it('does not version or audit a no-op limits write', async () => {
+      const first = await put('/api/team/limits', ADMIN, body());
+      expect(first.body).toMatchObject({ version: 2 });
+      const again = await put('/api/team/limits', ADMIN, body({ expectedVersion: 2, reason: 'same again' }));
+      expect(again.status).toBe(200);
+      expect(again.body).toMatchObject({
+        defaultDailyProductLimit: 25,
+        monthlyCreditBudget: 2000,
+        alertPercent: 90,
+        defaultRoles: ['REVIEWER'],
+        version: 2,
+      });
+      expect((await rows(`SELECT version, updated_by FROM ${A}.app_limit`))[0]).toMatchObject({ version: 2 });
+      expect(
+        (await rows(`SELECT count(*)::int AS n FROM ${A}.audit_event WHERE event_type = 'TEAM_LIMITS_CHANGED'`))[0]!.n
+      ).toBe(1);
+      // a no-op with a stale version is still a conflict: the caller is looking at old data
+      expect((await put('/api/team/limits', ADMIN, body({ expectedVersion: 1 }))).status).toBe(409);
+    });
+
     it('answers 409 TEAM_VERSION_CONFLICT on a stale version', async () => {
       await put('/api/team/limits', ADMIN, body());
       const stale = await put('/api/team/limits', ADMIN, body());
