@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -17,6 +18,7 @@ import { runRoute, type RouteReply } from './route-harness';
  */
 const enabled = process.env.BRICKFILL_TEST_PG === '1';
 const migrationsDir = join(__dirname, '..', 'migrations');
+const fixtureSql = join(process.cwd(), '..', '..', 'scripts', 'dev-fixtures', 'sql');
 
 const as = (email: string, id: string) => ({ 'x-forwarded-email': email, 'x-forwarded-user': id });
 const RITA = as('rita@x.com', 'u-rita');
@@ -123,15 +125,15 @@ describe.skipIf(!enabled)('catalog routes on Postgres', () => {
       max: 6,
     });
     await runMigrations(pool, { directory: migrationsDir, schemas });
-    await pool.query(`CREATE SCHEMA IF NOT EXISTS ${R}`);
-    await pool.query(
-      `CREATE TABLE ${R}.product_enrichment (ean TEXT PRIMARY KEY, run_id TEXT NOT NULL, status TEXT NOT NULL,
-         result_json TEXT, created_at TIMESTAMP)`
-    );
-    await pool.query(
-      `CREATE TABLE ${R}.product_attribute (run_id TEXT NOT NULL, ean TEXT NOT NULL, row_id INT NOT NULL,
-         attribute_code TEXT NOT NULL, attribute_name TEXT, attribute_value TEXT, PRIMARY KEY (ean, run_id, row_id))`
-    );
+    // the results schema as the enrichment job's load step creates it
+    for (const file of ['serving_baseline.sql', 'results_baseline.sql']) {
+      await pool.query(
+        readFileSync(join(fixtureSql, file), 'utf8')
+          .replace(/\{\{results\}\}/g, R)
+          .replace(/\{\{serving\}\}/g, schemas.serving.sql)
+          .replace(/\{\{app\}\}/g, A)
+      );
+    }
     process.env.LAKEBASE_APP_SCHEMA = schemas.app.name;
     process.env.LAKEBASE_RESULTS_SCHEMA = schemas.results.name;
     installAuthz(
@@ -321,7 +323,11 @@ describe.skipIf(!enabled)('catalog routes on Postgres', () => {
       expect((await putReview(ean, { status: 'APPROVED', runId: 'run-1', basedOnEventId: Number(last) })).status).toBe(
         200
       );
-      expect((await putReview(ean, { status: 'IN_REVIEW', runId: 'run-1', basedOnEventId: last })).status).toBe(200);
+      // the approval is itself an event: the next decision is based on it
+      expect(
+        (await putReview(ean, { status: 'IN_REVIEW', runId: 'run-1', basedOnEventId: String(await lastEvent(ean)) }))
+          .status
+      ).toBe(200);
     });
 
     it('applies the stale check to PENDING and IN_REVIEW too, and tells the page the latest event', async () => {

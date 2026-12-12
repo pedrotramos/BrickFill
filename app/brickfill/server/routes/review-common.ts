@@ -1,6 +1,7 @@
-import type { Application, Request } from 'express';
+import type { Application, Request, Response } from 'express';
 import { z } from 'zod';
 import { readAppSchema } from '../app-config';
+import { ERROR_MESSAGES, type ErrorCode } from '../http-errors';
 import type { LockingPool, Queryable } from '../lakebase-lock';
 import { readResultsSchema } from '../lakebase-queries';
 import { MANUAL_EVIDENCE_VOLUME, type ManualEvidenceInput, parseManualScreenshotPath } from '../manual-evidence';
@@ -158,4 +159,72 @@ export function createReviewContext(appkit: AppKitWithLakebase, manualEvidence: 
       return found.rows.length > 0;
     },
   };
+}
+
+/** Why a reviewer rejects a product (design 4.7). OTHER needs a note. */
+export const REJECT_REASONS = [
+  'SOURCE_OUTDATED',
+  'WRONG_VARIANT',
+  'VALUE_CONTRADICTS_SOURCE',
+  'OUT_OF_EDITORIAL_STANDARD',
+  'OTHER',
+] as const;
+export type RejectReason = (typeof REJECT_REASONS)[number];
+export const isRejectReason = (value: unknown): value is RejectReason =>
+  typeof value === 'string' && (REJECT_REASONS as readonly string[]).includes(value);
+
+/**
+ * What the page needs to explain a 409 (the ConflictDialog): the latest event of the product, who made the last
+ * change and when, and what changed since the event the page was based on.
+ */
+export interface Conflict {
+  latestEventId: string | null;
+  by: string | null;
+  at: string | null;
+  changes: { field: string; label: null; before: string | null; after: string | null }[];
+}
+
+const MAX_CHANGES = 20;
+const text = (value: unknown) => (typeof value === 'string' ? value : null);
+
+/**
+ * Builds the conflict of a product. `since` is the event the page was based on: the changes are the events after it
+ * (all of them when it is null, nothing when it is undefined, as for a conflict that has no page behind it).
+ */
+export async function readConflict(
+  db: Queryable,
+  S: string,
+  ean: string,
+  since: string | null | undefined
+): Promise<Conflict> {
+  const latest = await db.query(
+    `SELECT id::text AS id, actor, created_at FROM ${S}.audit_event WHERE product_ean = $1 ORDER BY id DESC LIMIT 1`,
+    [ean]
+  );
+  const row = latest.rows[0];
+  const at = row?.created_at instanceof Date ? row.created_at.toISOString() : text(row?.created_at);
+  const events =
+    since === undefined
+      ? { rows: [] as Record<string, unknown>[] }
+      : await db.query(
+          `SELECT event_type, field_key, before_value, after_value FROM ${S}.audit_event
+           WHERE product_ean = $1 AND id > COALESCE($2::bigint, 0) ORDER BY id LIMIT ${MAX_CHANGES}`,
+          [ean, since]
+        );
+  return {
+    latestEventId: text(row?.id),
+    by: text(row?.actor),
+    at,
+    changes: events.rows.map((event) => ({
+      field: text(event.field_key) ?? String(event.event_type),
+      label: null,
+      before: text(event.before_value),
+      after: text(event.after_value),
+    })),
+  };
+}
+
+/** A 409 the page can explain: `{ code, error, conflict, ...extra }`. */
+export function sendConflict(res: Response, code: ErrorCode, conflict: Conflict, extra: Record<string, unknown> = {}) {
+  res.status(409).json({ code, error: ERROR_MESSAGES[code], conflict, ...extra });
 }

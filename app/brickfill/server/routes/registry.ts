@@ -2,6 +2,7 @@ import type { Application } from 'express';
 import { migrationStep } from '../db/migrate';
 import { manualEvidenceStore, setupCatalogRoutes } from './catalog-routes';
 import { setupConfigRoutes } from './config-routes';
+import { setupCriticalityRoutes } from './criticality-routes';
 import { setupLakebaseQueryRoutes } from './lakebase-query-routes';
 import { setupAgentInstructionsRoutes } from './agent-instructions-routes';
 import { setupAttributeRequirementRoutes } from './attribute-requirements-routes';
@@ -79,6 +80,7 @@ export const routeSteps: RegistryStep[] = [
   { name: 'audit', run: ({ appkit }) => setupAuditRoutes(appkit as never) },
   { name: 'me', run: ({ appkit }) => setupMeRoutes(appkit as never, installedAuthz()) },
   { name: 'team', run: ({ appkit }) => setupTeamRoutes(appkit as never, installedAuthz()) },
+  { name: 'criticality', run: ({ appkit }) => setupCriticalityRoutes(appkit as never) },
   // <registry:routes:end>
 ];
 

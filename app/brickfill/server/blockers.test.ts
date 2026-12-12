@@ -105,7 +105,7 @@ describe('blockersOf (what stops an approval, one pure function over the facts)'
     expect(blockersOf({ ...own, editedBy: ['bia@x.com'], policy: strict })).toEqual([]);
   });
 
-  it('keeps one blocker per cause, in a stable order (content, attributes by code, issues, images, people)', () => {
+  it('keeps one blocker per cause, in the order of the design (to check, critical without evidence, required, validation)', () => {
     const blockers = blockersOf(
       facts({
         attributes: [

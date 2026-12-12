@@ -216,7 +216,8 @@ describe.skipIf(!enabled)('review domain on Postgres', () => {
     );
     await pool.query(
       `INSERT INTO ${A}.team_member (email, roles, updated_by) VALUES
-         ('rita@x.com', '{REVIEWER}', 't'), ('bia@x.com', '{REVIEWER}', 't'), ('req@x.com', '{REQUESTER}', 't')
+         ('rita@x.com', '{REVIEWER}', 't'), ('bia@x.com', '{REVIEWER}', 't'), ('req@x.com', '{REQUESTER}', 't'),
+         ('ana@x.com', '{ADMIN}', 't')
        ON CONFLICT (email) DO NOTHING`
     );
     const recorded: typeof routes = [];
@@ -801,15 +802,16 @@ describe.skipIf(!enabled)('review domain on Postgres', () => {
     it('counts the products owed a decision and resumes at the first one, in catalog order', async () => {
       await pool.query(`TRUNCATE ${V}.products, ${R}.product_enrichment, ${R}.product_attribute`);
       await pool.query(`DELETE FROM ${A}.product_review`);
-      const b = await product({ title: 'B product' });
-      const a = await product({ title: 'A product' });
-      const c = await product({ title: 'C product' });
+      const plain = [{ code: 'material' }];
+      const b = await product({ title: 'B product', attributes: plain });
+      const a = await product({ title: 'A product', attributes: plain });
+      const c = await product({ title: 'C product', attributes: plain });
       await decide(c, 'APPROVED');
       const reply = await summary();
       expect(reply.status).toBe(200);
       expect(reply.body).toMatchObject({ total: 2, resume: { ean: a, title: 'A product', position: 1, total: 2 } });
       // the person's own last open item wins: they last touched B
-      await override(b, 'color', { value: 'blue' });
+      await override(b, 'material', { value: 'blue' });
       const resumed = await summary();
       expect(resumed.body?.resume).toMatchObject({ ean: b, position: 2, total: 2 });
       // someone else resumes at the first of the queue, not at B

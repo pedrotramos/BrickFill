@@ -1,23 +1,49 @@
 import { z } from 'zod';
-import { sendError } from '../http-errors';
 import { requireCapability } from '../authz';
+import { criticalityOfAttribute } from '../blockers';
+import { checkEdit, loadEditorialRules } from '../evidence-rules';
+import { ERROR_MESSAGES, sendError } from '../http-errors';
 import { reviewer } from '../identity';
 import { withLock } from '../lakebase-lock';
 import { AttributeCode, ManualEvidenceBody, ProductEan } from '../manual-evidence';
-import { evidenceParams, isUniqueViolation, productKey, reopenApproval, type ReviewContext } from './review-common';
+import { currentRun } from '../review-decision';
+import {
+  evidenceParams,
+  isUniqueViolation,
+  lastEventOf,
+  lastEventQuery,
+  productKey,
+  readConflict,
+  reopenApproval,
+  sendConflict,
+  type ReviewContext,
+} from './review-common';
 
-// Every human edit must carry its own evidence (AGENTS.md: no fact without evidence).
+// What an edit must bring depends on the attribute's criticality (evidence-rules.ts): the evidence is optional here,
+// and the route refuses the edit that lacks what its class demands (AGENTS.md: no fact without evidence).
 const AttributeOverrideBody = z.object({
   attributeCode: AttributeCode,
   attributeName: z.string().min(1).max(300),
   value: z.string().min(1).max(4000),
   reason: z.string().min(3).max(2000),
-  evidence: ManualEvidenceBody,
+  evidence: ManualEvidenceBody.optional(),
+});
+
+const AttributeCheckBody = z.object({
+  state: z.enum(['ACCEPTED', 'EDITED', 'CLEARED']),
+  /** The latest event the page showed: a newer one means the product changed meanwhile. */
+  expectedEventId: z
+    .union([z.string().regex(/^\d{1,19}$/), z.number().int().nonnegative()])
+    .nullable()
+    .optional()
+    .transform((value) => (value === null || value === undefined ? null : String(value))),
+  runId: z.string().max(100).nullable().optional(),
 });
 
 /** Human edits of an attribute value, each with the evidence that supports it. */
 export function setupOverrideRoutes(context: ReviewContext) {
-  const { appkit, schemaName, S, verifiedScreenshot, productHasAttribute } = context;
+  const { appkit, schemaName, S, results, verifiedScreenshot, productHasAttribute } = context;
+  const schemas = { S, results };
   const mayAct = requireCapability('review.act');
   appkit.server.extend((app) => {
     app.post('/api/products/:ean/attribute-overrides', mayAct, async (req, res) => {
@@ -37,9 +63,32 @@ export function setupOverrideRoutes(context: ReviewContext) {
           sendError(res, 400, 'INVALID_PRODUCT_OR_ATTRIBUTE');
           return;
         }
-        const screenshot = await verifiedScreenshot(body.data.evidence, ean.data, body.data.attributeCode);
+        const evidence = body.data.evidence;
+        const screenshot = evidence
+          ? await verifiedScreenshot(evidence, ean.data, body.data.attributeCode)
+          : { ok: true as const, screenshot: undefined };
         if (!screenshot.ok) {
           sendError(res, 400, 'INVALID_SCREENSHOT');
+          return;
+        }
+        // What the edit must bring depends on the attribute's criticality (design 4.7).
+        const { criticality, contentProfile } = await criticalityOfAttribute(
+          appkit.lakebase,
+          schemas,
+          ean.data,
+          body.data.attributeCode
+        );
+        const refusal = checkEdit(
+          criticality,
+          { value: body.data.value, reason: body.data.reason, evidence },
+          loadEditorialRules(contentProfile ?? 'default')
+        );
+        if (refusal) {
+          if (refusal.code === 'EDITORIAL_RULE_FAILED') {
+            res.status(400).json({ code: refusal.code, error: ERROR_MESSAGES[refusal.code], rules: refusal.rules });
+          } else {
+            sendError(res, 400, refusal.code);
+          }
           return;
         }
         // The edit replaces the active one, with its evidence and audit event, in one transaction under the
@@ -64,6 +113,7 @@ export function setupOverrideRoutes(context: ReviewContext) {
                   screenshot_path, screenshot_sha256, content_type, created_by)
                SELECT $1, $2, $3, id, $7::text, $8::text, $9::text, $10::text, $11::text, $12::text, $6
                FROM inserted
+               WHERE $15::boolean
                RETURNING id
              ), audit AS (
                INSERT INTO ${S}.audit_event
@@ -78,9 +128,10 @@ export function setupOverrideRoutes(context: ReviewContext) {
               body.data.value,
               body.data.reason,
               user.email,
-              ...evidenceParams(body.data.evidence, screenshot.screenshot),
+              ...(evidence ? evidenceParams(evidence, screenshot.screenshot) : Array(6).fill(null)),
               user.id,
               previous.rows[0]?.value ?? null,
+              Boolean(evidence),
             ]
           );
           await reopenApproval(client, S, ean.data, user);
@@ -89,7 +140,8 @@ export function setupOverrideRoutes(context: ReviewContext) {
         res.status(201).json(result.rows[0]);
       } catch (error) {
         if (isUniqueViolation(error)) {
-          sendError(res, 409, 'OVERRIDE_CONFLICT');
+          const conflict = await readConflict(appkit.lakebase, S, ean.data, undefined);
+          sendConflict(res, 'OVERRIDE_CONFLICT', conflict);
           return;
         }
         console.error('Failed to create attribute override', error);
@@ -144,6 +196,99 @@ export function setupOverrideRoutes(context: ReviewContext) {
       } catch (error) {
         console.error('Failed to remove attribute override', error);
         sendError(res, 500, 'OVERRIDE_RESTORE_FAILED');
+      }
+    });
+
+    // A reviewer's check of the AI value of an attribute on the current run: accepted, edited or cleared. The state is
+    // written with its audit event under the product's lock; it does not reopen an approval (it changes no content).
+    app.put('/api/products/:ean/attributes/:attributeCode/check', mayAct, async (req, res) => {
+      const ean = ProductEan.safeParse(req.params.ean);
+      const attributeCode = AttributeCode.safeParse(req.params.attributeCode);
+      const body = AttributeCheckBody.safeParse(req.body);
+      if (!ean.success || !attributeCode.success || !body.success) {
+        sendError(res, 400, ean.success && attributeCode.success ? 'INVALID_CHECK' : 'INVALID_PRODUCT_OR_ATTRIBUTE');
+        return;
+      }
+      const user = reviewer(req);
+      if (!user) {
+        sendError(res, 401, 'UNIDENTIFIED_USER');
+        return;
+      }
+      try {
+        if (!(await productHasAttribute(ean.data, attributeCode.data))) {
+          sendError(res, 400, 'INVALID_PRODUCT_OR_ATTRIBUTE');
+          return;
+        }
+        const saved = await withLock(appkit.lakebase.pool, productKey(schemaName, ean.data), async (client) => {
+          const run = await currentRun(client, results, ean.data);
+          const lastEventId = lastEventOf((await client.query(lastEventQuery(S), [ean.data])).rows);
+          const stale =
+            body.data.expectedEventId !== lastEventId || (body.data.runId != null && body.data.runId !== run?.runId);
+          if (stale || !run) {
+            return {
+              problem: 'REVIEW_STALE' as const,
+              conflict: await readConflict(client, S, ean.data, body.data.expectedEventId),
+            };
+          }
+          if (body.data.state === 'EDITED') {
+            const edit = await client.query(
+              `SELECT 1 FROM ${S}.attribute_override WHERE product_ean = $1 AND attribute_code = $2 AND active = TRUE`,
+              [ean.data, attributeCode.data]
+            );
+            if (!edit.rows.length) return { problem: 'INVALID_CHECK' as const };
+          }
+          const previous = await client.query(
+            `SELECT state FROM ${S}.attribute_check WHERE product_ean = $1 AND run_id = $2 AND attribute_code = $3`,
+            [ean.data, run.runId, attributeCode.data]
+          );
+          const event = await client.query(
+            `INSERT INTO ${S}.audit_event
+               (product_ean, event_type, field_key, before_value, after_value, reason, actor, actor_id, run_id)
+             VALUES ($1, 'ATTRIBUTE_CHECKED', $2, $3, $4, NULL, $5, $6, $7)
+             RETURNING id::text AS id`,
+            [
+              ean.data,
+              `attribute.${attributeCode.data}`,
+              previous.rows[0]?.state ?? null,
+              body.data.state,
+              user.email,
+              user.id,
+              run.runId,
+            ]
+          );
+          const eventId = String(event.rows[0]?.id);
+          const row = await client.query(
+            `INSERT INTO ${S}.attribute_check (product_ean, run_id, attribute_code, state, by_user, at, event_id)
+             VALUES ($1, $2, $3, $4, $5, NOW(), $6::bigint)
+             ON CONFLICT (product_ean, run_id, attribute_code) DO UPDATE SET
+               state = EXCLUDED.state, by_user = EXCLUDED.by_user, at = NOW(), event_id = EXCLUDED.event_id
+             RETURNING at`,
+            [ean.data, run.runId, attributeCode.data, body.data.state, user.email, eventId]
+          );
+          return {
+            row: {
+              productEan: ean.data,
+              attributeCode: attributeCode.data,
+              runId: run.runId,
+              state: body.data.state,
+              by: user.email,
+              at: row.rows[0]?.at instanceof Date ? row.rows[0].at.toISOString() : row.rows[0]?.at,
+              eventId,
+            },
+          };
+        });
+        if (saved.problem === 'INVALID_CHECK') {
+          sendError(res, 400, 'INVALID_CHECK');
+          return;
+        }
+        if (saved.problem) {
+          sendConflict(res, saved.problem, saved.conflict);
+          return;
+        }
+        res.json(saved.row);
+      } catch (error) {
+        console.error('Failed to save the attribute check', error);
+        sendError(res, 500, 'REVIEW_SAVE_FAILED');
       }
     });
   });

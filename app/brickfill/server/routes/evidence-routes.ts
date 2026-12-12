@@ -14,7 +14,16 @@ import {
   sha256,
 } from '../manual-evidence';
 import { currentRun } from '../review-decision';
-import { RunId, evidenceParams, productKey, readBody, reopenApproval, type ReviewContext } from './review-common';
+import {
+  RunId,
+  evidenceParams,
+  productKey,
+  readBody,
+  readConflict,
+  reopenApproval,
+  sendConflict,
+  type ReviewContext,
+} from './review-common';
 
 const AttributeEvidenceBody = ManualEvidenceBody.and(
   z.object({ attributeName: z.string().min(1).max(300), runId: RunId })
@@ -143,7 +152,7 @@ export function setupEvidenceRoutes(context: ReviewContext) {
           return { row: inserted.rows[0] };
         });
         if (result.problem) {
-          sendError(res, 409, result.problem);
+          sendConflict(res, result.problem, await readConflict(appkit.lakebase, S, ean.data, undefined));
           return;
         }
         res.status(201).json(result.row);
@@ -205,7 +214,7 @@ export function setupEvidenceRoutes(context: ReviewContext) {
           return;
         }
         if (row.last_of_edit === true) {
-          sendError(res, 409, 'LAST_EVIDENCE');
+          sendConflict(res, 'LAST_EVIDENCE', await readConflict(appkit.lakebase, S, ean.data, undefined));
           return;
         }
         res.status(204).send();

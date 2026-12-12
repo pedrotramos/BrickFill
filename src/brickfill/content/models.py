@@ -96,6 +96,34 @@ class ImageRules(_Strict):
     check_white_background: bool = True
 
 
+AttributeRole = Literal["brand", "manufacturer", "supplier", "model", "color", "size", "taxonomy", "other"]
+
+
+class CriticalityRules(_Strict):
+    """Default review criticality of an attribute, from what the contract says about it (design 4.7).
+
+    The words of the design (gtin, dimension, weight, voltage) are carried by the contract's own vocabulary and are
+    never matched on the retailer's attribute names: a non-null ``unit`` (dimension, weight, voltage, power ...) and
+    the roles ``size`` and ``model`` are CRITICAL; the other roles are STANDARD. An attribute without a unit or a role
+    (the columns are not loaded yet, or the value is null) has no signal and is STANDARD; the Rules screen can
+    override any attribute. The roles are the values of ``contract.ATTRIBUTE_ROLES`` (tests/test_content_packs.py
+    keeps the two in step). EDITORIAL (generated text) is only ever set by an override.
+    """
+
+    critical_roles: list[AttributeRole] = Field(default_factory=lambda: ["size", "model"])
+    standard_roles: list[AttributeRole] = Field(
+        default_factory=lambda: ["color", "brand", "manufacturer", "supplier", "taxonomy", "other"]
+    )
+    critical_when_unit: bool = True
+
+    @model_validator(mode="after")
+    def _roles_are_in_one_class(self) -> CriticalityRules:
+        both = set(self.critical_roles) & set(self.standard_roles)
+        if both:
+            raise ValueError(f"roles in both critical_roles and standard_roles: {sorted(both)}")
+        return self
+
+
 class CategoryMatch(_Strict):
     department_ids: list[str] = Field(default_factory=list)
     category_ids: list[str] = Field(default_factory=list)
@@ -142,6 +170,7 @@ class ContentProfile(_Strict):
     fact_sheet: FactSheetRules = Field(default_factory=FactSheetRules)
     faq: FAQRules = Field(default_factory=FAQRules)
     images: ImageRules = Field(default_factory=ImageRules)
+    criticality: CriticalityRules = Field(default_factory=CriticalityRules)
     units: Literal["metric", "imperial"] = "metric"
     forbid_emojis: bool = True
     brand_must_appear_in_source_title: bool = False
