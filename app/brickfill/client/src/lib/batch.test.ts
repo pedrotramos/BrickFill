@@ -10,6 +10,8 @@ import {
   rememberBatch,
   forgetBatch,
   releaseLock,
+  batchAvailability,
+  sampleModeState,
   sampleLink,
   samplePhase,
   sampleProgress,
@@ -323,5 +325,87 @@ describe('the server answers, parsed tolerantly', () => {
     });
     expect(parsed).toMatchObject({ eligible: 40, sampleSize: 5, maxSize: 200 });
     expect(parsed.notEligible).toEqual([{ reason: 'CRITICAL_NOT_VERIFIED', count: 3 }]);
+  });
+});
+
+const ready = (roles: string[], capabilities: string[] | undefined, batchEnabled: boolean | undefined) =>
+  ({ state: 'ready', roles, capabilities, batchEnabled }) as const;
+const BATCH_CAPABILITIES = ['catalog.read', 'review.act', 'review.decide', 'review.batch'];
+
+describe('batchAvailability: the feature needs the role, the capability AND the workspace switch; unknown means no', () => {
+  it('is closed while the identity is loading or when it failed, never open', () => {
+    expect(batchAvailability({ state: 'loading' })).toBe('loading');
+    expect(batchAvailability({ state: 'failed' })).toBe('failed');
+  });
+
+  it('a missing capability list or switch is unknown, so closed', () => {
+    expect(batchAvailability(ready(['REVIEWER'], undefined, true))).toBe('failed');
+    expect(batchAvailability(ready(['REVIEWER'], BATCH_CAPABILITIES, undefined))).toBe('feature-off');
+  });
+
+  it('opens for a reviewer or an administrator holding the capability with the switch on', () => {
+    expect(batchAvailability(ready(['REVIEWER'], BATCH_CAPABILITIES, true))).toBe('allowed');
+    expect(batchAvailability(ready(['ADMIN'], BATCH_CAPABILITIES, true))).toBe('allowed');
+  });
+
+  it('the switch off closes it for everyone, an administrator included, and says it is the switch', () => {
+    expect(batchAvailability(ready(['ADMIN'], BATCH_CAPABILITIES, false))).toBe('feature-off');
+    expect(batchAvailability(ready(['REVIEWER'], BATCH_CAPABILITIES.slice(0, 3), false))).toBe('feature-off');
+  });
+
+  it('a requester never has it, with the switch on or off', () => {
+    expect(batchAvailability(ready(['REQUESTER'], ['catalog.read', 'enrich.request'], true))).toBe('no-role');
+    expect(batchAvailability(ready(['REQUESTER'], ['catalog.read', 'enrich.request'], false))).toBe('no-role');
+    expect(batchAvailability(ready([], [], true))).toBe('no-role');
+  });
+
+  it('a reviewer without the capability while the switch is on has no role for it', () => {
+    expect(batchAvailability(ready(['REVIEWER'], ['catalog.read', 'review.act'], true))).toBe('no-role');
+  });
+});
+
+describe('sampleModeState: what a ?batch= address really is', () => {
+  const sample = [item('7'), item('8', 'PASS')];
+  const live = batch({ sample });
+  const input = (over: Partial<Parameters<typeof sampleModeState>[0]> = {}) => ({
+    status: 'ready' as const,
+    errorCode: null,
+    batch: live,
+    ean: '7',
+    ...over,
+  });
+
+  it('is loading while the batch is read', () => {
+    expect(sampleModeState(input({ status: 'loading', batch: null }))).toBe('loading');
+  });
+
+  it('is active only for a product of the sample of an open batch', () => {
+    expect(sampleModeState(input())).toBe('active');
+    expect(sampleModeState(input({ batch: batch({ sample, state: 'BLOCKED' }) }))).toBe('active');
+  });
+
+  it('a batch the server does not know (an old, foreign or made-up id) is not found', () => {
+    expect(sampleModeState(input({ status: 'error', errorCode: 'BATCH_NOT_FOUND', batch: null }))).toBe('not-found');
+    expect(sampleModeState(input({ status: 'error', errorCode: 'INVALID_BATCH', batch: null }))).toBe('not-found');
+  });
+
+  it('a refusal (the feature is off, or the person has no right to it) is unavailable, not an error to retry', () => {
+    expect(sampleModeState(input({ status: 'error', errorCode: 'BATCH_DISABLED', batch: null }))).toBe('unavailable');
+    expect(sampleModeState(input({ status: 'error', errorCode: 'FORBIDDEN', batch: null }))).toBe('unavailable');
+  });
+
+  it('any other failure is an error with Retry', () => {
+    expect(sampleModeState(input({ status: 'error', errorCode: 'BATCH_FAILED', batch: null }))).toBe('error');
+    expect(sampleModeState(input({ status: 'error', errorCode: null, batch: null }))).toBe('error');
+  });
+
+  it('a released or cancelled batch is closed, whatever the product', () => {
+    expect(sampleModeState(input({ batch: batch({ sample, state: 'RELEASED' }) }))).toBe('closed');
+    expect(sampleModeState(input({ batch: batch({ sample, state: 'CANCELLED' }) }))).toBe('closed');
+    expect(sampleModeState(input({ batch: batch({ sample, state: 'CANCELLED' }), ean: '999' }))).toBe('closed');
+  });
+
+  it('a product outside the sample of an open batch is not in the sample', () => {
+    expect(sampleModeState(input({ ean: '999' }))).toBe('not-in-sample');
   });
 });
