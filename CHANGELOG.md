@@ -7,6 +7,17 @@ versions the canonical data contract separately.
 
 ## [Unreleased]
 
+### Added
+
+- **Image API (IMG-5).** `GET /api/products/:ean/images`, `PUT .../images/set` (one atomic save of selection, order, cover and
+  confirmation; `409 IMAGE_SET_STALE`), reject/restore with reason codes, rights (`NOT_CHECKED`/`CLEARED`/`FLAGGED`), uploads
+  (same magic-byte policy and 10 MB cap as evidence; processed by the new `images_job_id` job) and a file route that serves
+  renditions from the path stored in the database (fixed content type, `nosniff`, `CSP: sandbox`, immutable cache). Migration
+  `060_images`. The four image blockers now feed the approval.
+- **`images_*` rules** (min images, max images, thresholds, canvas, rights, ...) in the content profile, the settings screens
+  and `explain`; the images task reads them per product. `IMAGES_REQUIRE_RIGHTS_CLEARED` is gone: set the rule
+  `images_require_rights_cleared` per category instead. New bundle variable `images_job_id` (default `none`: uploads off).
+
 ### Changed
 
 - **Breaking: rules editing is closed until an administrator is configured.** Roles (reviewer, requester, rules

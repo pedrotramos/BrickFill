@@ -54,18 +54,36 @@ export interface IssueFact {
   field: string | null;
 }
 
-/** The image set of a product, when it has one; image tables arrive with the images task (IMG-5). */
+/**
+ * The image set of a product, when it has one (server/images/facts.ts reads it). `selected` counts the publishable
+ * selection; `requireRightsCleared` is the `images.require_rights_cleared` rule of the product's category.
+ */
 export interface ImageFacts {
   confirmed: boolean;
   processing: boolean;
   selected: number;
   minimum: number;
   rightsCleared: boolean;
+  requireRightsCleared: boolean;
+}
+
+/** Reads the image facts of a product; registered once by the image routes, with the database the caller gives. */
+export type ImageFactsProvider = (
+  db: Queryable,
+  schemas: ReviewSchemas,
+  ean: string,
+  run: CurrentRun | undefined
+) => Promise<ImageFacts | undefined>;
+
+let imageFactsProvider: ImageFactsProvider | undefined;
+
+/** Registers (or, with undefined, removes) the provider {@link computeBlockers} asks when no image facts are given. */
+export function registerImageFactsProvider(provider: ImageFactsProvider | undefined): void {
+  imageFactsProvider = provider;
 }
 
 export interface BlockerPolicy {
   requireSecondPerson: boolean;
-  requireRightsCleared: boolean;
 }
 
 export interface BlockerFacts {
@@ -126,7 +144,7 @@ export function blockersOf(facts: BlockerFacts): Blocker[] {
         blocker('IMAGES_BELOW_MINIMUM', 'images', 'set', { selected: images.selected, minimum: images.minimum })
       );
     }
-    if (facts.policy.requireRightsCleared && !images.rightsCleared) {
+    if (images.requireRightsCleared && !images.rightsCleared) {
       found.push(blocker('RIGHTS_NOT_CLEARED', 'images', 'set'));
     }
   }
@@ -149,12 +167,12 @@ const unquoted = (identifier: string) => identifier.replace(/^"|"$/g, '').replac
 /** A rule has verified a value when it has evidence, no validation issue and a confidence of at least this. */
 export const VERIFIED_CONFIDENCE = 0.7;
 
-/** The review policy of a deployment, from its environment: both are off unless set to `true`. */
+/**
+ * The review policy of a deployment, from its environment: off unless set to `true`. Whether image rights must be
+ * cleared is no longer a deployment flag: it is the `images.require_rights_cleared` rule, per category.
+ */
 export function readBlockerPolicy(env: NodeJS.ProcessEnv = process.env): BlockerPolicy {
-  return {
-    requireSecondPerson: env.APPROVAL_REQUIRE_SECOND_PERSON === 'true',
-    requireRightsCleared: env.IMAGES_REQUIRE_RIGHTS_CLEARED === 'true',
-  };
+  return { requireSecondPerson: env.APPROVAL_REQUIRE_SECOND_PERSON === 'true' };
 }
 
 export interface AttributeCriticality {
@@ -347,6 +365,7 @@ export async function computeBlockers(
   options: { approver: string; policy?: BlockerPolicy; images?: ImageFacts | undefined }
 ): Promise<ComputedBlockers> {
   const facts = await readReviewFacts(db, schemas, ean, run);
+  const images = options.images ?? (await imageFactsProvider?.(db, schemas, ean, run));
   const editors = await db.query(
     `SELECT DISTINCT created_by FROM ${schemas.S}.attribute_override WHERE product_ean = $1 AND active = TRUE`,
     [ean]
@@ -355,7 +374,7 @@ export async function computeBlockers(
     hasContent: facts.hasContent,
     attributes: facts.attributes,
     issues: facts.issues,
-    images: options.images,
+    images,
     editedBy: editors.rows.map((row) => String(row.created_by)),
     approver: options.approver,
     policy: options.policy ?? readBlockerPolicy(),
