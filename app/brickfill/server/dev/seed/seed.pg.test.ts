@@ -135,7 +135,9 @@ describe.skipIf(!enabled)('fixture seed on Postgres', () => {
       ['runs', 'applied'],
       ['images', 'already'],
       ['signals', 'already'],
+      ['batch', 'applied'],
     ]);
+    expect(await count(`${schemas.app.sql}.batch_approval`)).toBe(1);
     expect(await count(`${schemas.app.sql}.team_member`)).toBe(3);
     expect(await count(`${schemas.app.sql}.attribute_check`)).toBe(3);
     expect(await count(`${schemas.app.sql}.rule_suggestion`)).toBe(1);

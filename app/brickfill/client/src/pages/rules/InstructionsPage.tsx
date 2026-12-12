@@ -16,18 +16,18 @@ import {
   Textarea,
 } from '@databricks/appkit-ui/react';
 import { AlertCircle, CircleCheck, CircleDot, Lock, RotateCcw, Save, ShieldCheck } from 'lucide-react';
-import { useTranslation } from '../i18n/react';
-import { PageHeader, RefreshButton } from '../components/PageHeader';
-import { ToneBadge } from '../components/StatusBadge';
-import { ApiError, errorText } from '../lib/api-errors';
+import { useTranslation } from '../../i18n/react';
+import { PageHeader, RefreshButton } from '../../components/PageHeader';
+import { ToneBadge } from '../../components/StatusBadge';
+import { ApiError, errorText } from '../../lib/api-errors';
 import {
   loadInstructions,
   restoreInstructions,
   saveInstructions,
   type InstructionVersion,
   type InstructionsState,
-} from '../lib/editors';
-import { formatDate } from '../lib/formatters';
+} from '../../lib/editors';
+import { formatDate } from '../../lib/formatters';
 
 const isConflict = (error: unknown) =>
   error instanceof ApiError && (error.status === 409 || error.code === 'INSTRUCTIONS_VERSION_CONFLICT');
@@ -77,7 +77,9 @@ function VersionRow({
 }
 
 /** The catalog team's additional instructions to the agent, versioned, after the fixed rules of the prompt. */
-export function InstructionsPage() {
+export function InstructionsPage({
+  embedded = false,
+}: { /** Inside the Rules screen, which owns the page title. */ embedded?: boolean } = {}) {
   const { t } = useTranslation();
   const [state, setState] = useState<InstructionsState | null>(null);
   const [draft, setDraft] = useState('');
@@ -134,11 +136,13 @@ export function InstructionsPage() {
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6">
-      <PageHeader
-        actions={<RefreshButton busy={loading} label={t('instructions:reload')} onClick={() => void reload()} />}
-        description={t('instructions:subtitle')}
-        title={t('instructions:title')}
-      />
+      {embedded ? null : (
+        <PageHeader
+          actions={<RefreshButton busy={loading} label={t('instructions:reload')} onClick={() => void reload()} />}
+          description={t('instructions:subtitle')}
+          title={t('instructions:title')}
+        />
+      )}
 
       {conflict ? (
         <Alert variant="destructive">
