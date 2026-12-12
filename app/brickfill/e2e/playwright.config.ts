@@ -17,6 +17,9 @@ const baseURL = `http://127.0.0.1:${PORT}`;
 // The enrichment specs run against a second server of their own (see below): the port next to the first
 const ENRICH_PORT = PORT + 1;
 const enrichURL = `http://127.0.0.1:${ENRICH_PORT}`;
+// and the two workstation specs, which read the most, on a third
+const WORKSTATION_PORT = PORT + 2;
+const workstationURL = `http://127.0.0.1:${WORKSTATION_PORT}`;
 const reuse = process.env.E2E_REUSE_SERVER === '1';
 // Outputs go to app/brickfill/build, which git, Prettier, ESLint and the bundle sync already ignore.
 const OUT = '../build/e2e';
@@ -42,7 +45,16 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'chromium', testIgnore: /enrichment\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
+    {
+      name: 'chromium',
+      testIgnore: /(enrichment|workstation(-polish)?)\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'workstation',
+      testMatch: /workstation(-polish)?\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'], baseURL: workstationURL },
+    },
     {
       name: 'enrichment',
       testMatch: /enrichment\.spec\.ts/,
@@ -50,6 +62,9 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], baseURL: enrichURL },
     },
   ],
+  // Reads are limited to 300 a minute per address (server/security/rate-limit.ts) and the fixture has one address, so
+  // specs that together read more than that failed at random when run in one go (a 429 "Too many requests" on whichever
+  // came last). Each group below has its own server, its own schemas and so its own budget; they run one after another.
   webServer: [
     {
       command: 'npm run dev',
@@ -82,6 +97,21 @@ export default defineConfig({
         LAKEBASE_RESULTS_SCHEMA: 'enrich_e2e_results',
         ENRICHMENT_JOB_ID: '1',
         ENRICHMENT_DISPATCH: 'off',
+      },
+    },
+    {
+      command: 'npm run dev',
+      cwd: '..',
+      url: `${workstationURL}/health`,
+      reuseExistingServer: reuse,
+      timeout: 120_000,
+      env: {
+        BRICKFILL_FIXTURE: '1',
+        BRICKFILL_FIXTURE_RESET: reuse ? '0' : '1',
+        DATABRICKS_APP_PORT: String(WORKSTATION_PORT),
+        LAKEBASE_APP_SCHEMA: 'ws_e2e_app',
+        LAKEBASE_SYNC_SCHEMA: 'ws_e2e_serving',
+        LAKEBASE_RESULTS_SCHEMA: 'ws_e2e_results',
       },
     },
   ],
