@@ -75,7 +75,17 @@ def test_manifest_is_current_and_matches_the_app_contract():
     assert path.read_text(encoding="utf-8") == module.render()
     manifest = json.loads(path.read_text(encoding="utf-8"))
     assert [item["code"] for item in manifest["languages"]] == ["en", "pt-BR", "es"]
-    assert set(manifest) == {"contract_version", "languages", "profiles", "markets", "overrides", "profile_defaults"}
+    assert set(manifest) == {
+        "contract_version",
+        "languages",
+        "profiles",
+        "markets",
+        "overrides",
+        "profile_defaults",
+        "criticality",
+    }
+    assert set(manifest["criticality"]) == set(available_profiles())
+    assert manifest["criticality"]["default"] == load_profile("default").criticality.model_dump()
     assert set(manifest["profile_defaults"]["default"]) == set(manifest["overrides"])
 
 
@@ -89,3 +99,27 @@ def test_every_issue_and_reason_code_is_translated_in_the_app():
         assert set(TEMPLATES) - set(issues) == set(), language
         assert set(REJECTION_REASONS) - set(product["rejection"]) == set(), language
         assert set(APPLICABILITY_REASONS) - set(product["applicability"]) == set(), language
+
+
+def test_default_profile_criticality_uses_the_contract_role_vocabulary():
+    """Design 4.7 words (gtin, dimension, weight, voltage) are carried by the contract: a unit, or the size/model roles."""
+    from brickfill.contract import ATTRIBUTE_ROLES
+
+    rules = load_profile("default").criticality
+    assert rules.critical_when_unit is True
+    assert set(rules.critical_roles) == {"size", "model"}
+    assert "color" in rules.standard_roles
+    assert set(rules.critical_roles) | set(rules.standard_roles) == set(ATTRIBUTE_ROLES)
+    assert not set(rules.critical_roles) & set(rules.standard_roles)
+
+
+def test_criticality_rejects_a_role_outside_the_contract_vocabulary():
+    import pytest
+    from pydantic import ValidationError
+
+    from brickfill.content.models import CriticalityRules
+
+    with pytest.raises(ValidationError):
+        CriticalityRules(critical_roles=["voltage"])
+    with pytest.raises(ValidationError):
+        CriticalityRules(critical_roles=["size"], standard_roles=["size"])

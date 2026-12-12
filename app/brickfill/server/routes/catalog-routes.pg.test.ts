@@ -276,19 +276,25 @@ describe.skipIf(!enabled)('catalog routes on Postgres', () => {
     it('answers 409 REVIEW_STALE when the run is not the current one, and saves nothing', async () => {
       const ean = await product();
       for (const status of ['APPROVED', 'REJECTED']) {
-        const reply = await putReview(ean, { status, runId: 'run-0', basedOnEventId: null });
+        const reply = await putReview(ean, {
+          status,
+          runId: 'run-0',
+          basedOnEventId: null,
+          reasonCode: 'SOURCE_OUTDATED',
+        });
         expect(reply.status).toBe(409);
         expect(reply.body?.code).toBe('REVIEW_STALE');
       }
       expect(await statusOf(ean)).toBeUndefined();
     });
 
-    it('answers 409 REVIEW_STALE when an edit or evidence was saved after the page loaded', async () => {
+    it('answers 409 REVIEW_STALE when an edit or evidence was saved after the page loaded, with the latest event', async () => {
       const ean = await product();
       await override(ean);
       const reply = await putReview(ean, { status: 'APPROVED', runId: 'run-1', basedOnEventId: null });
       expect(reply.status).toBe(409);
       expect(reply.body?.code).toBe('REVIEW_STALE');
+      expect((reply.body?.conflict as { latestEventId: string }).latestEventId).toBe(await lastEvent(ean));
     });
 
     it('answers 409 NOTHING_TO_APPROVE for a failed enrichment, but lets it be rejected', async () => {
@@ -296,24 +302,50 @@ describe.skipIf(!enabled)('catalog routes on Postgres', () => {
       const approve = await putReview(ean, { status: 'APPROVED', runId: 'run-1', basedOnEventId: null });
       expect(approve.status).toBe(409);
       expect(approve.body?.code).toBe('NOTHING_TO_APPROVE');
-      expect((await putReview(ean, { status: 'REJECTED', runId: 'run-1', basedOnEventId: null })).status).toBe(200);
+      expect(
+        (
+          await putReview(ean, {
+            status: 'REJECTED',
+            runId: 'run-1',
+            basedOnEventId: null,
+            reasonCode: 'SOURCE_OUTDATED',
+          })
+        ).status
+      ).toBe(200);
     });
 
-    it('accepts a basedOnEventId as a number or a string, and lets PENDING and IN_REVIEW through without the stale check', async () => {
+    it('accepts a basedOnEventId as a number or a string', async () => {
       const ean = await product();
       await override(ean);
       const last = ((await reviewState(ean)).body as State).lastEventId as string;
       expect((await putReview(ean, { status: 'APPROVED', runId: 'run-1', basedOnEventId: Number(last) })).status).toBe(
         200
       );
-      expect((await putReview(ean, { status: 'IN_REVIEW' })).status).toBe(200);
-      expect((await putReview(ean, { status: 'PENDING', runId: 'run-other', basedOnEventId: '1' })).status).toBe(200);
+      expect((await putReview(ean, { status: 'IN_REVIEW', runId: 'run-1', basedOnEventId: last })).status).toBe(200);
+    });
+
+    it('applies the stale check to PENDING and IN_REVIEW too, and tells the page the latest event', async () => {
+      const ean = await product();
+      await override(ean);
+      for (const status of ['PENDING', 'IN_REVIEW']) {
+        const reply = await putReview(ean, { status, runId: 'run-1', basedOnEventId: null });
+        expect([reply.status, reply.body?.code], status).toEqual([409, 'REVIEW_STALE']);
+        expect((reply.body?.conflict as { latestEventId: string }).latestEventId, status).toBe(await lastEvent(ean));
+      }
+      expect(
+        (await putReview(ean, { status: 'PENDING', runId: 'run-other', basedOnEventId: await lastEvent(ean) })).status
+      ).toBe(409);
     });
 
     it("records the previous status as the audit event's before value", async () => {
       const ean = await product();
-      await putReview(ean, { status: 'IN_REVIEW' });
-      await putReview(ean, { status: 'REJECTED', runId: 'run-1', basedOnEventId: await lastEvent(ean) });
+      await putReview(ean, { status: 'IN_REVIEW', runId: 'run-1', basedOnEventId: null });
+      await putReview(ean, {
+        status: 'REJECTED',
+        runId: 'run-1',
+        basedOnEventId: await lastEvent(ean),
+        reasonCode: 'SOURCE_OUTDATED',
+      });
       const events = await rows(
         `SELECT before_value, after_value FROM ${A}.audit_event WHERE product_ean = $1 ORDER BY id`,
         [ean]
@@ -400,7 +432,7 @@ describe.skipIf(!enabled)('catalog routes on Postgres', () => {
 
     it('does not touch a decision that is not approved', async () => {
       const ean = await product();
-      await putReview(ean, { status: 'REJECTED', runId: 'run-1', basedOnEventId: null });
+      await putReview(ean, { status: 'REJECTED', runId: 'run-1', basedOnEventId: null, reasonCode: 'SOURCE_OUTDATED' });
       await override(ean);
       expect(await statusOf(ean)).toBe('REJECTED');
     });
@@ -498,6 +530,7 @@ describe.skipIf(!enabled)('catalog routes on Postgres', () => {
       const ean = await product();
       const reply = await attach(ean, { ...ai, runId: 'run-0' });
       expect([reply.status, reply.body?.code]).toEqual([409, 'REVIEW_STALE']);
+      expect((reply.body?.conflict as { latestEventId: string | null }).latestEventId).toBeNull();
     });
 
     it('links the evidence to the active edit, whatever run the page sent', async () => {
@@ -547,6 +580,7 @@ describe.skipIf(!enabled)('catalog routes on Postgres', () => {
       const only = String(created.body?.evidence_id);
       const refused = await removeEvidence(ean, only);
       expect([refused.status, refused.body?.code]).toEqual([409, 'LAST_EVIDENCE']);
+      expect((refused.body?.conflict as { latestEventId: string }).latestEventId).toBe(await lastEvent(ean));
       const second = await call(
         'post',
         '/api/products/:ean/attributes/:attributeCode/evidence',
@@ -566,7 +600,7 @@ describe.skipIf(!enabled)('catalog routes on Postgres', () => {
       'put',
       '/api/products/:ean/review',
       { ean },
-      { body: { status: 'IN_REVIEW' }, headers: ANA }
+      { body: { status: 'IN_REVIEW', runId: 'run-1', basedOnEventId: null }, headers: ANA }
     );
     expect(reply.status).toBe(200);
   });
