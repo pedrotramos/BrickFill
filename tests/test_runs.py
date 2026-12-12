@@ -624,6 +624,11 @@ def test_the_migration_applies_when_the_app_role_cannot_create_in_the_job_owned_
 def enrich(monkeypatch):
     for name in ("pyspark", "pyspark.sql", "pyspark.sql.types"):
         monkeypatch.setitem(sys.modules, name, MagicMock())
+    monkeypatch.setitem(
+        sys.modules,
+        "databricks.sdk.runtime",
+        types.SimpleNamespace(dbutils=MagicMock(), spark=MagicMock()),
+    )
     monkeypatch.delitem(sys.modules, "brickfill.enrich", raising=False)
     import brickfill.enrich as module
 
@@ -669,6 +674,7 @@ def _run_one(enrich, agent, tracker):
     seed = types.SimpleNamespace(ean="7891")
     enrich._definitions = lambda *args, **kwargs: []
     enrich.validate_enrichment = lambda *args, **kwargs: []
+    enrich.visual_issues = lambda *args, **kwargs: []
 
     async def go():
         return await enrich._run_one(asyncio.Semaphore(1), agent, "ns", seed, object(), None, tracker)
@@ -685,6 +691,36 @@ def test_the_product_steps_report_their_stages_in_order(enrich):
     assert [event[1] for event in tracker.events if event[0] == "stage"] == ["SEARCH", "WRITE", "VERIFY"]
     usage = next(event[1] for event in tracker.events if event[0] == "usage")
     assert usage["input_tokens"] == 120 and usage["output_tokens"] == 30
+
+
+def test_the_product_steps_follow_the_design_order_when_capture_is_enabled(enrich):
+    trace = types.SimpleNamespace(scraped_urls=[], firecrawl_credits=0, input_tokens=120, output_tokens=30)
+    result = types.SimpleNamespace(research_trace=trace)
+
+    class Capture:
+        def attach(self, outcome):
+            assert outcome is result
+
+        async def focus(self, outcome):
+            assert outcome is result
+
+        def credits_for(self, urls):
+            assert urls == []
+            return 0
+
+    agent = _agent(result)
+    agent.capture_collector = Capture()
+    tracker = RecordingTracker()
+
+    _, outcome, _, error = _run_one(enrich, agent, tracker)
+
+    assert outcome is result and error is None
+    assert [event[1] for event in tracker.events if event[0] == "stage"] == [
+        "SEARCH",
+        "CAPTURE",
+        "WRITE",
+        "VERIFY",
+    ]
 
 
 def test_a_cancel_between_stages_stops_the_product_without_calling_the_agent_again(enrich):
