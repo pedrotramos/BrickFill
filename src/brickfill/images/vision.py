@@ -21,7 +21,8 @@ for display only: nothing downstream reads it (``select.py`` never touches it).
 The capability check is enforced, not advisory: :func:`check_vision_model` makes one tiny request shaped like the
 real ones and returns a :class:`CheckedModel`; :func:`score_images` accepts nothing else, so the paid call cannot
 happen for a client and endpoint that did not pass the check in this process. The top level of the answer is closed
-too: anything but exactly ``{"images": [...]}`` fails every image of the batch (in both parse modes).
+too: anything but exactly ``{"images": [...]}`` fails every image of the batch (in both parse modes), and so does a
+key repeated inside any object of the answer (decoded with a duplicate-rejecting hook, never last-value-wins).
 
 This module imports no Firecrawl, agent or network client: the caller passes the client (anything with
 ``chat.completions.create``), so tests use a stub.
@@ -424,6 +425,33 @@ def _usage(response: Any, images: int) -> VisionUsage:
     )
 
 
+class DuplicateKeyError(ValueError):
+    """The answer repeats a key inside one JSON object: malformed, so the whole batch fails (never last-wins)."""
+
+
+def _unique_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    document: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in document:
+            raise DuplicateKeyError("duplicate key in the answer")
+        document[key] = value
+    return document
+
+
+# The only decoder used on model output (strict, tolerant and the repair turn alike): a key repeated in any object, at
+# any depth, is a parse failure instead of json's silent last-value-wins.
+_DECODER = json.JSONDecoder(object_pairs_hook=_unique_pairs)
+
+
+def _decode_strict(text: str) -> Any:
+    """Exactly one JSON document (json.loads semantics: surrounding whitespace only), duplicate keys rejected."""
+    value = text.strip()
+    document, end = _DECODER.raw_decode(value)
+    if end != len(value):
+        raise ValueError("extra data after the JSON document")
+    return document
+
+
 def _extract_json(text: str) -> Any:
     """The first JSON object of a free-text answer (as ``agent._extract_json``: fences and trailing notes are fine)."""
     value = text.strip()
@@ -432,12 +460,12 @@ def _extract_json(text: str) -> Any:
     start = value.find("{")
     if start < 0:
         raise ValueError("no JSON object in the answer")
-    document, _end = json.JSONDecoder().raw_decode(value[start:])
+    document, _end = _DECODER.raw_decode(value[start:])
     return document
 
 
 def _parse_document(text: str, mode: str) -> Any:
-    return json.loads(text) if mode == PARSE_STRICT else _extract_json(text)
+    return _decode_strict(text) if mode == PARSE_STRICT else _extract_json(text)
 
 
 class ResponseRejected(ValueError):
