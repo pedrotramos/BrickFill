@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ApiError } from './api-errors';
 import { ConflictError, createApiClient } from './api/client';
+import { emitBatchRefusal } from './batch-access';
 import {
   BatchSchema,
   EligibilitySchema,
@@ -35,6 +36,8 @@ function client(options: CallOptions) {
   const send = options.fetchImpl ?? ((input: string, init?: RequestInit) => fetch(input, init));
   const api = createApiClient(async (input, init) => {
     const response = await send(input, init);
+    // a refusal may mean the switch or the role changed: whoever shows the screen reads the access again
+    emitBatchRefusal(response.status);
     if (response.status === 409) {
       const body: unknown = await response
         .clone()

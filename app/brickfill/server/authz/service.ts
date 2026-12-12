@@ -40,6 +40,8 @@ export interface Authz {
   rulesEditingClosed(): Promise<boolean>;
   /** The workspace switch of guarded batch approval (`batch.enabled`), for `/api/me`: the screens hide the feature while it is off. */
   batchEnabled?(): boolean;
+  /** The same switch read now (not the remembered value): `/api/me` and the batch guard answer from it. */
+  batchEnabledNow?(): Promise<boolean>;
   invalidate(): void;
   /** Inserts the members the deployment variables name; never overwrites a row. */
   bootstrap(): Promise<void>;
@@ -54,6 +56,8 @@ export interface AuthzOptions {
   ttlMs?: number;
   /** `batch.enabled` (BE-11): gives reviewers `review.batch`. */
   batchEnabled?: () => boolean;
+  /** Reads `batch.enabled` now. */
+  batchEnabledNow?: () => Promise<boolean>;
 }
 
 interface Snapshot {
@@ -144,6 +148,10 @@ export function createAuthz(options: AuthzOptions): Authz {
 
     batchEnabled() {
       return options.batchEnabled?.() ?? false;
+    },
+
+    async batchEnabledNow() {
+      return options.batchEnabledNow ? options.batchEnabledNow() : (options.batchEnabled?.() ?? false);
     },
 
     invalidate() {

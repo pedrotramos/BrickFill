@@ -2,7 +2,8 @@ import type { Request, RequestHandler, Response } from 'express';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { readAppSchema } from '../app-config';
-import { requireCapability } from '../authz';
+import { getAuthz, requireCapability } from '../authz';
+import { capabilitiesFor } from '../authz/capabilities';
 import { type BlockerPolicy, readBlockerPolicy } from '../blockers';
 import { BATCH_ERRORS, type BatchErrorCode, sendBatchError } from '../batch/errors';
 import { createBatchFlag } from '../batch/enabled';
@@ -18,7 +19,7 @@ import {
   recordVerdict,
   releaseBatch,
 } from '../batch/service';
-import { sendError } from '../http-errors';
+import { ERROR_MESSAGES, sendError } from '../http-errors';
 import { reviewer } from '../identity';
 import { loadLakebaseQueries, readLakebaseSchema, readResultsSchema } from '../lakebase-queries';
 import { ProductEan } from '../manual-evidence';
@@ -29,7 +30,8 @@ import { type AppKitWithLakebase, REJECT_REASONS } from './review-common';
 /**
  * Guarded batch approval (design 4.8). The only place a list of products is approved, and the list is never the
  * client's: it names a category, the server picks the eligible products and draws the sample. Every route needs the
- * `review.batch` capability and the workspace setting `batch.enabled`.
+ * workspace setting `batch.enabled` (checked first: 403 BATCH_DISABLED to everyone while it is off) and the
+ * `review.batch` capability.
  */
 
 const CategoryId = z.string().min(1).max(200);
@@ -83,11 +85,35 @@ export function setupBatchRoutes(
   // read at every request: turning the setting off takes effect at once, for everyone
   const flag = createBatchFlag(appkit.lakebase, S, { ttlMs: 0 });
   const mayBatch = requireCapability('review.batch');
-  const switchedOn: RequestHandler = async (_req, res, next) => {
-    if (await flag.refresh()) return next();
-    sendBatchError(res, 403, 'BATCH_DISABLED');
+  /**
+   * The one guard of every batch route, in this order: an identity (401), then the workspace switch (403
+   * BATCH_DISABLED to every identified person while it is off, whatever their role and however old the role cache),
+   * then the capability (403 FORBIDDEN), derived from the person's roles with the switch known to be on, so the
+   * role service's cached capability list (which may still reflect the switch as it was) never decides. So the answer
+   * to a person never depends on their role or on cache timing. It stays a capability guard (`review.batch`) for the
+   * route-table pins.
+   */
+  const gate: RequestHandler = async (req, res, next) => {
+    const user = reviewer(req);
+    if (!user) return sendError(res, 401, 'UNIDENTIFIED_USER');
+    if (!(await flag.refresh())) return sendBatchError(res, 403, 'BATCH_DISABLED');
+    let allowed = false;
+    try {
+      const service = getAuthz();
+      if (!service) throw new Error('the authorization service is not installed');
+      const access = await service.access(user.email);
+      allowed = access.active && capabilitiesFor(access.roles, { batchEnabled: true }).includes(mayBatch.capability);
+    } catch (error) {
+      console.error('[authz] role lookup failed', (error as Error).message);
+      return sendError(res, 503, 'AUTHZ_UNAVAILABLE');
+    }
+    if (!allowed)
+      return res
+        .status(403)
+        .json({ code: 'FORBIDDEN', error: ERROR_MESSAGES.FORBIDDEN, capability: mayBatch.capability });
+    next();
   };
-  const guards = [mayBatch, switchedOn];
+  const guards = [Object.assign(gate, { capability: mayBatch.capability })];
 
   const fail = (res: Response, error: unknown, what: string) => {
     console.error(`Batch approval: ${what} failed`, error);

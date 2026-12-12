@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import pg from 'pg';
@@ -29,6 +29,7 @@ const RITA = as('rita@x.com', 'u-rita');
 const BIA = as('bia@x.com', 'u-bia');
 const ANA = as('ana@x.com', 'u-ana');
 const REQUESTER = as('req@x.com', 'u-req');
+const EDITOR = as('rex@x.com', 'u-rex');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 interface SampleItem {
@@ -297,7 +298,7 @@ describe.skipIf(!enabled)('guarded batch approval on Postgres', () => {
     await pool.query(
       `INSERT INTO ${A}.team_member (email, roles, updated_by) VALUES
          ('rita@x.com', '{REVIEWER}', 't'), ('bia@x.com', '{REVIEWER}', 't'), ('req@x.com', '{REQUESTER}', 't'),
-         ('ana@x.com', '{ADMIN}', 't')
+         ('ana@x.com', '{ADMIN}', 't'), ('rex@x.com', '{RULES_EDITOR}', 't')
        ON CONFLICT (email) DO NOTHING`
     );
     await setBatchSetting(true);
@@ -374,16 +375,56 @@ describe.skipIf(!enabled)('guarded batch approval on Postgres', () => {
       }
     });
 
-    it('needs the review.batch capability: a reviewer only while the setting is on, an administrator always', async () => {
-      batchEnabledFlag = false;
+    it('needs the review.batch capability: a reviewer or an administrator while the switch is on, whatever the role cache believes', async () => {
+      batchEnabledFlag = false; // the role service's remembered switch is stale: the answer must not depend on it
       try {
-        expect((await eligibility(newCategory(), RITA)).status).toBe(403);
-        expect((await eligibility(newCategory(), RITA)).body?.code).toBe('FORBIDDEN');
+        expect((await eligibility(newCategory(), RITA)).status).toBe(200);
         expect((await eligibility(newCategory(), ANA)).status).toBe(200);
       } finally {
         batchEnabledFlag = true;
       }
       expect((await eligibility(newCategory(), RITA)).status).toBe(200);
+    });
+
+    it('the switch comes first: with it off every identified person gets 403 BATCH_DISABLED, whatever their role and however stale the role cache', async () => {
+      const everyone = [RITA, REQUESTER, ANA, EDITOR];
+      for (const believesEnabled of [true, false]) {
+        batchEnabledFlag = believesEnabled; // what the (cached) role service thinks the switch is
+        await setBatchSetting(false);
+        try {
+          for (const headers of everyone) {
+            for (const reply of [
+              await eligibility(newCategory(), headers),
+              await create(newCategory(), headers),
+              await read(randomUUID(), headers),
+              await cancel(randomUUID(), headers),
+            ]) {
+              expect(reply.status, JSON.stringify(headers)).toBe(403);
+              expect(reply.body?.code, JSON.stringify(headers)).toBe('BATCH_DISABLED');
+            }
+          }
+          expect((await eligibility('c', {})).status).toBe(401); // no identity: 401, switch or not
+        } finally {
+          await setBatchSetting(true);
+          batchEnabledFlag = true;
+        }
+      }
+    });
+
+    it('with the switch on: a reviewer and an administrator are in; a requester and a rules editor get 403 FORBIDDEN, on a stale role cache too', async () => {
+      for (const believesEnabled of [true, false]) {
+        batchEnabledFlag = believesEnabled;
+        try {
+          for (const headers of [RITA, ANA]) expect((await eligibility(newCategory(), headers)).status).toBe(200);
+          for (const headers of [REQUESTER, EDITOR]) {
+            const refused = await eligibility(newCategory(), headers);
+            expect(refused.status).toBe(403);
+            expect(refused.body?.code).toBe('FORBIDDEN');
+          }
+        } finally {
+          batchEnabledFlag = true;
+        }
+      }
     });
 
     it('answers 401 without a signed-in user and 403 to a requester, on every route', async () => {

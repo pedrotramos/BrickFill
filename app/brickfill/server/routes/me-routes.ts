@@ -1,6 +1,7 @@
 import type { Application } from 'express';
 import { readAppSchema, readTimezone } from '../app-config';
 import type { Authz } from '../authz';
+import { capabilitiesFor } from '../authz/capabilities';
 import { budgetView, productsToday, recordBudgetAlert } from '../authz/usage';
 import { sendError } from '../http-errors';
 import { reviewer } from '../identity';
@@ -38,6 +39,8 @@ export function setupMeRoutes(appkit: AppKitWithLakebase, authz: Authz, options:
           authz.limits(),
           authz.rulesEditingClosed(),
         ]);
+        // the workspace switch is read now, and the batch capability follows it: a person never sees it stale
+        const batchEnabled = (await authz.batchEnabledNow?.()) ?? authz.batchEnabled?.() ?? false;
         const when = now();
         const [usedToday, budget] = await Promise.all([
           productsToday(appkit.lakebase, S, user.email, timezone, when),
@@ -49,7 +52,7 @@ export function setupMeRoutes(appkit: AppKitWithLakebase, authz: Authz, options:
         res.json({
           email: user.email,
           roles: access.roles,
-          capabilities: access.capabilities,
+          capabilities: capabilitiesFor(access.roles, { batchEnabled }),
           limits: { dailyProducts: access.dailyProductLimit ?? limits.defaultDailyProductLimit, usedToday },
           budget: {
             monthly: budget.monthly,
@@ -57,7 +60,7 @@ export function setupMeRoutes(appkit: AppKitWithLakebase, authz: Authz, options:
             alertPercent: budget.alertPercent,
             alert: budget.alert,
           },
-          setup: { rulesEditingClosed: closed, batchEnabled: authz.batchEnabled?.() ?? false },
+          setup: { rulesEditingClosed: closed, batchEnabled },
         });
       } catch (error) {
         console.error('[me] failed', (error as Error).message);
