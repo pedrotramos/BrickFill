@@ -1112,6 +1112,259 @@ describe.skipIf(!enabled)('enrichment plan, queue API, dispatcher, reconciler an
     });
   });
 
+  describe('a plan goes stale when anything the receipt shows or the job will use changes', () => {
+    const touch: [string, () => Promise<unknown>][] = [
+      [
+        'a new active instruction version',
+        async () => {
+          await pool.query(`UPDATE ${A}.agent_instruction_version SET active = FALSE WHERE active`);
+          await pool.query(
+            `INSERT INTO ${A}.agent_instruction_version (body, active, created_by, created_by_id) VALUES ('newer', TRUE, 'm', 'm')`
+          );
+        },
+      ],
+      [
+        'a template revision of a product of the plan',
+        () => pool.query(`UPDATE ${A}.category_template SET revision = revision + 1 WHERE id = 'cat-a'`),
+      ],
+      [
+        'a new template that now matches a product of the plan',
+        () =>
+          pool.query(
+            `INSERT INTO ${A}.category_template (id, name, match, revision, updated_by, updated_by_id)
+             VALUES ('cat-b', 'Cat B', '{"category_ids":["c1"],"subcategory_ids":["s1"]}', 1, 'm', 'm')`
+          ),
+      ],
+      [
+        'the workspace settings',
+        () =>
+          pool.query(
+            `INSERT INTO ${A}.app_settings (id, content_language, updated_by, updated_by_id) VALUES (1, 'pt-BR', 'm', 'm')
+             ON CONFLICT (id) DO UPDATE SET version = ${A}.app_settings.version + 1`
+          ),
+      ],
+      [
+        'the settings of a category',
+        () =>
+          pool.query(
+            `INSERT INTO ${A}.category_settings (scope, scope_id, updated_by, updated_by_id) VALUES ('category', 'c1', 'm', 'm')
+             ON CONFLICT (scope, scope_id) DO UPDATE SET version = ${A}.category_settings.version + 1`
+          ),
+      ],
+      [
+        'a criticality override',
+        () =>
+          pool.query(
+            `INSERT INTO ${A}.attribute_criticality_override (subcategory_id, attribute_id, criticality, updated_by)
+             VALUES ('s1', 'a1', 'CRITICAL', 'm') ON CONFLICT (subcategory_id, attribute_id) DO UPDATE SET revision = ${A}.attribute_criticality_override.revision + 1`
+          ),
+      ],
+      [
+        'a requirement override',
+        () =>
+          pool.query(
+            `INSERT INTO ${A}.attribute_requirement_override (subcategory_id, attribute_id, required, updated_by, updated_by_id)
+             VALUES ('s1', 'a1', TRUE, 'm', 'm') ON CONFLICT (subcategory_id, attribute_id) DO UPDATE SET revision = ${A}.attribute_requirement_override.revision + 1`
+          ),
+      ],
+    ];
+
+    beforeEach(async () => {
+      await pool.query(`DELETE FROM ${A}.category_template`);
+      await pool.query(`DELETE FROM ${A}.agent_instruction_version`);
+      await pool.query(`DELETE FROM ${A}.category_settings`);
+      await pool.query(`DELETE FROM ${A}.attribute_criticality_override`);
+      await pool.query(`DELETE FROM ${A}.attribute_requirement_override`);
+      await pool.query(
+        `INSERT INTO ${A}.agent_instruction_version (body, active, created_by, created_by_id) VALUES ('first', TRUE, 'm', 'm')`
+      );
+      await pool.query(
+        `INSERT INTO ${A}.category_template (id, name, match, revision, updated_by, updated_by_id)
+         VALUES ('cat-a', 'Cat A', '{"category_ids":["c1"]}', 4, 'm', 'm')`
+      );
+    });
+
+    it.each(touch)('%s makes the plan stale (409 PLAN_STALE), and nothing is written', async (_name, change) => {
+      const planned = await plan(RUI, { eans: [NEW1, NEW2] });
+      await change();
+      const reply = await confirm(RUI, planned.body!.planId as string);
+      expect(reply.status).toBe(409);
+      expect(reply.body).toMatchObject({ code: 'PLAN_STALE' });
+      expect((await rows(`SELECT count(*)::int AS n FROM ${A}.work_item`))[0]!.n).toBe(0);
+      // asking again shows the new rules and confirms
+      const again = await plan(RUI, { eans: [NEW1, NEW2] });
+      expect((await confirm(RUI, again.body!.planId as string)).status).toBe(202);
+    });
+
+    it('noise does not: a title, somebody else’s request for another product, a template of another category', async () => {
+      const planned = await plan(RUI, { eans: [NEW1, NEW2] });
+      await pool.query(`UPDATE ${V}.products SET title = 'Renamed' WHERE gtin::text = $1`, [NEW1]);
+      await enqueue([E(21)], ANA);
+      await pool.query(
+        `INSERT INTO ${A}.category_template (id, name, match, revision, updated_by, updated_by_id)
+         VALUES ('cat-z', 'Cat Z', '{"category_ids":["c9"]}', 1, 'm', 'm')`
+      );
+      expect((await confirm(RUI, planned.body!.planId as string)).status).toBe(202);
+    });
+  });
+
+  describe('an idempotency key belongs to one payload', () => {
+    const KEY = idem('payload-key');
+
+    it('the same key with another plan is 409 IDEMPOTENCY_KEY_REUSED and replays nothing', async () => {
+      const first = await plan(RUI, { eans: [NEW1] });
+      const second = await plan(RUI, { eans: [NEW2] });
+      const made = await post('/api/enrichment/requests', RUI, {
+        planId: first.body!.planId,
+        idempotencyKey: KEY,
+        collectImages: true,
+      });
+      expect(made.status).toBe(202);
+      const other = await post('/api/enrichment/requests', RUI, {
+        planId: second.body!.planId,
+        idempotencyKey: KEY,
+        collectImages: true,
+      });
+      expect(other.status).toBe(409);
+      expect(other.body).toMatchObject({ code: 'IDEMPOTENCY_KEY_REUSED' });
+      expect((await rows(`SELECT count(*)::int AS n FROM ${A}.enrichment_request`))[0]!.n).toBe(1);
+      expect((await rows(`SELECT ean FROM ${A}.work_item`)).map((r) => r.ean)).toEqual([NEW1]);
+    });
+
+    it('the same key with another collectImages is refused, with the same payload it replays (200, the original)', async () => {
+      const planned = await plan(RUI, { eans: [NEW1, NEW2] });
+      const body = { planId: planned.body!.planId, idempotencyKey: KEY, collectImages: true };
+      const made = await post('/api/enrichment/requests', RUI, body);
+      const flipped = await post('/api/enrichment/requests', RUI, { ...body, collectImages: false });
+      expect(flipped.status).toBe(409);
+      expect(flipped.body).toMatchObject({ code: 'IDEMPOTENCY_KEY_REUSED' });
+      const same = await post('/api/enrichment/requests', RUI, body);
+      expect(same.status).toBe(200);
+      expect(same.body).toMatchObject({ requestId: made.body!.requestId, replayed: true, collectImages: true });
+    });
+
+    it('a plan that is not the one of the key (unknown id) is refused, not replayed', async () => {
+      const planned = await plan(RUI, { eans: [NEW1] });
+      await post('/api/enrichment/requests', RUI, { planId: planned.body!.planId, idempotencyKey: KEY });
+      const stranger = await post('/api/enrichment/requests', RUI, {
+        planId: '00000000-0000-4000-8000-000000000000',
+        idempotencyKey: KEY,
+      });
+      expect(stranger.status).toBe(409);
+      expect(stranger.body).toMatchObject({ code: 'IDEMPOTENCY_KEY_REUSED' });
+    });
+
+    it('stores a hash of the canonical payload with the request', async () => {
+      const planned = await plan(RUI, { eans: [NEW2, NEW1] });
+      await post('/api/enrichment/requests', RUI, { planId: planned.body!.planId, idempotencyKey: KEY });
+      const row = (await rows(`SELECT payload_hash FROM ${A}.enrichment_request`))[0]!;
+      expect(row.payload_hash).toMatch(/^[0-9a-f]{64}$/);
+    });
+
+    it('two simultaneous confirmations with the same key and different payloads: one request, one 409', async () => {
+      const first = await plan(RUI, { eans: [NEW1] });
+      const second = await plan(RUI, { eans: [NEW2] });
+      const replies = await Promise.all(
+        [first, second].map((planned) =>
+          post('/api/enrichment/requests', RUI, { planId: planned.body!.planId, idempotencyKey: KEY })
+        )
+      );
+      expect(replies.map((r) => r.status).sort()).toEqual([202, 409]);
+      expect((await rows(`SELECT count(*)::int AS n FROM ${A}.enrichment_request`))[0]!.n).toBe(1);
+    });
+  });
+
+  describe('cancel against the job claiming items', () => {
+    /** The job's claim (src/brickfill/runs.py, RunStore.claim), as the job sends it. */
+    const claim = (client: { query: pg.Pool['query'] }, jobRunId: number, limit = 100) =>
+      client.query(
+        `WITH picked AS (
+           SELECT id FROM ${A}.work_item WHERE state = 'QUEUED' AND NOT cancel_requested
+           ORDER BY priority DESC, created_at, id LIMIT $1 FOR UPDATE SKIP LOCKED
+         )
+         UPDATE ${A}.work_item w SET state = 'CLAIMED', job_run_id = $2, run_id = 'r', attempt = w.attempt + 1,
+           started_at = now(), stage_at = now() FROM picked WHERE w.id = picked.id RETURNING w.id`,
+        [limit, jobRunId]
+      );
+    const cancelRun = (id: number | string) =>
+      callWith('post', '/api/runs/:id/cancel', { id: String(id) }, RUI, { reason: 'race' });
+
+    it('a claim that commits while the cancel is waiting still ends with cancel_requested (deterministic interleaving)', async () => {
+      const r = await request('rui@x.com');
+      const queued = await item(r, E(21), 'QUEUED', { reserved_credits: 8 });
+      const job = await pool.connect();
+      try {
+        await job.query('BEGIN');
+        await claim(job, 6100); // claimed, not yet committed: the cancel cannot see it
+        const cancelling = cancelRun(r);
+        // wait until the cancel is blocked on the row the job holds
+        for (let i = 0; i < 100; i += 1) {
+          const waiting = await rows(
+            `SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND state = 'active'`
+          );
+          if (waiting.length > 0) break;
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        await job.query('COMMIT');
+        const reply = await cancelling;
+        expect(reply.status).toBe(200);
+        expect(reply.body).toMatchObject({ cancelled: 0, stopping: 1 });
+      } finally {
+        job.release();
+      }
+      const after = (await rows(`SELECT state, cancel_requested FROM ${A}.work_item WHERE id = $1`, [queued]))[0]!;
+      expect(after).toMatchObject({ state: 'CLAIMED', cancel_requested: true });
+    });
+
+    it('an item cancelled before the claim cannot be claimed after it', async () => {
+      const r = await request('rui@x.com');
+      await item(r, E(21), 'QUEUED', { reserved_credits: 8 });
+      await cancelRun(r);
+      expect((await claim(pool, 6101)).rows).toEqual([]);
+    });
+
+    it('a cancel that holds the rows makes the claim skip them, and they end CANCELLED', async () => {
+      const r = await request('rui@x.com');
+      const queued = await item(r, E(21), 'QUEUED', { reserved_credits: 8 });
+      const holder = await pool.connect();
+      try {
+        await holder.query('BEGIN');
+        await holder.query(`SELECT id FROM ${A}.work_item WHERE request_id = $1 FOR UPDATE`, [r]);
+        expect((await claim(pool, 6102)).rows).toEqual([]); // SKIP LOCKED: not taken while the cancel holds it
+        await holder.query(`UPDATE ${A}.work_item SET state = 'CANCELLED', reserved_credits = 0 WHERE id = $1`, [
+          queued,
+        ]);
+        await holder.query('COMMIT');
+      } finally {
+        holder.release();
+      }
+      expect((await claim(pool, 6103)).rows).toEqual([]);
+    });
+
+    it('200 random interleavings of cancel and claim: every item ends cancelled, or claimed with the flag set', async () => {
+      const pause = (max: number) => new Promise((resolve) => setTimeout(resolve, Math.floor(Math.random() * max)));
+      for (let n = 0; n < 200; n += 1) {
+        const r = await request('rui@x.com');
+        const ids = [
+          await item(r, String(7890000100000 + n * 2), 'QUEUED', { reserved_credits: 8 }),
+          await item(r, String(7890000100001 + n * 2), 'QUEUED', { reserved_credits: 8 }),
+        ];
+        const [cancelled] = await Promise.all([
+          pause(6).then(() => cancelRun(r)),
+          pause(6).then(() => claim(pool, 6200 + n, 1 + (n % 2))),
+        ]);
+        expect(cancelled.status).toBe(200);
+        const after = await rows(`SELECT state, cancel_requested FROM ${A}.work_item WHERE id = ANY($1)`, [ids]);
+        for (const row of after) {
+          const ok = row.state === 'CANCELLED' || (row.state === 'CLAIMED' && row.cancel_requested === true);
+          expect(ok, `interleaving ${n}: ${JSON.stringify(after)}`).toBe(true);
+        }
+        // both items were open when the cancel ran: each was counted once, as cancelled or as stopping
+        expect(Number(cancelled.body!.cancelled) + Number(cancelled.body!.stopping), `interleaving ${n}`).toBe(2);
+      }
+    });
+  });
+
   describe('event log at start-up', () => {
     const createRunEvent = () =>
       pool.query(

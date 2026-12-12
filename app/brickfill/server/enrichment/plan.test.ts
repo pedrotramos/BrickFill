@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { FALLBACK_PER_PRODUCT, buildPlan, diffPlans, fingerprint, type PlanContext, type ProductFact } from './plan';
+import {
+  FALLBACK_PER_PRODUCT,
+  buildPlan,
+  diffPlans,
+  fingerprint,
+  type FingerprintInputs,
+  type PlanContext,
+  type ProductFact,
+} from './plan';
 
 /** The plan is pure: facts in, plan out. The SQL that gathers the facts is tested against Postgres (queue.pg.test.ts). */
 
@@ -208,5 +216,65 @@ describe('fingerprint and diff: what makes a plan stale', () => {
     );
     expect(diffPlans(base(), later)).toEqual([{ ean: '1', from: 'WILL_RUN', to: 'ALREADY_OPEN' }]);
     expect(diffPlans(base(), base())).toEqual([]);
+  });
+});
+
+describe('fingerprint: everything the receipt shows or the job will use', () => {
+  const products = () => [product('1'), product('2', { workflowState: 'APPROVED' })];
+  const inputs = (extra: Partial<FingerprintInputs> = {}): FingerprintInputs => ({
+    eans: ['2', '1'],
+    collectDefault: true,
+    rules: { instructionsVersion: 3, templates: [{ templateId: 'cat-a', templateRevision: 4, products: 2 }] },
+    stamp: 'settings:1|category:0|requirements:0|criticality:0',
+    ...extra,
+  });
+  const base = () => fingerprint(buildPlan(context(products())), inputs());
+
+  it('is stable for the same plan and inputs', () => {
+    expect(base()).toBe(base());
+  });
+
+  it.each([
+    ['the instruction version', inputs({ rules: { instructionsVersion: 4, templates: inputs().rules.templates } })],
+    [
+      'a template revision',
+      inputs({
+        rules: { instructionsVersion: 3, templates: [{ templateId: 'cat-a', templateRevision: 5, products: 2 }] },
+      }),
+    ],
+    [
+      'the template a product matches',
+      inputs({
+        rules: { instructionsVersion: 3, templates: [{ templateId: 'cat-b', templateRevision: 4, products: 2 }] },
+      }),
+    ],
+    [
+      'the settings, category and criticality stamp',
+      inputs({ stamp: 'settings:2|category:0|requirements:0|criticality:0' }),
+    ],
+    ['whether images are collected by default', inputs({ collectDefault: false })],
+    ['the set of products', inputs({ eans: ['1', '2', '3'] })],
+  ])('changes with %s', (_name, changed) => {
+    expect(fingerprint(buildPlan(context(products())), changed)).not.toBe(base());
+  });
+
+  it.each([
+    ['the daily limit', context(products(), { user: { used: 0, limit: 50 } })],
+    ['the monthly budget', context(products(), { budget: { monthly: 100_000, used: 0 } })],
+    ['the concurrency (the minutes shown)', context(products(), { concurrency: 1 })],
+    [
+      'the history behind the estimate',
+      context(products(), { history: { sampleSize: 9, min: 5, median: 8, max: 12 } }),
+    ],
+  ])('changes with %s', (_name, changed) => {
+    expect(fingerprint(buildPlan(changed), inputs())).not.toBe(base());
+  });
+
+  it('does not change with noise: the order of the products, titles, or how much anybody used so far', () => {
+    const noisy = context([product('2', { workflowState: 'APPROVED', title: 'x' }), product('1', { title: 'y' })], {
+      user: { used: 3, limit: null },
+      budget: { monthly: null, used: 700 },
+    });
+    expect(fingerprint(buildPlan(noisy), inputs({ eans: ['1', '2'] }))).toBe(base());
   });
 });
