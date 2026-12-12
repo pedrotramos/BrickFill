@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { blockersOf, type BlockerFacts } from './blockers';
+import {
+  blockersOf,
+  computeBlockers,
+  readBlockerPolicy,
+  registerImageFactsProvider,
+  type BlockerFacts,
+  type ImageFacts,
+} from './blockers';
 
 const facts = (patch: Partial<BlockerFacts> = {}): BlockerFacts => ({
   hasContent: true,
@@ -8,7 +15,7 @@ const facts = (patch: Partial<BlockerFacts> = {}): BlockerFacts => ({
   images: undefined,
   editedBy: [],
   approver: 'rita@x.com',
-  policy: { requireSecondPerson: false, requireRightsCleared: false },
+  policy: { requireSecondPerson: false },
   ...patch,
 });
 const attribute = (patch: Record<string, unknown> = {}) => ({
@@ -92,22 +99,41 @@ describe('blockersOf (what stops an approval, one pure function over the facts)'
     ]);
   });
 
-  it('image blockers only when the product has an image set; rights only when the policy asks', () => {
-    const images = { confirmed: false, processing: true, selected: 1, minimum: 3, rightsCleared: false };
+  it("image blockers only when the product has an image set; rights only when the set's rules ask", () => {
+    const images: ImageFacts = {
+      confirmed: false,
+      processing: true,
+      selected: 1,
+      minimum: 3,
+      rightsCleared: false,
+      requireRightsCleared: false,
+    };
     expect(blockersOf(facts()).map((b) => b.code)).toEqual([]);
     expect(blockersOf(facts({ images })).map((b) => b.code)).toEqual([
       'IMAGES_NOT_CONFIRMED',
       'IMAGE_PROCESSING',
       'IMAGES_BELOW_MINIMUM',
     ]);
-    const strict = { requireSecondPerson: false, requireRightsCleared: true };
-    expect(blockersOf(facts({ images, policy: strict })).map((b) => b.code)).toContain('RIGHTS_NOT_CLEARED');
+    const strict = { ...images, requireRightsCleared: true };
+    expect(blockersOf(facts({ images: strict })).map((b) => b.code)).toContain('RIGHTS_NOT_CLEARED');
+    expect(blockersOf(facts({ images: { ...strict, rightsCleared: true } })).map((b) => b.code)).not.toContain(
+      'RIGHTS_NOT_CLEARED'
+    );
+  });
+
+  it('the policy of a deployment no longer carries the rights flag: the images.* rules own it', () => {
+    expect(readBlockerPolicy({ IMAGES_REQUIRE_RIGHTS_CLEARED: 'true' } as never)).toEqual({
+      requireSecondPerson: false,
+    });
+    expect(readBlockerPolicy({ APPROVAL_REQUIRE_SECOND_PERSON: 'true' } as never)).toEqual({
+      requireSecondPerson: true,
+    });
   });
 
   it('SAME_PERSON_EDIT only when the policy asks and the approver wrote an edit of the product', () => {
     const own = facts({ editedBy: ['rita@x.com'] });
     expect(blockersOf(own)).toEqual([]);
-    const strict = { requireSecondPerson: true, requireRightsCleared: false };
+    const strict = { requireSecondPerson: true };
     expect(blockersOf({ ...own, policy: strict }).map((b) => b.code)).toEqual(['SAME_PERSON_EDIT']);
     expect(blockersOf({ ...own, editedBy: ['bia@x.com'], policy: strict })).toEqual([]);
   });
@@ -127,5 +153,71 @@ describe('blockersOf (what stops an approval, one pure function over the facts)'
       'REQUIRED_MISSING:b',
       'VALIDATION_ERROR:title',
     ]);
+  });
+});
+
+describe('the image facts provider (registered by the image routes)', () => {
+  const noRows = async () => ({ rows: [] as Record<string, unknown>[] });
+  const db = { query: noRows };
+  const schemas = { S: '"app"', results: '"res"' };
+  const images: ImageFacts = {
+    confirmed: false,
+    processing: false,
+    selected: 0,
+    minimum: 1,
+    rightsCleared: true,
+    requireRightsCleared: false,
+  };
+
+  it('feeds computeBlockers when the caller passes no image facts', async () => {
+    registerImageFactsProvider(async () => images);
+    try {
+      const { blockers } = await computeBlockers(db, schemas, '7891234567895', undefined, { approver: 'a@x.com' });
+      expect(blockers.map((b) => b.code)).toEqual(
+        expect.arrayContaining(['IMAGES_NOT_CONFIRMED', 'IMAGES_BELOW_MINIMUM'])
+      );
+    } finally {
+      registerImageFactsProvider(undefined);
+    }
+  });
+
+  it("is asked for this product and run, with the database the caller gave (the approval's own transaction)", async () => {
+    const seen: unknown[] = [];
+    registerImageFactsProvider(async (client, given, ean, run) => {
+      seen.push([client === db, given, ean, run]);
+      return undefined;
+    });
+    try {
+      await computeBlockers(
+        db,
+        schemas,
+        '7891234567895',
+        { runId: 'r', createdAt: new Date(0), hasContent: true },
+        {
+          approver: 'a@x.com',
+        }
+      );
+      expect(seen).toEqual([
+        [true, schemas, '7891234567895', { runId: 'r', createdAt: new Date(0), hasContent: true }],
+      ]);
+    } finally {
+      registerImageFactsProvider(undefined);
+    }
+  });
+
+  it('explicit image facts win over the provider; none registered means no image blocker', async () => {
+    registerImageFactsProvider(async () => images);
+    try {
+      const explicit = { ...images, confirmed: true, selected: 1 };
+      const { blockers } = await computeBlockers(db, schemas, '7891234567895', undefined, {
+        approver: 'a@x.com',
+        images: explicit,
+      });
+      expect(blockers).toEqual([]);
+    } finally {
+      registerImageFactsProvider(undefined);
+    }
+    const { blockers } = await computeBlockers(db, schemas, '7891234567895', undefined, { approver: 'a@x.com' });
+    expect(blockers).toEqual([]);
   });
 });
