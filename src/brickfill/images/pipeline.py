@@ -591,7 +591,7 @@ class ImagePipeline:
                 {**score.model_dump(mode="json"), "endpoint": scores.endpoint, "parse_mode": scores.parse_mode}
             )
         position = selected.index(item.row_id) + 1 if item.row_id in selected else None
-        paths = self._write_files(item.candidate["ean"], item, normalized=not poor)
+        paths = self._write_files(item.candidate["ean"], item, normalized=True)
         row = self._base_row(item.candidate, run_id, now)
         row.update(
             image_id=item.row_id,
@@ -684,7 +684,7 @@ class ImagePipeline:
         reasons = sorted({*(c for c in verdict.reasons if c != IMG_VISION_FAILED), *item.normalized.flags})
         label = "POOR" if any(c in POOR_CODES for c in reasons) else "CHECK" if reasons else "GOOD"
         poor = label == "POOR"
-        paths = self._write_files(upload.ean, item, normalized=not poor)
+        paths = self._write_files(upload.ean, item, normalized=True)
         row.update(
             status="AUTO_REJECTED" if poor else "NORMALIZED",
             auto_reject_reason=next((c for c in reasons if c in POOR_CODES), None) if poor else None,

@@ -713,9 +713,9 @@ describe.skipIf(!enabled)('image API on Postgres', () => {
       expect((await rights(ean, foreign!, { state: 'CLEARED' })).status).toBe(404);
     });
 
-    it('a restored image can be selected again (when it has a rendition)', async () => {
+    it('a restored image can be selected again (every decoded candidate has a rendition)', async () => {
       const ean = await product();
-      const [, , check, poor] = await gallery(ean);
+      const [, , check] = await gallery(ean);
       await reject(ean, check!, { reasonCode: 'WRONG_PRODUCT' });
       expect((await putSet(ean, [{ id: check!, selected: true, position: 3 }])).body?.problem).toBe('NOT_SELECTABLE');
       await restore(ean, check!, { reason: 'looks good to me' });

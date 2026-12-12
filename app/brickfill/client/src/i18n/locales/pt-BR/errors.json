@@ -77,5 +77,13 @@
   "INVALID_PAGING": "O tamanho ou a posição da página não é válido. Recarregue o catálogo.",
   "INVALID_CATALOG_QUERY": "Esses filtros não são válidos. Limpe-os e tente novamente.",
   "SIGNALS_UNAVAILABLE": "A ordenação por impacto precisa de sinais de impacto, que este catálogo não tem.",
-  "CATALOG_LOAD_FAILED": "Não foi possível carregar o catálogo. Tente novamente."
+  "CATALOG_LOAD_FAILED": "Não foi possível carregar o catálogo. Tente novamente.",
+  "IMAGES_LOAD_FAILED": "Não foi possível carregar as imagens.",
+  "IMAGE_NOT_FOUND": "Imagem não encontrada.",
+  "IMAGE_SET_INVALID": "A seleção de imagens não é válida: precisa de uma capa na posição 1, sem lacunas e só com imagens utilizáveis.",
+  "IMAGE_SET_STALE": "As imagens deste produto mudaram desde que você abriu a página. Confira de novo.",
+  "IMAGE_SAVE_FAILED": "Não foi possível salvar as imagens.",
+  "IMAGE_NOT_REJECTED": "Esta imagem não está rejeitada.",
+  "IMAGES_JOB_DISABLED": "O envio de imagens não está configurado neste ambiente.",
+  "IMAGE_UPLOAD_FAILED": "Não foi possível processar a imagem enviada. Tente de novo."
 }
