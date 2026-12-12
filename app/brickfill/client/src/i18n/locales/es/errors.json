@@ -73,5 +73,9 @@
   "EDITORIAL_RULE_FAILED": "El texto incumple una regla editorial (longitud, emojis o enlaces).",
   "INVALID_CHECK": "Revisión de atributo no válida.",
   "INVALID_CRITICALITY": "Criticidad no válida.",
-  "RULE_CONFLICT": "Otra persona cambió esta regla. Recarga e inténtalo de nuevo."
+  "RULE_CONFLICT": "Otra persona cambió esta regla. Recarga e inténtalo de nuevo.",
+  "INVALID_PAGING": "El tamaño o la posición de la página no es válido. Recarga el catálogo.",
+  "INVALID_CATALOG_QUERY": "Esos filtros no son válidos. Bórralos e inténtalo de nuevo.",
+  "SIGNALS_UNAVAILABLE": "El orden por impacto necesita señales de impacto, que este catálogo no tiene.",
+  "CATALOG_LOAD_FAILED": "No se pudo cargar el catálogo. Inténtalo de nuevo."
 }

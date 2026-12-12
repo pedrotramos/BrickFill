@@ -1,32 +1,66 @@
 {
-  "title": "Qualidade pronta para decisão",
-  "subtitle": "Acompanhe cobertura, evidências e a fila que precisa de curadoria humana.",
-  "updatedAt": "Atualizado em {{date}}",
-  "refresh": "Atualizar resumo",
-  "loadError": "Não foi possível carregar o resumo",
-  "metrics": {
-    "products": {
-      "title": "Produtos",
-      "detail": "SKUs no catálogo"
-    },
-    "enriched": {
-      "title": "Prontos",
-      "detail": "Enriquecidos sem erro bloqueante"
-    },
-    "review": {
-      "title": "Para revisão",
-      "detail": "Conflito, ausência ou regra violada"
-    },
-    "quality": {
-      "title": "Qualidade média",
-      "detail_one": "De {{products}} produto enriquecido · cobertura obrigatória {{coverage}}",
-      "detail_other": "De {{products}} produtos enriquecidos · cobertura obrigatória {{coverage}}",
-      "empty": "Nenhum produto enriquecido ainda"
-    }
+  "title": "Visão geral",
+  "subtitle": "Onde o catálogo está hoje e o que precisa de uma pessoa agora.",
+  "updatedAt": "Dados de origem de {{time}}",
+  "notUpdated": "Ainda sem dados de origem",
+  "refresh": "Atualizar visão geral",
+  "stale": "Os dados de origem são de {{time}}, há mais de 2 horas. Atualize antes de agir com base nestes números.",
+  "loadError": "Não foi possível carregar a visão geral",
+  "retry": "Tentar novamente",
+  "resume": {
+    "heading": "Continue de onde parou",
+    "position": "{{position}} de {{total}} na sua fila",
+    "cta": "Continuar conferência",
+    "startHeading": "Comece a conferir",
+    "startDescription": "O próximo produto da fila está pronto.",
+    "startCta": "Iniciar conferência"
   },
-  "nextAction": {
-    "heading": "Priorize produtos com revisão necessária",
-    "description": "Abra o catálogo, confira as fontes e registre qualquer correção com a sua evidência.",
-    "cta": "Abrir fila de revisão"
+  "queue": {
+    "heading": "Sua fila",
+    "label_one": "produto para conferir",
+    "label_other": "produtos para conferir",
+    "open": "Ver no catálogo",
+    "emptyTitle": "Nada para conferir",
+    "emptyDescription": "Todo produto enriquecido tem uma decisão. Enriqueça mais produtos para encher a fila.",
+    "emptyAction": "Ver produtos não enriquecidos"
+  },
+  "flow": {
+    "heading_one": "Onde está {{count}} produto",
+    "heading_other": "Onde estão {{count}} produtos",
+    "bar": "Produtos por estado: {{summary}}",
+    "legend": "Produtos por estado",
+    "segment": "{{label}}: {{count}}",
+    "empty": "Ainda sem produtos"
+  },
+  "reviewFirst": {
+    "headingImpact": "Conferir primeiro, por impacto",
+    "headingOldest": "Conferir primeiro, mais antigos",
+    "seeAll": "Ver no catálogo",
+    "open": "Abrir",
+    "openTitle": "Abrir {{title}}",
+    "impact": "Impacto {{score}}",
+    "hintNoSignals": "A ordenação por impacto está desligada: este catálogo não tem sinais de impacto. Forneça a view opcional de sinais para ativá-la.",
+    "empty": "Nada aguarda uma decisão."
+  },
+  "exceptions": {
+    "heading": "Precisa de você",
+    "description": "Enriquecimentos que falharam, agrupados por código.",
+    "count_one": "{{count}} produto",
+    "count_other": "{{count}} produtos",
+    "open": "Abrir execuções",
+    "empty": "Nenhum enriquecimento falhou."
+  },
+  "coverage": {
+    "heading": "Atributos obrigatórios por categoria",
+    "description": "Parcela média dos atributos obrigatórios preenchidos com evidência. Produtos ainda não enriquecidos não entram na conta.",
+    "enriched": "{{enriched}} de {{products}} enriquecidos",
+    "none": "Não medido",
+    "uncategorized": "Sem categoria",
+    "value": "{{category}}: cobertura obrigatória de {{coverage}}",
+    "empty": "Ainda sem categorias."
+  },
+  "empty": {
+    "title": "Ainda sem produtos",
+    "description": "O catálogo está vazio: a sincronização de produtos ainda não entregou produtos ao Lakebase. Execute-a e atualize."
   }
 }
