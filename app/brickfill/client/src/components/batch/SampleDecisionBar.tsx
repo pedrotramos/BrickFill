@@ -190,7 +190,13 @@ export function SampleDecisionBar({ sample }: { sample: SampleMode }) {
                       htmlFor={`${id}-${reason}`}
                       key={reason}
                     >
-                      <RadioGroupItem data-testid={`sample-reason-${reason}`} id={`${id}-${reason}`} value={reason} />
+                      <RadioGroupItem
+                        // the radio keeps its 16px look; its invisible hit area grows to 44 x 44 (the row label around it is the visible target)
+                        className="touch-target after:-inset-[15px]!"
+                        data-testid={`sample-reason-${reason}`}
+                        id={`${id}-${reason}`}
+                        value={reason}
+                      />
                       {t(`review:reject.reason.${reason}`)}
                     </Label>
                   ))}

@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
 import { waitForScreen } from './review';
 
 /** The fixture's batch category: 43 phones, 40 of them eligible. */
@@ -41,4 +41,24 @@ export async function settled(page: Page): Promise<void> {
         .map((animation) => animation.finished.catch(() => undefined))
     )
   );
+}
+
+/**
+ * Counts the reads (GET /api/...) a test makes, which the server's limiter counts against one shared bucket of 300 a
+ * minute per address in fixture mode. Call `report()` at the end: the number is attached to the test as an annotation
+ * and printed, so a spec that gets heavier is seen.
+ */
+export function countReads(page: Page, testInfo: TestInfo) {
+  const reads: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (request.method() === 'GET' && url.pathname.startsWith('/api/')) reads.push(url.pathname);
+  });
+  return {
+    reads,
+    report() {
+      testInfo.annotations.push({ type: 'reads', description: String(reads.length) });
+      console.log(`reads: ${reads.length}  ${testInfo.title}`);
+    },
+  };
 }

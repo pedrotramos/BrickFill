@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { scan } from '../support/a11y';
-import { BATCH, chooseCategory, openBatchPage, passWithKey, settled } from '../support/batch';
-import { USERS } from '../support/fixture';
+import { BATCH, chooseCategory, countReads, openBatchPage, passWithKey, settled } from '../support/batch';
+import { PRODUCTS, USERS } from '../support/fixture';
 import { clearValues, waitForScreen } from '../support/review';
 
 /**
@@ -28,6 +28,7 @@ test('a defect blocks the release; once corrected, a new batch is judged and rel
   page,
   request,
 }, testInfo) => {
+  const reads = countReads(page, testInfo);
   await openBatchPage(page);
   await chooseCategory(page, BATCH.categoryName);
   await page.getByTestId('batch-draw').click();
@@ -138,4 +139,19 @@ test('a defect blocks the release; once corrected, a new batch is judged and rel
   await waitForScreen(page, 'page-batch');
   await expect(page.getByTestId('batch-released')).toHaveCount(0);
   await expect(page.getByTestId('batch-sample-list')).toHaveCount(0);
+
+  // 9. leave the fixture as the other specs expect it: the products they use that the batch took are back to review
+  for (const { ean } of [PRODUCTS.phone, PRODUCTS.clear]) {
+    const bundle = (await (await request.get(`/api/products/${ean}/review`)).json()) as {
+      runId: string | null;
+      lastEventId: string | null;
+      review?: { status?: string } | null;
+    };
+    if (bundle.review?.status !== 'APPROVED') continue;
+    const restored = await request.put(`/api/products/${ean}/review`, {
+      data: { status: 'PENDING', runId: bundle.runId, basedOnEventId: bundle.lastEventId },
+    });
+    expect(restored.status(), `restoring ${ean}`).toBe(200);
+  }
+  reads.report();
 });
