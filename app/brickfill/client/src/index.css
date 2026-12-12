@@ -280,12 +280,15 @@
  * becomes enabled would fade in from 50%, and a frame painted in between (axe reads what is on screen) is the primary
  * at 90% over white: 4.33:1, under the 4.5:1 the token itself clears (5.08:1). The list is every kind of interactive
  * element, not only AppKit's button slot: a Radix trigger rendered asChild replaces the slot, and the shell's own
- * buttons and links have none. primary-contrast.test.ts pins the list.
+ * buttons and links have none. Keep this list and the coarse-pointer one below the same kinds (links excepted, they
+ * have their own hit-area rule): primary-contrast.test.ts fails when the two differ.
  */
 button,
 [role='button'],
 [role='tab'],
 [role='combobox'],
+[role='option'],
+[role='menuitem'],
 summary,
 a[href],
 [data-slot$='trigger'],
@@ -368,6 +371,7 @@ a.bg-primary:hover {
  * (`.touch-target`) keep their size and grow an invisible hit area instead.
  */
 @media (pointer: coarse) {
+  /* the same interactive kinds as the transition rule above (primary-contrast.test.ts keeps them equal) */
   button,
   [role='button'],
   [role='tab'],
@@ -377,10 +381,11 @@ a.bg-primary:hover {
   summary,
   /* a Radix trigger rendered asChild replaces the Button's slot, so every trigger is listed by its suffix */
   [data-slot$='trigger'],
-  [data-slot='button'],
+  [data-slot='button'] {
+    min-height: 44px;
+  }
+  /* not interactive kinds of their own, but sized for a finger too */
   .touch-min,
-  [data-slot='select-trigger'],
-  [data-slot='tabs-trigger'],
   [data-slot='input'],
   [data-slot='select-item'] {
     min-height: 44px;

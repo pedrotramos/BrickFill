@@ -146,7 +146,11 @@ function ruleSelectors(text: string, marker: string, body: RegExp): string[] {
 
 describe('one list of interactive kinds for both rules', () => {
   const coarse = css.slice(css.indexOf('@media (pointer: coarse)'));
-  const transition = ruleSelectors(css.slice(0, css.indexOf('@media')), 'button', /transition-property\s*:/);
+  const transition = ruleSelectors(
+    css.slice(0, css.indexOf('@media (pointer: coarse)')),
+    'button',
+    /transition-property\s*:/
+  );
   const touch = ruleSelectors(coarse, 'button', /min-height\s*:\s*44px/);
 
   it('the colours-only transition covers exactly the interactive kinds', () => {

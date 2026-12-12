@@ -100,20 +100,24 @@ export async function touchTargetFailures(
 }
 
 /** Interactive elements whose computed `transition-property` includes `all` or `opacity` (a control must not fade). */
-export async function fadingControls(page: Page): Promise<string[]> {
-  return page.evaluate((selector) => {
-    const found: string[] = [];
-    for (const element of document.querySelectorAll(selector)) {
-      const style = getComputedStyle(element);
-      if (style.display === 'none' || style.visibility === 'hidden') continue;
-      const properties = style.transitionProperty.split(',').map((item) => item.trim());
-      const duration = style.transitionDuration.split(',').some((item) => parseFloat(item) > 0);
-      if (duration && (properties.includes('all') || properties.includes('opacity'))) {
-        found.push(
-          `${element.tagName.toLowerCase()} "${(element.getAttribute('aria-label') ?? element.textContent ?? '').trim().slice(0, 40)}" transition-property: ${style.transitionProperty}`
-        );
+export async function fadingControls(page: Page, options: { root?: string } = {}): Promise<string[]> {
+  return page.evaluate(
+    ({ selector, root }) => {
+      const found: string[] = [];
+      const scope = root ? [...document.querySelectorAll(root)] : [document];
+      for (const element of scope.flatMap((node) => [...node.querySelectorAll(selector)])) {
+        const style = getComputedStyle(element);
+        if (style.display === 'none' || style.visibility === 'hidden') continue;
+        const properties = style.transitionProperty.split(',').map((item) => item.trim());
+        const duration = style.transitionDuration.split(',').some((item) => parseFloat(item) > 0);
+        if (duration && (properties.includes('all') || properties.includes('opacity'))) {
+          found.push(
+            `${element.tagName.toLowerCase()} "${(element.getAttribute('aria-label') ?? element.textContent ?? '').trim().slice(0, 40)}" transition-property: ${style.transitionProperty}`
+          );
+        }
       }
-    }
-    return found;
-  }, INTERACTIVE);
+      return found;
+    },
+    { selector: INTERACTIVE, root: options.root ?? null }
+  );
 }
