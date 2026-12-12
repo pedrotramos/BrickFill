@@ -33,6 +33,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -438,15 +439,39 @@ def _unique_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return document
 
 
-# The only decoder used on model output (strict, tolerant and the repair turn alike): a key repeated in any object, at
-# any depth, is a parse failure instead of json's silent last-value-wins.
-_DECODER = json.JSONDecoder(object_pairs_hook=_unique_pairs)
+class NonStandardJSONError(ValueError):
+    """The answer uses a value standard JSON does not have (NaN, Infinity, a number too large for a float)."""
+
+
+def _no_constant(name: str) -> Any:
+    raise NonStandardJSONError(f"non-standard JSON constant {name}")
+
+
+def _finite_float(text: str) -> float:
+    value = float(text)
+    if not math.isfinite(value):  # 1e999 overflows to inf without ever reaching parse_constant
+        raise NonStandardJSONError("number out of range")
+    return value
+
+
+# The only decoder used on model output (strict, tolerant and the repair turn alike). Anything outside standard JSON
+# is a parse failure of the whole answer: a key repeated in any object at any depth (instead of json's silent
+# last-value-wins), NaN / Infinity / -Infinity, and numbers that overflow a float.
+_DECODER = json.JSONDecoder(object_pairs_hook=_unique_pairs, parse_constant=_no_constant, parse_float=_finite_float)
+
+
+def _raw_decode(value: str) -> tuple[Any, int]:
+    """``_DECODER.raw_decode`` with every decode failure as ``ValueError`` (deep nesting raises RecursionError)."""
+    try:
+        return _DECODER.raw_decode(value)
+    except RecursionError:
+        raise ValueError("the answer is nested too deeply") from None
 
 
 def _decode_strict(text: str) -> Any:
     """Exactly one JSON document (json.loads semantics: surrounding whitespace only), duplicate keys rejected."""
     value = text.strip()
-    document, end = _DECODER.raw_decode(value)
+    document, end = _raw_decode(value)
     if end != len(value):
         raise ValueError("extra data after the JSON document")
     return document
@@ -460,7 +485,7 @@ def _extract_json(text: str) -> Any:
     start = value.find("{")
     if start < 0:
         raise ValueError("no JSON object in the answer")
-    document, _end = _DECODER.raw_decode(value[start:])
+    document, _end = _raw_decode(value[start:])
     return document
 
 
@@ -511,7 +536,7 @@ def _score_batch(
         try:
             text = _message_text(response)
             return _records(_parse_document(text, settings.parse_mode), len(jpegs)), usage
-        except (ValueError, AttributeError, IndexError, TypeError):
+        except (ValueError, AttributeError, IndexError, TypeError, RecursionError):
             if attempt >= repairs:
                 return {}, usage
             messages = [
