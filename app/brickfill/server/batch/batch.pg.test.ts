@@ -5,6 +5,8 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { postgresSchema } from '../app-config';
 import { createAuthz, installAuthz } from '../authz';
+import { registerImageFactsProvider } from '../blockers';
+import { readImageFacts } from '../images/store';
 import { runMigrations } from '../db/migrate';
 import { setupCatalogRoutes } from '../routes/catalog-routes';
 import { setupBatchRoutes } from '../routes/batch-routes';
@@ -113,7 +115,7 @@ describe.skipIf(!enabled)('guarded batch approval on Postgres', () => {
     criticalLowConfidence?: boolean;
     /** The CRITICAL attribute (weight) has no evidence at all. */
     criticalNoEvidence?: boolean;
-    image?: { consistency: number; verdicts: string[]; confirmed?: boolean };
+    image?: { consistency: number; verdicts: string[]; confirmed?: boolean; run?: string };
   }
 
   /** A product that is eligible unless an option says otherwise: result on run-1, evidence everywhere, no issue. */
@@ -165,18 +167,26 @@ describe.skipIf(!enabled)('guarded batch approval on Postgres', () => {
       );
     }
     if (options.image) {
+      const imageRun = options.image.run ?? 'run-1';
       await pool.query(
-        `INSERT INTO ${R}.product_image_set (ean, run_id, consistency_score, selected_count) VALUES ($1, 'run-1', $2, $3)`,
-        [ean, options.image.consistency, options.image.verdicts.length]
+        `INSERT INTO ${R}.product_image_set (ean, run_id, consistency_score, selected_count) VALUES ($1, $4, $2, $3)`,
+        [ean, options.image.consistency, options.image.verdicts.length, imageRun]
       );
       let position = 0;
       for (const verdict of options.image.verdicts) {
         position += 1;
         await pool.query(
           `INSERT INTO ${R}.product_image
-             (ean, image_id, origin, last_seen_run_id, status, verdict, proposed_selected, proposed_position)
-           VALUES ($1, $2, 'SCRAPED', 'run-1', 'NORMALIZED', $3, TRUE, $4)`,
-          [ean, `img-${position}`, verdict, position]
+             (ean, image_id, origin, last_seen_run_id, status, verdict, proposed_selected, proposed_position, normalized_path)
+           VALUES ($1, $2, 'SCRAPED', $5, 'NORMALIZED', $3, TRUE, $4, 'images/x/normalized.jpg')`,
+          [ean, `img-${position}`, verdict, position, imageRun]
+        );
+      }
+      if (options.image.confirmed) {
+        await pool.query(
+          `INSERT INTO ${A}.image_set_confirmation (product_ean, run_id, confirmed_by, confirmed_at, event_id)
+           VALUES ($1, $2, 't', NOW(), 0)`,
+          [ean, imageRun]
         );
       }
     }
@@ -404,13 +414,16 @@ describe.skipIf(!enabled)('guarded batch approval on Postgres', () => {
       await product({ category, criticalNoEvidence: true });
       await product({ category, image: { consistency: 60, verdicts: ['GOOD', 'GOOD'] } });
       await product({ category, image: { consistency: 95, verdicts: ['GOOD', 'CHECK'] } });
-      const withGoodImages = await product({ category, image: { consistency: 90, verdicts: ['GOOD', 'GOOD'] } });
+      // good and consistent but not confirmed: the single approval would be blocked, so the batch leaves it out
+      await product({ category, image: { consistency: 90, verdicts: ['GOOD', 'GOOD'] } });
+      // confirmed by a person for the current run: in
+      await product({ category, image: { consistency: 90, verdicts: ['GOOD', 'GOOD'], confirmed: true } });
       const reply = await eligibility(category);
       expect(reply.status).toBe(200);
       expect(reply.body).toMatchObject({
         categoryId: category,
         eligible: 8,
-        scanned: 15,
+        scanned: 16,
         truncated: false,
         maxSize: 200,
       });
@@ -422,10 +435,9 @@ describe.skipIf(!enabled)('guarded batch approval on Postgres', () => {
         VALIDATION_ISSUES: 1,
         REQUIRED_WITHOUT_EVIDENCE: 1,
         CRITICAL_NOT_VERIFIED: 2,
-        IMAGES_NOT_READY: 2,
+        IMAGES_NOT_READY: 3,
       });
       expect(eligible.length + 1).toBe(8);
-      expect(withGoodImages).toBeTruthy();
     });
 
     it('reports an empty category as zero eligible, and a malformed one as a 400', async () => {
@@ -857,18 +869,305 @@ describe.skipIf(!enabled)('guarded batch approval on Postgres', () => {
     });
   });
 
+  describe('a release is all or nothing', () => {
+    const waitingLocks = async () =>
+      Number(
+        (await pool.query(`SELECT COUNT(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND granted = FALSE`))
+          .rows[0]?.n ?? 0
+      );
+    const waitFor = async (condition: () => Promise<boolean>, description: string) => {
+      const deadline = Date.now() + 5000;
+      while (!(await condition())) {
+        if (Date.now() >= deadline) throw new Error(`Timed out waiting for ${description}`);
+        await new Promise<void>((resolve) => setTimeout(resolve, 5));
+      }
+    };
+    /** Holds the lock of a product, runs `first` (it queues on it), then the release behind it, then lets go. */
+    async function raceOn(victim: string, first: () => Promise<Reply>, hash: string, batchId: string) {
+      const key = `${schemas.app.name}.review:${victim}`;
+      const holder = await pool.connect();
+      await holder.query('SELECT pg_advisory_lock(hashtextextended($1, 0))', [key]);
+      try {
+        const winner = first();
+        const before = await waitingLocks();
+        await waitFor(async () => (await waitingLocks()) >= Math.max(before, 1), 'the first writer to queue');
+        const releasing = release(batchId, hash);
+        await waitFor(async () => (await waitingLocks()) >= 2, 'the release to queue behind it');
+        await holder.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [key]);
+        return { winner: await winner, released: await releasing };
+      } finally {
+        await holder.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [key]).catch(() => undefined);
+        holder.release();
+      }
+    }
+    const approvedByBatch = async (eans: string[]) =>
+      Number(
+        (
+          await pool.query(
+            `SELECT COUNT(*)::int AS n FROM ${A}.product_review WHERE product_ean = ANY ($1) AND decided_via = 'BATCH'`,
+            [eans]
+          )
+        ).rows[0]?.n
+      );
+
+    it('approves nothing when an edit queued first wins the product lock during the release', async () => {
+      const { eans, batch } = await readyBatch(12);
+      const victim = eans[eans.length - 1]!;
+      const { winner, released } = await raceOn(victim, () => edit(victim), batch.eligibilityHash, batch.id);
+      expect(winner.status).toBeLessThan(300);
+      expect(released.status).toBe(409);
+      expect(released.body?.code).toBe('BATCH_CHANGED');
+      expect(released.body?.dropped).toContainEqual({ ean: victim, reason: 'NOT_AWAITING_REVIEW' });
+      expect(await approvedByBatch(eans)).toBe(0);
+      for (const ean of eans) expect(await reviewOf(ean), ean).toBeUndefined();
+      expect((await read(batch.id)).body?.batch?.state).toBe('SAMPLING');
+    }, 20_000);
+
+    it('approves nothing when a single approval queued first wins the product lock during the release', async () => {
+      const { eans, batch } = await readyBatch(12);
+      const victim = eans[eans.length - 1]!;
+      const { winner, released } = await raceOn(
+        victim,
+        () =>
+          call(
+            'put',
+            '/api/products/:ean/review',
+            { ean: victim },
+            { headers: BIA, body: { status: 'APPROVED', runId: 'run-1', basedOnEventId: null } }
+          ),
+        batch.eligibilityHash,
+        batch.id
+      );
+      expect(winner.status).toBe(200);
+      expect(released.status).toBe(409);
+      expect(released.body?.code).toBe('BATCH_CHANGED');
+      expect(released.body?.dropped).toContainEqual({ ean: victim, reason: 'NOT_AWAITING_REVIEW' });
+      expect(await approvedByBatch(eans)).toBe(0);
+      expect(await reviewOf(victim)).toMatchObject({ status: 'APPROVED', decided_via: 'MANUAL', batch_id: null });
+    }, 20_000);
+
+    it('after the confirmation of the new list, releases the rest, each with the audit of a single approval', async () => {
+      const { eans, batch } = await readyBatch(12);
+      const victim = eans.find((ean) => !batch.sample.some((item) => item.ean === ean))!;
+      const { released } = await raceOn(victim, () => edit(victim), batch.eligibilityHash, batch.id);
+      const retried = await release(batch.id, released.body!.eligibilityHash as string);
+      expect(retried.status).toBe(200);
+      expect(retried.body).toMatchObject({ approved: 11, skipped: [] });
+      const events = await rows(
+        `SELECT product_ean, event_type, field_key, before_value, after_value, actor, actor_id FROM ${A}.audit_event
+         WHERE product_ean = ANY ($1) AND event_type = 'REVIEW_UPDATED'`,
+        [eans]
+      );
+      expect(events).toHaveLength(11);
+      for (const event of events) {
+        expect(event).toMatchObject({ field_key: 'review.status', after_value: 'APPROVED', actor: 'rita@x.com' });
+      }
+    }, 20_000);
+  });
+
+  describe('images are read for the current run, as the single approval reads them', () => {
+    beforeAll(() => registerImageFactsProvider((client, given, ean, run) => readImageFacts(client, given, ean, run)));
+    afterAll(() => registerImageFactsProvider(undefined));
+
+    it('leaves out a product whose only image set belongs to an older run, and the single approval agrees', async () => {
+      const category = newCategory();
+      const old = await product({
+        category,
+        image: { consistency: 95, verdicts: ['GOOD', 'GOOD'], confirmed: true, run: 'run-0' },
+      });
+      const fine = await product({ category });
+      const reply = await eligibility(category);
+      expect(reply.body).toMatchObject({ eligible: 1, scanned: 2 });
+      expect(Object.fromEntries(reply.body!.notEligible!.map((r) => [r.reason, r.count]))).toEqual({
+        IMAGES_NOT_READY: 1,
+      });
+      const single = await call(
+        'put',
+        '/api/products/:ean/review',
+        { ean: old },
+        { headers: RITA, body: { status: 'APPROVED', runId: 'run-1', basedOnEventId: null } }
+      );
+      expect(single.status).toBe(409);
+      expect(single.body?.code).toBe('BLOCKED');
+      const batch = (await create(category)).body!.batch!;
+      expect(batch.size).toBe(1);
+      expect(batch.sample.map((item) => item.ean)).toEqual([fine]);
+    });
+
+    it('takes a set confirmed for the current run and leaves out one confirmed for an older run, whatever the images say', async () => {
+      const category = newCategory();
+      await product({ category, image: { consistency: 95, verdicts: ['GOOD'], confirmed: true } });
+      await product({ category, image: { consistency: 95, verdicts: ['GOOD'], confirmed: false } });
+      await product({ category, image: { consistency: 95, verdicts: ['GOOD'], confirmed: true, run: 'run-0' } });
+      const reply = await eligibility(category);
+      expect(reply.body?.eligible).toBe(1);
+      expect(Object.fromEntries(reply.body!.notEligible!.map((r) => [r.reason, r.count]))).toEqual({
+        IMAGES_NOT_READY: 2,
+      });
+    });
+  });
+
+  describe('lock ordering', () => {
+    /** 40 untouched products, made in a few statements. */
+    async function bulk(category: string, count: number) {
+      const eans = Array.from({ length: count }, () => newEan());
+      await pool.query(
+        `INSERT INTO ${V}.products (gtin, product_id, title, brand, category_id, category, subcategory_id, subcategory, is_active)
+         SELECT e, e, 'Product ' || e, 'Acme', $2, $2, 'sub-' || (1 + (row_number() OVER ()) % 3), 'Sub', TRUE
+         FROM unnest($1::text[]) e`,
+        [eans, category]
+      );
+      await pool.query(
+        `INSERT INTO ${R}.product_enrichment
+           (ean, run_id, status, result_json, created_at, generated_title, category_id, category, subcategory_id, content_profile)
+         SELECT p.gtin, 'run-1', 'OK', '{}', NOW() AT TIME ZONE 'UTC', p.title, $2, $2, p.subcategory_id, 'default'
+         FROM ${V}.products p WHERE p.gtin = ANY ($1)`,
+        [eans, category]
+      );
+      await pool.query(
+        `INSERT INTO ${R}.product_attribute
+           (run_id, ean, row_id, attribute_code, attribute_name, attribute_value, required, applicable, confidence, evidence_urls_json)
+         SELECT 'run-1', e, r.n, r.code, r.code, r.value, TRUE, TRUE, 0.9, '["https://example.com/spec"]'
+         FROM unnest($1::text[]) e, (VALUES (1, 'weight', '1 kg'), (2, 'color', 'red')) AS r(n, code, value)`,
+        [eans]
+      );
+      return eans;
+    }
+    // a small seeded generator: a failing interleaving can be replayed from its number
+    const random = (seed: number) => () => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    };
+    const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+    const within = <T>(promise: Promise<T>, ms: number, what: string) =>
+      Promise.race([
+        promise,
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`deadlock? ${what} did not finish`)), ms)),
+      ]);
+
+    it('never deadlocks and never leaves a partial release: 100 interleavings of a 40-product batch with single approvals and edits', async () => {
+      let released = 0;
+      let refused = 0;
+      for (let round = 1; round <= 100; round += 1) {
+        const rnd = random(round);
+        const category = newCategory();
+        const eans = await bulk(category, 40);
+        const batch = (await create(category)).body!.batch!;
+        expect(batch.size).toBe(40);
+        for (const item of batch.sample) await verdict(batch.id, item.ean, { verdict: 'PASS' });
+        const touched = eans.filter(() => rnd() < 0.08).slice(0, 4);
+        const writers = touched.map(async (ean, index) => {
+          await sleep(Math.floor(rnd() * 40));
+          return index % 2 === 0
+            ? call(
+                'put',
+                '/api/products/:ean/review',
+                { ean },
+                { headers: BIA, body: { status: 'APPROVED', runId: 'run-1', basedOnEventId: null } }
+              )
+            : edit(ean);
+        });
+        const releasing = (async () => {
+          await sleep(Math.floor(rnd() * 40));
+          return release(batch.id, batch.eligibilityHash);
+        })();
+        const [outcome, ...others] = await within(Promise.all([releasing, ...writers]), 30_000, `round ${round}`);
+        for (const other of others) expect([200, 201, 409], `round ${round}`).toContain(other.status);
+        expect([200, 409], `round ${round}`).toContain(outcome.status);
+        const byBatch = await approvedByBatchOf(eans);
+        if (outcome.status === 200) {
+          released += 1;
+          expect(byBatch, `round ${round}`).toBe(40);
+          expect(outcome.body).toMatchObject({ approved: 40, skipped: [] });
+          const audits = await rows(
+            `SELECT COUNT(*)::int AS n FROM ${A}.audit_event WHERE product_ean = ANY ($1) AND event_type = 'REVIEW_UPDATED' AND rule_id = $2`,
+            [eans, `batch:${batch.id}@1`]
+          );
+          expect(audits[0]?.n, `round ${round}`).toBe(40);
+        } else {
+          refused += 1;
+          expect(byBatch, `round ${round}: a refused release approved something`).toBe(0);
+          expect(['BATCH_CHANGED', 'SAMPLE_TOO_SMALL']).toContain(outcome.body?.code);
+          const dropped = (outcome.body?.dropped ?? []).map((d) => d.ean);
+          expect(dropped.length, `round ${round}`).toBeGreaterThan(0);
+          for (const ean of dropped) expect(touched, `round ${round}`).toContain(ean);
+        }
+      }
+      // both outcomes happened: the test exercised the race, not only the quiet path
+      expect(released).toBeGreaterThan(0);
+      expect(refused).toBeGreaterThan(0);
+    }, 600_000);
+
+    const approvedByBatchOf = async (eans: string[]) =>
+      Number(
+        (
+          await pool.query(
+            `SELECT COUNT(*)::int AS n FROM ${A}.product_review WHERE product_ean = ANY ($1) AND decided_via = 'BATCH'`,
+            [eans]
+          )
+        ).rows[0]?.n
+      );
+
+    it('releases a batch of the maximum size (200) in one go, and says how long it took', async () => {
+      const category = newCategory();
+      const eans = await bulk(category, 200);
+      const batch = (await create(category)).body!.batch!;
+      expect(batch.size).toBe(200);
+      for (const item of batch.sample) await verdict(batch.id, item.ean, { verdict: 'PASS' });
+      const started = Date.now();
+      const reply = await within(release(batch.id, batch.eligibilityHash), 60_000, 'the release of 200');
+      const took = Date.now() - started;
+      expect(reply.status).toBe(200);
+      expect(reply.body).toMatchObject({ approved: 200 });
+      expect(await approvedByBatchOf(eans)).toBe(200);
+      console.info(`release of 200 products took ${took} ms`);
+      expect(took).toBeLessThan(30_000);
+    }, 120_000);
+  });
+
   describe('hostile and malformed input', () => {
-    it('answers 404 to an unknown or malformed batch id, never a 500', async () => {
-      for (const id of ['nope', '1', "x'; DROP TABLE a;--", '00000000-0000-0000-0000-000000000000', 'a'.repeat(500)]) {
+    it('answers 400 INVALID_BATCH to a malformed batch id, never a 500', async () => {
+      const hash = 'a'.repeat(64);
+      for (const id of ['nope', '1', "x'; DROP TABLE a;--", 'a'.repeat(500), '00000000-0000-0000-0000-00000000000G']) {
         for (const reply of [
           await read(id),
           await cancel(id),
-          await release(id, 'h'),
+          await release(id, hash),
           await verdict(id, '7890000000000', { verdict: 'PASS' }),
         ]) {
-          expect(reply.status, id).toBe(404);
-          expect(reply.body?.code).toBe('BATCH_NOT_FOUND');
+          expect(reply.status, id).toBe(400);
+          expect(reply.body?.code).toBe('INVALID_BATCH');
         }
+      }
+    });
+
+    it('answers 404 to a well-formed batch id that does not exist', async () => {
+      const id = '00000000-0000-4000-8000-000000000000';
+      const hash = 'a'.repeat(64);
+      for (const reply of [
+        await read(id),
+        await cancel(id),
+        await release(id, hash),
+        await verdict(id, '7890000000000', { verdict: 'PASS' }),
+      ]) {
+        expect(reply.status).toBe(404);
+        expect(reply.body?.code).toBe('BATCH_NOT_FOUND');
+      }
+    });
+
+    it('answers 400 to a malformed eligibility hash on an existing batch', async () => {
+      const { batch } = await readyBatch(6);
+      for (const eligibilityHash of [
+        'x',
+        'not-a-hash',
+        'g'.repeat(64),
+        'a'.repeat(65),
+        'A'.repeat(64),
+        ' '.repeat(64),
+      ]) {
+        const reply = await release(batch.id, eligibilityHash);
+        expect(reply.status, eligibilityHash).toBe(400);
+        expect(reply.body?.code).toBe('INVALID_BATCH');
       }
     });
 
