@@ -386,8 +386,12 @@ export function WorkstationPage() {
             <Kbd>J</Kbd>
             <Kbd>K</Kbd>
             {t('review:hint.move')}
-            <Kbd>A</Kbd>
-            {t('review:hint.accept')}
+            {sampling ? null : (
+              <>
+                <Kbd>A</Kbd>
+                {t('review:hint.accept')}
+              </>
+            )}
             <Kbd>?</Kbd>
             {t('review:hint.all')}
           </p>

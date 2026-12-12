@@ -96,7 +96,9 @@
     "cancelDescription": "A amostra que você conferiu fica na auditoria e nenhum produto é aprovado. Você pode sortear um novo lote quando quiser.",
     "cancelKeep": "Manter o lote",
     "cancelling": "Cancelando…",
-    "cancelled": "Lote cancelado. Nada foi aprovado."
+    "cancelled": "Lote cancelado. Nada foi aprovado.",
+    "planned_one": "Será sorteada uma amostra de {{count}} produto.",
+    "planned_other": "Será sorteada uma amostra de {{count}} produtos."
   },
   "release": {
     "heading": "Liberação",
@@ -104,13 +106,13 @@
     "button_other": "Aprovar {{count}} produtos verificados",
     "locked": {
       "SAMPLE_INCOMPLETE": "Bloqueada até você conferir a amostra toda: faltam {{remaining}} de {{total}}.",
-      "DEFECTS_ABOVE_LIMIT": "Bloqueada: a amostra tem {{defects}} defeitos e são permitidos {{max}}.",
       "SAMPLE_TOO_SMALL": "Bloqueada: restaram poucos produtos no lote para a amostra cobri-lo. Sorteie um novo lote.",
       "CANCELLED": "Este lote foi cancelado.",
       "RELEASED": "Este lote já foi liberado.",
-      "notDrawn": "Bloqueada até uma amostra ser sorteada e conferida."
+      "notDrawn": "Bloqueada até uma amostra ser sorteada e conferida.",
+      "DEFECTS_ABOVE_LIMIT_one": "Bloqueada: a amostra tem {{count}} defeito e são permitidos {{max}}.",
+      "DEFECTS_ABOVE_LIMIT_other": "Bloqueada: a amostra tem {{count}} defeitos e são permitidos {{max}}."
     },
-    "ready": "A amostra está completa com {{defects}} defeitos ({{max}} permitidos).",
     "notPublished": "Aprovar não publica. A publicação continua sendo uma etapa separada.",
     "recorded": "Registrado na auditoria com a regra, os {{count}} produtos da amostra, seu nome e o horário.",
     "confirm": {
@@ -120,11 +122,12 @@
       "rule": "Regra",
       "ruleText": "Cada um passou em todas as verificações automáticas e não mudou desde o resultado (regra do lote {{rule}}).",
       "sample": "Amostra",
-      "sampleText": "{{judged}} de {{total}} conferidos · {{defects}} defeitos ({{max}} permitidos)",
       "who": "Aprovado por",
       "action_one": "Aprovar {{count}} produto",
       "action_other": "Aprovar {{count}} produtos",
-      "working": "Aprovando…"
+      "working": "Aprovando…",
+      "sampleText_one": "{{judged}} de {{total}} conferidos · {{count}} defeito ({{max}} permitidos)",
+      "sampleText_other": "{{judged}} de {{total}} conferidos · {{count}} defeitos ({{max}} permitidos)"
     },
     "done": {
       "title_one": "{{count}} produto aprovado",
@@ -146,7 +149,9 @@
       "description": "Muitos produtos saíram do lote. Sorteie um novo lote e confira a amostra dele.",
       "action": "Sortear um novo lote"
     },
-    "closed": "Este lote já foi liberado ou cancelado."
+    "closed": "Este lote já foi liberado ou cancelado.",
+    "ready_one": "A amostra está completa com {{count}} defeito ({{max}} permitidos).",
+    "ready_other": "A amostra está completa com {{count}} defeitos ({{max}} permitidos)."
   },
   "access": {
     "title": "Liberar um lote exige um revisor",

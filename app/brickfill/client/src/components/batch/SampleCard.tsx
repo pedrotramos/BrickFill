@@ -94,7 +94,7 @@ export function SampleCard({
         <div className="space-y-1 text-sm text-muted-foreground">
           <p>{t('batch:sample.description')}</p>
           <p data-testid="batch-sample-waiting">
-            {plannedSize ? t('batch:sample.draw', { count: plannedSize }) : t('batch:sample.waiting')}
+            {plannedSize ? t('batch:sample.planned', { count: plannedSize }) : t('batch:sample.waiting')}
           </p>
         </div>
       </StepFrame>

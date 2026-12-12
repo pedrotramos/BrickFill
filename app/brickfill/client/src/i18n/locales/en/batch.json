@@ -96,7 +96,9 @@
     "cancelDescription": "The sample you judged is kept in the audit, and no product is approved. You can draw a new batch at any time.",
     "cancelKeep": "Keep the batch",
     "cancelling": "Cancelling…",
-    "cancelled": "Batch cancelled. Nothing was approved."
+    "cancelled": "Batch cancelled. Nothing was approved.",
+    "planned_one": "A sample of {{count}} product will be drawn.",
+    "planned_other": "A sample of {{count}} products will be drawn."
   },
   "release": {
     "heading": "Release",
@@ -104,13 +106,13 @@
     "button_other": "Approve {{count}} verified products",
     "locked": {
       "SAMPLE_INCOMPLETE": "Locked until you have judged the whole sample: {{remaining}} of {{total}} left.",
-      "DEFECTS_ABOVE_LIMIT": "Locked: the sample has {{defects}} defects and {{max}} are allowed.",
       "SAMPLE_TOO_SMALL": "Locked: too few products are left in the batch for the sample to cover it. Draw a new batch.",
       "CANCELLED": "This batch was cancelled.",
       "RELEASED": "This batch was already released.",
-      "notDrawn": "Locked until a sample is drawn and judged."
+      "notDrawn": "Locked until a sample is drawn and judged.",
+      "DEFECTS_ABOVE_LIMIT_one": "Locked: the sample has {{count}} defect and {{max}} are allowed.",
+      "DEFECTS_ABOVE_LIMIT_other": "Locked: the sample has {{count}} defects and {{max}} are allowed."
     },
-    "ready": "The sample is complete with {{defects}} defects ({{max}} allowed).",
     "notPublished": "Approving does not publish. Publishing stays a separate step.",
     "recorded": "Recorded in the audit with the rule, the {{count}} sample products, your name and the time.",
     "confirm": {
@@ -120,11 +122,12 @@
       "rule": "Rule",
       "ruleText": "Each passed every automatic check and was untouched since its result (batch rule {{rule}}).",
       "sample": "Sample",
-      "sampleText": "{{judged}} of {{total}} judged · {{defects}} defects ({{max}} allowed)",
       "who": "Approved by",
       "action_one": "Approve {{count}} product",
       "action_other": "Approve {{count}} products",
-      "working": "Approving…"
+      "working": "Approving…",
+      "sampleText_one": "{{judged}} of {{total}} judged · {{count}} defect ({{max}} allowed)",
+      "sampleText_other": "{{judged}} of {{total}} judged · {{count}} defects ({{max}} allowed)"
     },
     "done": {
       "title_one": "{{count}} product approved",
@@ -146,7 +149,9 @@
       "description": "Too many products left the batch. Draw a new batch and judge its sample.",
       "action": "Draw a new batch"
     },
-    "closed": "This batch was already released or cancelled."
+    "closed": "This batch was already released or cancelled.",
+    "ready_one": "The sample is complete with {{count}} defect ({{max}} allowed).",
+    "ready_other": "The sample is complete with {{count}} defects ({{max}} allowed)."
   },
   "access": {
     "title": "Releasing a batch needs a reviewer",

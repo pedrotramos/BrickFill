@@ -150,7 +150,7 @@ export function ReleaseCard({
     ? t(`batch:release.locked.${lock.reason ?? 'SAMPLE_INCOMPLETE'}`, {
         remaining: progress?.remaining ?? 0,
         total: progress?.total ?? 0,
-        defects: progress?.defects ?? 0,
+        count: progress?.defects ?? 0,
         max: progress?.maxDefects ?? 0,
       })
     : t('batch:release.locked.notDrawn');
@@ -209,7 +209,7 @@ export function ReleaseCard({
           <p>
             {lock.locked
               ? lockedText
-              : t('batch:release.ready', { defects: progress?.defects ?? 0, max: progress?.maxDefects ?? 0 })}
+              : t('batch:release.ready', { count: progress?.defects ?? 0, max: progress?.maxDefects ?? 0 })}
           </p>
         </div>
 
@@ -267,7 +267,7 @@ export function ReleaseCard({
                   {t('batch:release.confirm.sampleText', {
                     judged: progress?.reviewed ?? 0,
                     total: progress?.total ?? 0,
-                    defects: progress?.defects ?? 0,
+                    count: progress?.defects ?? 0,
                     max: progress?.maxDefects ?? 0,
                   })}
                 </dd>

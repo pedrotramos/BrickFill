@@ -92,7 +92,7 @@ test.describe('the seeded batch: a sample with a defect blocks the release', () 
     await expect(page.getByTestId('batch-sample-progress')).toHaveText(/\d+ of \d+ judged/);
     await expect(page.getByTestId('batch-over-limit')).toBeVisible();
     await expect(page.getByTestId('batch-defects')).toContainText('Defects 1 · allowed 0');
-    await expect(page.getByTestId('batch-lock')).toContainText('Locked: the sample has 1 defects and 0 are allowed');
+    await expect(page.getByTestId('batch-lock')).toContainText('Locked: the sample has 1 defect and 0 are allowed');
     await expect(page.getByTestId('batch-release-button')).toHaveAttribute('aria-disabled', 'true');
     // the locked button is aria-disabled, not removed: pressing it must do nothing
     await page.getByTestId('batch-release-button').click({ force: true });
