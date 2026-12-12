@@ -94,6 +94,12 @@ ImageRole = Literal[
 ]
 
 
+class BatchRules(_Strict):
+    """Guarded batch approval (design 4.8). Off until a person turns it on; the thresholds live in the app's server."""
+
+    enabled: bool = False
+
+
 class ImageRules(_Strict):
     """The ``images.*`` rules (design 4.11). Neutral e-commerce defaults; ``min_width``, ``min_height`` and
     ``check_white_background`` are the older keys (``image_min_width``, ``image_min_height``) that the quality checks still read.
@@ -200,6 +206,7 @@ class ContentProfile(_Strict):
     meta_description: MetaDescriptionRules = Field(default_factory=MetaDescriptionRules)
     fact_sheet: FactSheetRules = Field(default_factory=FactSheetRules)
     faq: FAQRules = Field(default_factory=FAQRules)
+    batch: BatchRules = Field(default_factory=BatchRules)
     images: ImageRules = Field(default_factory=ImageRules)
     criticality: CriticalityRules = Field(default_factory=CriticalityRules)
     units: Literal["metric", "imperial"] = "metric"

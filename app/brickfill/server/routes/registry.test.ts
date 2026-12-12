@@ -35,6 +35,7 @@ describe('route registry', () => {
       'criticality',
       'catalog-list',
       'images',
+      'batch',
     ]);
   });
 

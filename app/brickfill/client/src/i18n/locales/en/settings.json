@@ -80,6 +80,10 @@
       "label": "Generate FAQ",
       "help": "FAQs use official sources only."
     },
+    "batch_enabled": {
+      "label": "Guarded batch approval",
+      "help": "Lets reviewers approve many untouched products at once after judging a sample. Off by default."
+    },
     "units": {
       "label": "Units",
       "help": "Measurement system used in the content.",

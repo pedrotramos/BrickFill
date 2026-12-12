@@ -1,5 +1,6 @@
 import type { Application } from 'express';
 import { readAppSchema } from '../app-config';
+import { createBatchFlag } from '../batch/enabled';
 import { shouldRunMigrations } from '../db/migrate';
 import type { Queryable } from '../lakebase-lock';
 import { createAuthz, type Authz } from './service';
@@ -23,8 +24,12 @@ interface AppKitWithLakebase {
  * (plain `npm run dev`) there is nothing to seed.
  */
 export async function setupAuthz(appkit: AppKitWithLakebase, env: NodeJS.ProcessEnv = process.env): Promise<Authz> {
-  const authz = createAuthz({ db: appkit.lakebase, schema: readAppSchema(env).sql, env });
+  const schema = readAppSchema(env).sql;
+  // `batch.enabled` (BE-11) gives reviewers the review.batch capability; read from the workspace settings
+  const batch = createBatchFlag(appkit.lakebase, schema);
+  const authz = createAuthz({ db: appkit.lakebase, schema, env, batchEnabled: batch.enabled });
   installAuthz(authz);
   if (shouldRunMigrations(env)) await authz.bootstrap();
+  await batch.refresh();
   return authz;
 }
