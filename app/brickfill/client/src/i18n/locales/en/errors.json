@@ -101,5 +101,15 @@
   "IMAGE_SAVE_FAILED": "The images could not be saved.",
   "IMAGE_NOT_REJECTED": "This image is not rejected.",
   "IMAGES_JOB_DISABLED": "Image uploads are not set up in this deployment.",
-  "IMAGE_UPLOAD_FAILED": "The uploaded image could not be processed. Try again."
+  "IMAGE_UPLOAD_FAILED": "The uploaded image could not be processed. Try again.",
+  "BATCH_DISABLED": "Guarded batch approval is turned off for this workspace.",
+  "INVALID_BATCH": "Invalid batch request.",
+  "BATCH_NOT_FOUND": "Batch not found.",
+  "NOT_IN_SAMPLE": "This product is not in the sample of the batch.",
+  "BATCH_EMPTY": "No product of this category is eligible for a batch.",
+  "BATCH_CLOSED": "This batch was already released or cancelled.",
+  "BATCH_LOCKED": "The batch cannot be released yet: judge the whole sample, with defects within the limit.",
+  "BATCH_CHANGED": "The products changed since you looked at the batch. Review the list and confirm again.",
+  "SAMPLE_TOO_SMALL": "Too many products left the batch: the sample no longer covers it. Draw a new batch.",
+  "BATCH_FAILED": "Could not complete the batch operation."
 }
