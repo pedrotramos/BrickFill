@@ -35,7 +35,38 @@ const CLIENT_CALLS: Record<string, number> = {
 };
 /** The number of calls, pinned on its own: the per-key counts above must add up to it, and the scan must find it. */
 const CLIENT_CALL_TOTAL = 14;
-const withoutComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+/**
+ * The source without its comments: block comments and every `//` comment, whole-line or trailing. Quotes and template
+ * literals are copied as they are, so a `//` inside a string (a URL) stays; a backslash outside them keeps the next
+ * character (an escaped `/` of a regex literal is not a comment). Not a full parser: a regex literal holding an
+ * unescaped `//` would lose the rest of its line, which hides code and so fails the counts below rather than passing.
+ */
+function withoutComments(text: string): string {
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    const char = text[i]!;
+    const next = text[i + 1];
+    if (char === '/' && next === '/') {
+      while (i < text.length && text[i] !== '\n') i += 1;
+    } else if (char === '/' && next === '*') {
+      const end = text.indexOf('*/', i + 2);
+      i = end === -1 ? text.length : end + 2;
+    } else if (char === "'" || char === '"' || char === '`') {
+      let j = i + 1;
+      while (j < text.length && text[j] !== char) j += text[j] === '\\' ? 2 : 1;
+      out += text.slice(i, j + 1);
+      i = j + 1;
+    } else if (char === '\\') {
+      out += text.slice(i, i + 2);
+      i += 2;
+    } else {
+      out += char;
+      i += 1;
+    }
+  }
+  return out;
+}
 
 /**
  * Every use of `useCatalogQuery` in the client source (tests aside), comments removed. A use that is not a call whose
