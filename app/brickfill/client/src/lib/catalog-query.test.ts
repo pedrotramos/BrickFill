@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  createRequestGuard,
   deselectEans,
   flowSegments,
   isStale,
@@ -274,5 +275,40 @@ describe('stale data note', () => {
   it('an unknown or invalid time is not called stale (no data is another message)', () => {
     expect(isStale(null, now)).toBe(false);
     expect(isStale('not a date', now)).toBe(false);
+  });
+});
+
+describe('request guard (a late answer never overwrites a newer state)', () => {
+  it('only the newest request is current', () => {
+    const guard = createRequestGuard();
+    const first = guard.next();
+    expect(guard.isCurrent(first)).toBe(true);
+    const second = guard.next();
+    expect(guard.isCurrent(first)).toBe(false);
+    expect(guard.isCurrent(second)).toBe(true);
+  });
+
+  it('invalidate() (a filter change, a manual pick, unmount) makes the one in flight stale', () => {
+    const guard = createRequestGuard();
+    const pending = guard.next();
+    guard.invalidate();
+    expect(guard.isCurrent(pending)).toBe(false);
+    // a request started after the invalidation is current again
+    expect(guard.isCurrent(guard.next())).toBe(true);
+  });
+
+  it('the select-all race: a response that arrives after the filter changed is dropped', async () => {
+    const guard = createRequestGuard();
+    let scope: string | null = null;
+    let resolveLate!: (matching: string) => void;
+    const late = new Promise<string>((resolve) => (resolveLate = resolve));
+    const token = guard.next(); // select all on "All" (59 matching)
+    const applied = late.then((matching) => {
+      if (guard.isCurrent(token)) scope = matching;
+    });
+    guard.invalidate(); // the user switched to "Not enriched" (3) and the scope was reset
+    resolveLate('first 50 of 59 matching');
+    await applied;
+    expect(scope).toBeNull();
   });
 });
