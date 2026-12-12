@@ -359,10 +359,18 @@ async function targetsUnder44(page: Page): Promise<string[]> {
   });
 }
 
-/** Waits for every running animation (a popover opens with a small scale-up: measured mid-way it is under 44 px). */
+/**
+ * Waits for the running animations that end (a popover opens with a small scale-up: measured half-way it is under
+ * 44 px). Looping ones, a spinner or a pulse, never finish and are not waited for.
+ */
 const settled = (page: Page) =>
   page.evaluate(() =>
-    Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)))
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+        .map((animation) => animation.finished.catch(() => undefined))
+    )
   );
 
 test.describe('on a phone (coarse pointer)', () => {
