@@ -273,7 +273,7 @@ function ReadOnly({ me }: { me: Me }) {
             median={8}
             members={[own]}
             original={[own]}
-            usage={null}
+            usage={{ used: me.limits.usedToday, limit: me.limits.dailyProducts }}
             onAdd={() => undefined}
             onChange={() => undefined}
           />
