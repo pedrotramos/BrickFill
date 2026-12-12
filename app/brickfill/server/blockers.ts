@@ -101,9 +101,11 @@ export function blockersOf(facts: BlockerFacts): Blocker[] {
     blocker(code, 'attribute', attribute.code, { attribute: attribute.code });
   const found: Blocker[] = [];
   if (!facts.hasContent) found.push(blocker('NO_CONTENT', 'text', 'content'));
+  // CLEARED undoes a check: the value is unchecked again until a person accepts or edits it (QA ruling, PR #53).
+  const unchecked = (attribute: AttributeFact) =>
+    attribute.checkState === 'TO_CHECK' || attribute.checkState === 'CLEARED';
   for (const attribute of critical) {
-    if (attribute.hasEvidence && attribute.checkState === 'TO_CHECK')
-      found.push(named('ATTRIBUTE_TO_CHECK', attribute));
+    if (attribute.hasEvidence && unchecked(attribute)) found.push(named('ATTRIBUTE_TO_CHECK', attribute));
   }
   for (const attribute of critical) {
     if (!attribute.hasEvidence) found.push(named('CRITICAL_WITHOUT_EVIDENCE', attribute));

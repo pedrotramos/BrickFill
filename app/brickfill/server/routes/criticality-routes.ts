@@ -5,9 +5,9 @@ import { readCriticality } from '../blockers';
 import { CRITICALITIES, loadCriticalityRules } from '../evidence-rules';
 import { ERROR_MESSAGES, sendError } from '../http-errors';
 import { reviewer } from '../identity';
-import { withLock } from '../lakebase-lock';
+import { type Queryable, withLock } from '../lakebase-lock';
 import { readResultsSchema } from '../lakebase-queries';
-import type { AppKitWithLakebase } from './review-common';
+import type { AppKitWithLakebase, Conflict } from './review-common';
 
 /**
  * The review criticality of the attributes of a subcategory (design 4.7): the default the contract gives (a unit, or
@@ -28,6 +28,39 @@ const OverrideBody = z.object({
 
 /** Audit rows of a rule change belong to no product; they carry this in the product column. */
 const NO_PRODUCT = '*';
+
+const MAX_CHANGES = 20;
+const text = (value: unknown) => (typeof value === 'string' ? value : null);
+
+/**
+ * The conflict of a criticality override (design 4.13, Errata E4): the latest audit event of that attribute's rule,
+ * who wrote it and when, and the change it made. A rule has no product, so the trail is read by its object id.
+ */
+async function readRuleConflict(db: Queryable, S: string, objectId: string): Promise<Conflict> {
+  const events = await db.query(
+    `SELECT id::text AS id, actor, created_at, field_key, before_value, after_value FROM ${S}.audit_event
+     WHERE event_type = 'CRITICALITY_OVERRIDE_SET' AND object_kind = 'ATTRIBUTE' AND object_id = $1
+     ORDER BY id DESC LIMIT ${MAX_CHANGES}`,
+    [objectId]
+  );
+  const latest = events.rows[0];
+  return {
+    latestEventId: text(latest?.id),
+    by: text(latest?.actor),
+    at: latest?.created_at instanceof Date ? latest.created_at.toISOString() : text(latest?.created_at),
+    // the editor saw the revision before the latest save: that save is what changed
+    changes: latest
+      ? [
+          {
+            field: text(latest.field_key) ?? 'criticality',
+            label: null,
+            before: text(latest.before_value),
+            after: text(latest.after_value),
+          },
+        ]
+      : [],
+  };
+}
 
 export async function setupCriticalityRoutes(appkit: AppKitWithLakebase) {
   const { name: schemaName, sql: S } = readAppSchema();
@@ -107,9 +140,13 @@ export async function setupCriticalityRoutes(appkit: AppKitWithLakebase) {
           return { revision: next };
         });
         if (saved.conflict !== undefined) {
-          res
-            .status(409)
-            .json({ code: 'RULE_CONFLICT', error: ERROR_MESSAGES.RULE_CONFLICT, currentRevision: saved.conflict });
+          const conflict = await readRuleConflict(appkit.lakebase, S, `${subcategoryId.data}/${attributeId.data}`);
+          res.status(409).json({
+            code: 'RULE_CONFLICT',
+            error: ERROR_MESSAGES.RULE_CONFLICT,
+            conflict,
+            currentRevision: saved.conflict,
+          });
           return;
         }
         res.json({
