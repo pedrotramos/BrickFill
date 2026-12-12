@@ -89,11 +89,42 @@ class FAQRules(_Strict):
     official_sources_only: bool = True
 
 
+ImageRole = Literal[
+    "FRONT", "BACK", "SIDE", "ANGLE", "DETAIL", "IN_USE", "PACKAGING", "INFOGRAPHIC", "SIZE_CHART", "OTHER"
+]
+
+
 class ImageRules(_Strict):
+    """The ``images.*`` rules (design 4.11). Neutral e-commerce defaults; ``min_width``, ``min_height`` and
+    ``check_white_background`` are the older keys (``image_min_width``, ``image_min_height``) that the quality checks still read.
+
+    ``enabled`` is the default of the ``collect_images`` job parameter; ``require_rights_cleared`` and the counts are read
+    by the app (blockers, gallery) through the same settings resolution (``explain``).
+    """
+
     required: bool = True
     min_width: int = Field(default=1000, ge=1, le=20000)
     min_height: int = Field(default=1000, ge=1, le=20000)
     check_white_background: bool = True
+    enabled: bool = True
+    min_images: int = Field(default=1, ge=0, le=20)
+    max_images: int = Field(default=5, ge=1, le=20)
+    recommended_min: int = Field(default=3, ge=0, le=20)
+    max_candidates: int = Field(default=12, ge=1, le=30)
+    reject_below: int = Field(default=600, ge=100, le=2000)
+    min_side: int = Field(default=1000, ge=200, le=5000)
+    min_sharpness: int = Field(default=20, ge=0, le=1000)
+    canvas: int = Field(default=2000, ge=600, le=4000)
+    aspect: Literal["1:1"] = "1:1"
+    background: Literal["#FFFFFF", "#F5F5F5", "#FAFAFA"] = "#FFFFFF"
+    fill_percent: int = Field(default=85, ge=50, le=100)
+    format: Literal["jpeg", "webp"] = "jpeg"
+    allow_non_white: bool = False
+    allowed_roles: list[ImageRole] = Field(
+        default_factory=lambda: ["FRONT", "BACK", "SIDE", "ANGLE", "DETAIL", "IN_USE"], min_length=1
+    )
+    min_consistency: int = Field(default=80, ge=0, le=100)
+    require_rights_cleared: bool = False
 
 
 AttributeRole = Literal["brand", "manufacturer", "supplier", "model", "color", "size", "taxonomy", "other"]

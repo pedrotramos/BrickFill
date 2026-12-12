@@ -10,6 +10,7 @@ Everything that changes from one retailer to another is configuration, not code.
 | Language-specific vocabulary | Locale packs (`src/brickfill/content/locales/`) | Solution team |
 | Country-specific rules | Market packs (`src/brickfill/content/markets/`) | Solution team |
 | UI language, co-branding | App bundle variables | Whoever deploys the app |
+| Picture uploads in the app | App bundle variable `images_job_id` (job id of "BrickFill · Product images (uploads)"; `none` = uploads off; `grant_access` gives the app CAN_MANAGE_RUN on it) | Whoever deploys the app |
 
 ## Languages
 
