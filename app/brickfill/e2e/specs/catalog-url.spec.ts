@@ -76,7 +76,11 @@ test('a link reproduces the view: tab, chip, search and order, for another perso
     await theirs.goto(link);
     await waitForScreen(theirs, 'catalog-results');
     await theirs.waitForLoadState('networkidle');
-    expect(await describeView(theirs)).toEqual(mine);
+    const same = await describeView(theirs);
+    // the same products: products with the same impact are not in a fixed order between two reads (CI showed two
+    // swap), so the order is not part of the comparison; the order the person chose is (the sort label, in the URL)
+    expect([...same.rows].sort()).toEqual([...mine.rows].sort());
+    expect({ ...same, rows: [] }).toEqual({ ...mine, rows: [] });
     // and what it wrote back is the same address: equal views have equal URLs
     expect(theirs.url()).toBe(link);
   } finally {
