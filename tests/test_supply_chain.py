@@ -109,5 +109,5 @@ def test_every_audit_ignore_is_justified_in_security_md_and_expires():
         assert advisory in security, f"{advisory} is ignored in security.yml but not justified in SECURITY.md"
     if ignored:
         expiry = re.search(r"\[\[ \"\$\(date -u \+%F\)\" < \"(\d{4}-\d{2}-\d{2})\" \]\]", text)
-        assert expiry, "an ignore needs an expiry check: [[ \"$(date -u +%F)\" < \"YYYY-MM-DD\" ]]"
+        assert expiry, 'an ignore needs an expiry check: [[ "$(date -u +%F)" < "YYYY-MM-DD" ]]'
         assert expiry.group(1) in security, "SECURITY.md must state the expiry date of the ignores"
