@@ -10,7 +10,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
   <img src="https://img.shields.io/badge/python-3.11%E2%80%933.12-blue.svg" alt="Python 3.11–3.12">
   <img src="https://img.shields.io/badge/node-22-green.svg" alt="Node.js 22">
-  <img src="https://img.shields.io/badge/status-pre--1.0-orange.svg" alt="Status: pre-1.0">
+  <img src="https://img.shields.io/badge/release-1.0-green.svg" alt="Release 1.0">
 </p>
 
 # BrickFill — evidence-first catalog enrichment on Databricks
@@ -27,8 +27,10 @@ governed pipeline plus a review app on its own Databricks workspace.
   screenshots and return the page's text map so the evidence crop is exact.
 - **Deterministic guardrails.** GTIN check digits, packaging-level GTINs, exact vocabularies, source ranking,
   editorial lengths and banned terms are enforced by code, not by the model.
-- **Human in the loop.** Reviewers approve, edit (always with their own evidence) and publish from a Databricks App,
-  with a full audit trail. Only approved products reach the destination table.
+- **Human in the loop.** Reviewers approve, edit (what an edit needs depends on how critical the attribute is) and publish
+  from a Databricks App, with roles, limits and a global audit log. Only approved products reach the destination table.
+- **Product images, selected and normalized, never generated.** Candidates come from the pages already read; one vision call
+  per product scores them; the reviewer confirms the set. See [Images](docs/images.md).
 - **Global by design.** The UI ships in English, Portuguese (Brazil) and Spanish. The enrichment language, editorial
   profile and market (regulators, search location, marketplaces to deprioritize) are configurable in the bundle and
   on the app's **Settings** screen, globally or per category.
@@ -36,19 +38,20 @@ governed pipeline plus a review app on its own Databricks workspace.
 ## How it works
 
 ```
-Retailer tables ──adapter──► v_products / v_attributes / v_attribute_options   (documented canonical views, contract v1)
+Retailer tables ──adapter──► v_products / v_attributes / v_attribute_options  (+ optional v_product_signals; contract v2)
                                    │                          │
                                    │                          └─► Lakebase synced table ──────────────┐
                                    ▼                                                                  │
-            BrickFill · Enrichment (Lakeflow Jobs, serverless, daily batch sized by the review team)  │
+            BrickFill · Enrichment (Lakeflow Jobs, serverless; a queue the app fills, plus a daily batch)│
               prepare ─► enrich: Firecrawl search + scrape + screenshots ─► Foundation Model ─► rules  │
-                         │                                                                            │
-                         ├─► Delta (immutable history) + UC Volume (screenshots, crops)              │
+                         │                  └─► images: fetch, score, normalize (no Firecrawl)        │
+                         ├─► Delta (immutable history) + UC Volumes (screenshots, crops, images)      │
                          └─► load_lakebase ──────────────────────────────────────────────────► Lakebase Postgres
                                                                                                       │
-            BrickFill app (Databricks Apps): review, edit with evidence, Settings, audit ◄────────────┘
+            BrickFill app (Databricks Apps): plan and confirm, review with evidence, images, ◄────────┘
+              Rules, Runs, Team, Audit                                                                │
                                                                                                       │
-            Approved products Delta table ◄── BrickFill · Publish approved (Lakeflow Jobs) ◄──────────┘
+            Approved products Delta table + published images Volume ◄── BrickFill · Publish approved ◄┘
 ```
 
 The app's **How it works** dialog shows the same flow, with the Databricks SKU behind every step and the Firecrawl
@@ -58,12 +61,12 @@ capabilities used.
 
 | SKU (`billing_origin_product`) | Used for | Cost driver |
 | --- | --- | --- |
-| Serverless Jobs (`JOBS`) | Source contract, prepare, enrich, load, publish, recapture | Runs and products per run |
-| Foundation Model APIs, pay-per-token (`MODEL_SERVING`) | Structuring facts and writing the content | Model choice × tokens per product (the main variable cost) |
+| Serverless Jobs (`JOBS`) | Source contract, prepare, enrich, images, load, publish, recapture | Runs and products per run |
+| Foundation Model APIs, pay-per-token (`MODEL_SERVING`) | Structuring facts and writing the content; one vision call per product for images | Model choice × tokens per product (the main variable cost) |
 | Lakebase Postgres (`LAKEBASE`) | App serving layer, reviews, edits, settings, audit | Hours the compute is awake (scales to zero after 30 min idle) |
 | Lakebase synced tables (`LAKEFLOW_CONNECT` / `DLT`) | Canonical products in Postgres | Snapshot refreshes |
 | Databricks Apps (`APPS`) | Review app | Hours the app is running |
-| Unity Catalog + Volumes | Governance, lineage, the Firecrawl secret, evidence files | Storage (~3–5 GB per 1,000 products) |
+| Unity Catalog + Volumes | Governance, lineage, the Firecrawl secret, evidence files, product images | Storage (~3–5 GB of evidence per 1,000 products; images not measured yet) |
 
 Firecrawl is billed separately in credits (5–10 per product, median 8). See [FinOps](docs/finops.md).
 
@@ -77,7 +80,7 @@ uv sync
 # 1. Platform and jobs (creates the schema, Volumes, Lakebase project and jobs)
 databricks bundle deploy -t dev --profile <PROFILE> --var catalog=<catalog>
 # 2. Store the Firecrawl key as the Unity Catalog secret <catalog>.<schema>.firecrawl_api_key (setup guide)
-# 3. Sample ERP (about a thousand real electronics products) + mock adapter + contract checks
+# 3. Sample ERP (1,296 real electronics products) + mock adapter + contract checks
 databricks bundle run brickfill_mock_source_data -t dev --profile <PROFILE> --var catalog=<catalog>
 # 4. Review app
 cd app/brickfill
@@ -86,7 +89,7 @@ databricks bundle deploy -t dev --profile <PROFILE> \
 databricks bundle run app -t dev --profile <PROFILE>
 ```
 
-The dev data is a **sample catalog of about a thousand real consumer-electronics and appliance products** (real GTINs,
+The dev data is a **sample catalog of 1,296 real consumer-electronics and appliance products** (real GTINs,
 brands and titles, in Brazilian Portuguese; see [`src/brickfill/sample_catalog`](src/brickfill/sample_catalog/README.md)),
 so a demo enrichment finds actual manufacturer and retailer pages. Use `--var content_language=pt-BR --var
 catalog_language=pt-BR --var market=BR` with it. Every enrichment spends model tokens and Firecrawl credits, so start
@@ -108,6 +111,9 @@ Every check runs locally and in CI without a workspace:
 uv sync && uv run ruff check . && uv run ruff format --check . && uv run pytest
 cd app/brickfill && npm ci && npm run typecheck && npm run lint && npm run format && npm test && npm run build
 ```
+
+The browser and accessibility suite (Playwright and axe, about 10 minutes on a laptop) needs a local Postgres and no
+workspace; see [Testing](docs/testing.md).
 
 [CONTRIBUTING.md](CONTRIBUTING.md) has the project rules, the files to regenerate after common changes and how
 releases work. To change evidence capture without spending credits, replay a past run with
@@ -132,18 +138,23 @@ releases work. To change evidence capture without spending credits, replay a pas
 | --- | --- |
 | [Setup guide](docs/setup-guide.md) | Provision production step by step and operate it (daily batches, reprocessing, recapture, troubleshooting) |
 | [Data contract](docs/data-contract.md) | The three canonical views and how to write an adapter for your tables |
-| [Configuration](docs/configuration.md) | Languages, editorial profiles, markets, the Settings screen, co-branding |
-| [Architecture](docs/architecture.md) | Flow, tables, source policy and visual evidence |
+| [Configuration](docs/configuration.md) | Languages, editorial profiles, markets, roles and the team, limits, rules and criticality, images and batch settings, co-branding |
+| [Architecture](docs/architecture.md) | Flow, tables, workflow state, the work queue, source policy and visual evidence |
+| [Images](docs/images.md) | How product images are collected, scored, normalized, reviewed and published |
+| [Threat model](docs/threat-model.md) | What is protected, the threats found and what 1.0 does about each |
 | [FinOps](docs/finops.md) | Consumption per SKU, cost formulas and the queries that check real spend |
+| [Testing](docs/testing.md) | Python, app and browser tests, and how to run them |
+| [UI](docs/ui.md) | Screens, keyboard map, states, accessibility and the contrast table |
 | [Roadmap](docs/roadmap.md) | What is planned next |
+| [Changelog](CHANGELOG.md) | What changed in each release, with the migration notes of 1.0 |
 
 ## Repository layout
 
 | Path | Contents |
 | --- | --- |
-| `databricks.yml`, `resources/` | Platform bundle: schema, Volumes, Lakebase project, jobs. `dev_only.yml` holds the mock-data job |
+| `databricks.yml`, `resources/` | Platform bundle: schema, Volumes (evidence, uploads, published images), Lakebase project, jobs. `dev_only.yml` holds the mock-data job |
 | `adapters/` | `_template/` to start an adapter, `mock/` as a complete example, and the generated contract reference |
-| `notebooks/` | One notebook per job task (`01_source_contract`, `10_prepare`, `11_enrich`, `12_load_lakebase`, `20_publish_approved`, `30_evidence_recapture`; `00_mock_source_data` in dev only) |
+| `notebooks/` | One notebook per job task (`01_source_contract`, `10_prepare`, `11_enrich`, `12_load_lakebase`, `13_images`, `20_publish_approved`, `30_evidence_recapture`; `00_mock_source_data` in dev only) |
 | `src/brickfill/` | Library used by the notebooks; `content/` holds the editorial profiles, locale packs and market packs |
 | `app/brickfill/` | AppKit/React review app (its own bundle) |
 | `scripts/` | App grants, contract doc and content manifest generators, offline replay of evidence crops |

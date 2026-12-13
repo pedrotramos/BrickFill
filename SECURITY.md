@@ -10,7 +10,7 @@ are released as soon as they are ready, and the advisory credits you unless you 
 
 ## Supported versions
 
-BrickFill is pre-1.0: only the latest release receives security fixes.
+Only the latest 1.x release receives security fixes. The [threat model](docs/threat-model.md) lists what is protected and what is accepted.
 
 ## Scope
 

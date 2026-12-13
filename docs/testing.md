@@ -41,7 +41,7 @@ The server limits reads to 300 a minute per person (`X-Dev-User` in fixture mode
 first. The projects run one after another with one worker, and specs use disjoint products (`e2e/support/fixture.ts`)
 so none depends on another's writes. A new spec takes a product no one else uses, or only reads.
 
-A full run takes about 7 minutes on a laptop and about 10 on the CI runner (the three servers start together, about 1.5 minutes of it).
+A full run (about 410 specs) takes about 10 minutes on a laptop and 15 to 17 on the CI runner, three servers starting together being about 1.5 minutes of it. The CI job's timeout is 30 minutes, and it caches Chromium by the e2e lock file.
 
 ## What is covered
 

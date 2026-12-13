@@ -49,7 +49,7 @@ Everything runs on the retailer's own Databricks workspace.
 
 ## Capabilities and Constraints
 
-- **White-label accelerator.** BrickFill is Apache-2.0 and pre-1.0. A retailer maps its own tables to a documented
+- **White-label accelerator.** BrickFill is Apache-2.0 and at version 1.0. A retailer maps its own tables to a documented
   canonical contract (`v_products`, `v_attributes`, `v_attribute_options`). Customer-specific data and rules stay out
   of the core.
 - **Co-branding at runtime:**
@@ -69,7 +69,9 @@ Everything runs on the retailer's own Databricks workspace.
 - **Built since 0.4:** the review workstation with a full keyboard map, product images, runs and enrichment
   confirmation, team roles and an audit stream, guarded batch approval (a server-drawn sample the reviewer judges
   before a locked release), and browser and accessibility tests in CI.
-- **Planned, not built:** scaling for large catalogs (see `docs/roadmap.md`).
+- **Planned, not built:** scaling for large catalogs, a least-privilege Postgres role for the jobs, a tamper-evident audit
+  (hash chain), and a retention policy for evidence and images (see `docs/roadmap.md`). Keyboard shortcuts, browser tests
+  and product images are built.
 
 ## Brand Commitments
 
