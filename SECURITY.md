@@ -46,3 +46,16 @@ of two ways: mark the Security workflow's check contexts (`npm audit`, `pip-audi
 that runs `security.yml` as a reusable workflow (`workflow_call`) and add that job to `ci-ok`'s `needs`.
 
 Lock files: npm resolves from `registry.npmjs.org`; `uv.lock` is regenerated with the `Relock` workflow.
+
+## Known advisories
+
+Nothing is ignored in `npm audit`. `pip-audit` ignores four advisories, with an expiry:
+
+| Advisory | Package | Why it is ignored | Expires |
+| --- | --- | --- | --- |
+| PYSEC-2026-4403 (hash collisions in `orjson.loads`), PYSEC-2026-4404 (heap overflow in `orjson.dumps`), PYSEC-2026-4405 (use after free in `orjson.loads`), PYSEC-2026-4406 (heap overflow in `orjson.dumps`) | `orjson` 3.13.0 | Every release of `orjson` up to the latest (3.13.0) is affected and no fixed version exists. BrickFill never imports it: it arrives through `langsmith`, `langchain-core` and `langchain-openai`, which `databricks-sdk[openai]` installs and BrickFill does not use (the code only calls `serving_endpoints.get_open_ai_client()`). No file of `src/`, `notebooks/` or `scripts/` imports `langchain`, `langsmith` or `orjson`. | 2027-02-15 |
+
+After that date the `pip-audit` job fails again until the ignore is renewed with a new reason or removed. The way out is a
+fixed `orjson` (bump it with the `Relock` workflow) or replacing `databricks-sdk[openai]` with `databricks-sdk` plus
+`openai`, which drops `langchain-openai`, `langsmith` and `orjson` from the production set.
+

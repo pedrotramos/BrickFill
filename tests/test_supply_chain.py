@@ -96,3 +96,18 @@ def test_security_md_lists_the_checks():
     text = (ROOT / "SECURITY.md").read_text()
     for needle in ("Dependabot", "npm audit", "pip-audit", "CodeQL", "gitleaks", "SHA"):
         assert needle in text, needle
+
+
+def test_every_audit_ignore_is_justified_in_security_md_and_expires():
+    """An ignored advisory needs a reason in SECURITY.md and a date after which the audit fails again."""
+    workflow = _load(GITHUB / "workflows" / "security.yml")
+    runs = [s["run"] for s in workflow["jobs"]["pip-audit"]["steps"] if "run" in s]
+    text = " ".join(runs)
+    ignored = re.findall(r"--ignore-vuln\s+(\S+)", text)
+    security = (ROOT / "SECURITY.md").read_text()
+    for advisory in ignored:
+        assert advisory in security, f"{advisory} is ignored in security.yml but not justified in SECURITY.md"
+    if ignored:
+        expiry = re.search(r"\[\[ \"\$\(date -u \+%F\)\" < \"(\d{4}-\d{2}-\d{2})\" \]\]", text)
+        assert expiry, "an ignore needs an expiry check: [[ \"$(date -u +%F)\" < \"YYYY-MM-DD\" ]]"
+        assert expiry.group(1) in security, "SECURITY.md must state the expiry date of the ignores"
