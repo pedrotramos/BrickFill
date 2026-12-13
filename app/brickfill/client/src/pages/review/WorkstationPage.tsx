@@ -41,6 +41,7 @@ import { useElementHeight } from '../../components/review/use-element-height';
 import { useMediaQuery } from '../../components/review/use-media-query';
 import { useWorkstation } from '../../components/review/use-workstation';
 import { parseBatchId } from '../../lib/batch';
+import { sampleDrafts, scopeSampleDrafts } from '../../lib/sample-draft';
 import { approveGate, blockerJump, type BlockerView } from '../../lib/decision';
 import { useShortcuts } from '../../lib/shortcuts';
 import { ImagesStep } from './ImagesStep';
@@ -63,6 +64,8 @@ export function WorkstationPage() {
   // the switch turned off (or the capability lost) ends sample mode at once, and turned on again it comes back
   const access = useBatchAccess({ enabled: batchId !== null });
   const sample = useSampleMode(batchId, ean, access.availability);
+  // the defect being drafted belongs to this page: leaving it, or leaving sample mode, starts the next visit empty
+  useEffect(() => scopeSampleDrafts(sampleDrafts, batchId), [batchId]);
   const sampling = sample.enabled && sample.mode === 'active';
   // while a batch address is being checked, or when it is not a sample, nothing here changes or decides the product
   const mayAct = work.capabilities.act && !sample.enabled;

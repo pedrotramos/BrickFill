@@ -75,7 +75,7 @@ test('an open batch screen and an open queue follow the switch off and on, for a
   reads.report();
 });
 
-test('an open sample workstation follows the switch: the decision bar goes when it turns off and comes back when it turns on', async ({
+test('an open sample workstation follows the switch: the decision bar goes when it turns off and comes back when it turns on, with its draft, which leaving the page drops', async ({
   browser,
   page,
 }, testInfo) => {
@@ -120,7 +120,18 @@ test('an open sample workstation follows the switch: the decision bar goes when 
     await expect(page.getByTestId('sample-reason-OTHER')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('sample-note')).toHaveValue(note);
     await expect(page.getByTestId('sample-defect-confirm')).toBeEnabled();
-    // left unsaved: nothing about the batch changed
+    // left unsaved, the person leaves for the batch page and comes back with the browser's Back: a new visit, empty
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('sample-defect-popover')).toHaveCount(0);
+    await page.getByTestId('sample-back').click();
+    await waitForScreen(page, 'page-batch');
+    await page.goBack();
+    await waitForScreen(page, 'workstation');
+    expect(page.url()).toBe(address);
+    await page.getByTestId('sample-defect').click();
+    await expect(page.getByTestId('sample-reason-OTHER')).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByTestId('sample-defect-popover').getByRole('radio', { checked: true })).toHaveCount(0);
+    await expect(page.getByTestId('sample-note')).toHaveValue('');
     await page.keyboard.press('Escape');
   } finally {
     await setBatchSwitch(admin.request, true);
