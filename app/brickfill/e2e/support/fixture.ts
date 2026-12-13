@@ -25,6 +25,12 @@ export const PRODUCTS = {
   editConflict: { ean: '7900000000013' },
   /** A bulk phone awaiting review: the same edit 409, answered with "keep mine". */
   editKeepMine: { ean: '7900000000020' },
+  /** A bulk phone awaiting review: "keep mine" saved while the page's refresh is still in flight. */
+  editSlowKeepMine: { ean: '7900000000037' },
+  /** A bulk phone awaiting review: the editor is cancelled after a conflict kept its text. */
+  editAbandon: { ean: '7900000000051' },
+  /** A bulk phone awaiting review: an edit refused by a server error leaves no draft behind. */
+  editServerError: { ean: '7900000000044' },
   /** A bulk phone awaiting review: the same 409, answered with "keep mine". */
   keepMine: { ean: '7900000000143' },
   /** A bulk phone awaiting review: its edit is audited, then the restore dialog and the evidence panel are looked at. */

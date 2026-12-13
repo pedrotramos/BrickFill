@@ -513,6 +513,74 @@ describe.skipIf(!enabled)('review domain on Postgres', () => {
       const reply = await override(ean, 'material', { value: 'a', expectedEventId: null });
       expect([reply.status, reply.body?.code]).toEqual([409, 'REVIEW_STALE']);
     });
+
+    it("refuses the event id of another product: it is not this product's latest event", async () => {
+      const ean = await product({ attributes: [{ code: 'material' }] });
+      const other = await product({ attributes: [{ code: 'material' }] });
+      await decide(ean, 'IN_REVIEW');
+      await decide(other, 'IN_REVIEW');
+      const foreign = await lastEvent(other);
+      expect(foreign).not.toBe(await lastEvent(ean));
+      const reply = await override(ean, 'material', { value: 'a', expectedEventId: foreign });
+      expect([reply.status, reply.body?.code]).toEqual([409, 'REVIEW_STALE']);
+      expect(await rows(`SELECT 1 FROM ${A}.attribute_override WHERE product_ean = $1`, [ean])).toHaveLength(0);
+    });
+
+    it('a double submit of one page saves once: the second is refused as stale', async () => {
+      const ean = await product({ attributes: [{ code: 'material' }] });
+      await decide(ean, 'IN_REVIEW');
+      const seen = await lastEvent(ean);
+      const replies = await Promise.all([
+        override(ean, 'material', { value: 'a', expectedEventId: seen }),
+        override(ean, 'material', { value: 'b', expectedEventId: seen }),
+      ]);
+      expect(replies.map((reply) => reply.status).sort()).toEqual([201, 409]);
+      expect(await rows(`SELECT 1 FROM ${A}.attribute_override WHERE product_ean = $1`, [ean])).toHaveLength(1);
+      expect(
+        await rows(`SELECT 1 FROM ${A}.audit_event WHERE product_ean = $1 AND event_type = 'ATTRIBUTE_OVERRIDDEN'`, [
+          ean,
+        ])
+      ).toHaveLength(1);
+    });
+
+    it('an edit and a review decision on the same page: one succeeds, the other is refused', async () => {
+      const ean = await product({ attributes: [{ code: 'material' }] });
+      await decide(ean, 'IN_REVIEW');
+      const seen = await lastEvent(ean);
+      const [edited, decided] = await Promise.all([
+        override(ean, 'material', { value: 'a', expectedEventId: seen }),
+        putReview(ean, { status: 'REJECTED', runId: 'run-1', basedOnEventId: seen, reasonCode: 'OTHER', notes: 'no' }),
+      ]);
+      const statuses = [edited.status, decided.status];
+      expect(statuses.filter((status) => status === 409)).toHaveLength(1);
+      expect(statuses.filter((status) => status < 300)).toHaveLength(1);
+    });
+
+    it.each([
+      ['not a number', 'abc'],
+      ['negative', '-1'],
+      ['a fraction', 1.5],
+      ['too long', '9'.repeat(25)],
+      ['an object', { id: 1 }],
+      ['a list', ['1']],
+      ['a boolean', true],
+    ])('refuses a malformed expectedEventId (%s) with 400 and writes nothing', async (_name, bad) => {
+      const ean = await product({ attributes: [{ code: 'material' }] });
+      const reply = await override(ean, 'material', { value: 'a', expectedEventId: bad });
+      expect([reply.status, reply.body?.code]).toEqual([400, 'INVALID_ATTRIBUTE_OVERRIDE']);
+      expect(await rows(`SELECT 1 FROM ${A}.attribute_override WHERE product_ean = $1`, [ean])).toHaveLength(0);
+      expect(await rows(`SELECT 1 FROM ${A}.audit_event WHERE product_ean = $1`, [ean])).toHaveLength(0);
+    });
+
+    it('refuses an oversized value or reason with 400 and writes nothing', async () => {
+      const ean = await product({ attributes: [{ code: 'material' }] });
+      const expectedEventId = await lastEvent(ean);
+      for (const body of [{ value: 'x'.repeat(4001) }, { reason: 'r'.repeat(2001) }]) {
+        const reply = await override(ean, 'material', { ...body, expectedEventId });
+        expect(reply.status).toBe(400);
+      }
+      expect(await rows(`SELECT 1 FROM ${A}.attribute_override WHERE product_ean = $1`, [ean])).toHaveLength(0);
+    });
   });
 
   describe('PUT .../attributes/:code/check', () => {

@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { PRODUCTS, USERS } from '../support/fixture';
-import { openProduct, selectAttribute } from '../support/review';
+import { openProduct, selectAttribute, waitForScreen } from '../support/review';
 
 /**
  * The review's critical paths as a reviewer walks them (QA-2): a CRITICAL value cannot be edited without its own
@@ -211,9 +211,7 @@ test.describe('two tabs editing one value', () => {
       expect(await stored()).toContain(TYPED.value);
 
       // a reload reads the new state and the editor comes back with the value and the reason
-      await second.reload();
-      await expect(second.getByTestId('workstation')).toBeVisible();
-      await selectAttribute(second, 'storage');
+      await reloadAndSelectStorage(second);
       const back = second.getByTestId('evidence-panel');
       await expect(back.getByRole('textbox', { name: 'New value' })).toHaveValue(TYPED.value);
       await expect(back.getByRole('textbox', { name: 'Reason' })).toHaveValue(TYPED.reason);
@@ -250,7 +248,123 @@ test.describe('two tabs editing one value', () => {
       await context.close();
     }
   });
+
+  test('Cancel on the editor abandons a kept edit for good: the draft is dropped', async ({ browser }) => {
+    const { context, second, panel, stored } = await staleEdit(browser, PRODUCTS.editAbandon.ean);
+    try {
+      await second.getByTestId('conflict-cancel').click();
+      await expect(second.getByTestId('conflict-dialog')).toBeHidden();
+      expect(await stored()).toContain(TYPED.value);
+      await panel.getByRole('button', { name: 'Cancel' }).click();
+      await expect(panel.getByRole('textbox', { name: 'New value' })).toHaveCount(0);
+      expect(await stored()).toBeNull();
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('"Keep mine" saved while the page is still refreshing is based on the conflict\'s event, not the stale one', async ({
+    browser,
+  }) => {
+    const { context, second, panel, stored } = await staleEdit(browser, PRODUCTS.editSlowKeepMine.ean);
+    // the refresh that "Keep mine" starts answers only when the test lets it (a slow network)
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    try {
+      await second.route(/\/api\/products\/\d+\/review$/, async (route) => {
+        if (route.request().method() === 'GET') await gate;
+        await route.continue();
+      });
+      await second.getByTestId('conflict-keep-mine').click();
+      await expect(second.getByTestId('conflict-dialog')).toBeHidden();
+      const saved = second.waitForResponse(isOverridePost);
+      await panel.getByRole('button', { name: 'Save edit' }).click();
+      const response = await saved;
+      expect(response.status()).toBe(201);
+      expect(response.request().postDataJSON()).toMatchObject({ attributeCode: 'storage', value: TYPED.value });
+      await expect.poll(stored).toBeNull();
+    } finally {
+      release();
+      await context.close();
+    }
+  });
 });
+
+test.describe('an edit refused for another reason than a conflict', () => {
+  const TYPED = { value: '1 TB', reason: 'The spec sheet says 1 TB.', excerpt: 'Storage: 1 TB internal' };
+
+  /** A second-tab style edit that the server refuses with a 500: the editor says so and keeps what was typed. */
+  async function failedEdit(page: Page, ean: string) {
+    await openProduct(page, ean);
+    await page.route(
+      (url) => url.pathname.endsWith('/attribute-overrides'),
+      (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({ status: 500, json: { code: 'OVERRIDE_SAVE_FAILED' } })
+          : route.continue()
+    );
+    const panel = await startEdit(page, 'storage');
+    await panel.getByRole('textbox', { name: 'New value' }).fill(TYPED.value);
+    await panel.getByRole('textbox', { name: 'Reason' }).fill(TYPED.reason);
+    await panel.getByRole('textbox', { name: 'Source URL' }).fill(EVIDENCE.sourceUrl);
+    await panel.getByRole('textbox', { name: 'Excerpt that proves the value' }).fill(TYPED.excerpt);
+    await panel.getByRole('button', { name: 'Save edit' }).click();
+    await expect(panel.getByRole('alert')).toBeVisible();
+    // the typed values stay in the open editor so the person can retry
+    await expect(panel.getByRole('textbox', { name: 'New value' })).toHaveValue(TYPED.value);
+    await expect(panel.getByRole('textbox', { name: 'Reason' })).toHaveValue(TYPED.reason);
+    const stored = () =>
+      page.evaluate((key) => window.sessionStorage.getItem(key), `brickfill.draft.review:${ean}:edit.storage`);
+    return { panel, stored };
+  }
+
+  test('a reload after the failure shows no editor: only a conflict is kept', async ({ page }) => {
+    const { stored } = await failedEdit(page, PRODUCTS.editServerError.ean);
+    expect(await stored()).toBeNull();
+    await reloadAndSelectStorage(page);
+    await expect(page.getByTestId('evidence-panel').getByRole('button', { name: 'Edit value' })).toBeVisible();
+    await expect(page.getByTestId('evidence-panel').getByRole('textbox', { name: 'New value' })).toHaveCount(0);
+  });
+});
+
+/**
+ * Reloads the workstation and selects Storage. The reads of one person are rate limited in fixture mode: a page that
+ * says "Try again" (the limiter working) gets it pressed once the limiter answers again, until the row can be picked.
+ */
+async function reloadAndSelectStorage(page: Page) {
+  await page.reload();
+  await waitForScreen(page, 'workstation');
+  const retry = page.getByRole('button', { name: 'Try again' });
+  const row = page.getByTestId('attribute-row-storage');
+  await expect(async () => {
+    await page.waitForLoadState('networkidle');
+    if (await retry.isVisible()) {
+      await expect
+        .poll(async () => (await page.request.get('/api/review/queue/summary')).status(), {
+          intervals: [500, 1_000, 2_000],
+        })
+        .not.toBe(429);
+      await retry.click();
+      await page.waitForLoadState('networkidle');
+    }
+    await expect(retry).toBeHidden({ timeout: 2_000 });
+    for (const group of ['checked', 'verified']) {
+      const toggle = page.getByTestId(`group-toggle-${group}`);
+      if (
+        !(await row.isVisible()) &&
+        (await toggle.count()) &&
+        (await toggle.getAttribute('aria-expanded')) === 'false'
+      ) {
+        await toggle.click();
+      }
+    }
+    await expect(row).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 50_000, intervals: [500, 1_000, 2_000] });
+  await row.click();
+  await expect(row).toHaveAttribute('aria-current', 'true');
+}
 
 /** Edits Storage of the open product with the evidence the CRITICAL class asks for. */
 async function editStorage(page: Page, value: string) {

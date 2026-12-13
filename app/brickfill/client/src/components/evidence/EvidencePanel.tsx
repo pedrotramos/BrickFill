@@ -81,6 +81,8 @@ export interface EvidencePanelProps {
   editRequested?: boolean;
   /** An edit typed before a refused save or a reload: the editor opens with it. */
   keptEdit?: { value: string; reason: string } | null;
+  /** The editor was closed with Cancel: what a refused save kept of it is dropped. */
+  onCancelEdit?: () => void;
   /** These resolve to the error message to show, or null when they succeeded. */
   onSaveEdit?: (value: string, reason: string, evidence: ManualEvidenceDraft) => Promise<string | null>;
   onRemoveOverride?: () => Promise<string | null>;
@@ -117,6 +119,7 @@ function PanelBody({
   busy = false,
   editRequested,
   keptEdit,
+  onCancelEdit,
   onSaveEdit,
   onRemoveOverride,
   removingOverride = false,
@@ -377,7 +380,10 @@ function PanelBody({
                 editorialWithoutEvidence={editorialWithoutEvidence}
                 justificationOnly={justificationOnly}
                 rules={editorialRules}
-                onCancel={() => setEditing(false)}
+                onCancel={() => {
+                  onCancelEdit?.();
+                  setEditing(false);
+                }}
                 onSave={saveEdit}
               />
             ) : null}
