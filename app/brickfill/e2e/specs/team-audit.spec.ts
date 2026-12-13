@@ -8,16 +8,6 @@ import { fadingControls, touchTargetFailures } from '../support/touch';
  * everybody else reads with the reason; the audit log filters, expands, pages by cursor and exports (ADMIN only).
  */
 
-/*
- * Fixture mode counts every request in ONE rate-limit bucket (ip:127.0.0.1, 300 reads a minute): the rate limiter is
- * moved ahead of the fixture identity middleware, so X-Dev-User never reaches it. A spec that reads a lot leaves the
- * next one (workstation.spec.ts) with 429s. Until the middleware order is fixed, this spec waits for the bucket to
- * refill (5 tokens a second) before it ends. Evidence and the proposed fix are in the PR description.
- */
-test.afterAll(async () => {
-  await new Promise((resolve) => setTimeout(resolve, 30_000));
-});
-
 const as = (user: string) => ({ extraHTTPHeaders: { 'X-Dev-User': user } });
 
 /** No CSP violation and no console error while a page is used. */

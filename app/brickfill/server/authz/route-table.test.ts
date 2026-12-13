@@ -14,8 +14,13 @@ import { recordingAppkit, runChain, type RecordedRoute } from './test-harness';
  */
 
 const empty = async () => ({ rows: [] as Record<string, unknown>[] });
+// the workspace switch of guarded batch approval is read before its capability: it is on here, so this matrix is about
+// capabilities (the switch has its own tests in server/batch)
+const settings = async (text: string) => ({
+  rows: /app_settings/.test(text) ? [{ overrides: { batch_enabled: true } }] : ([] as Record<string, unknown>[]),
+});
 const fakeClient = { query: empty, release: () => undefined };
-const lakebase = { query: empty, pool: { query: empty, connect: async () => fakeClient } };
+const lakebase = { query: settings, pool: { query: empty, connect: async () => fakeClient } };
 
 async function recordAll(): Promise<RecordedRoute[]> {
   const found: RecordedRoute[] = [];
@@ -189,7 +194,8 @@ describe('role x route matrix (403 / pass)', () => {
 
   for (const [label, roles] of SUBJECTS) {
     it(`${label}: passes exactly the routes whose capability it holds, 403 on the rest`, async () => {
-      const held = new Set(capabilitiesFor(roles));
+      // the batch switch is on in this matrix (see `settings` above), so a reviewer holds review.batch here
+      const held = new Set(capabilitiesFor(roles, { batchEnabled: true }));
       for (const route of (await recordAll()).filter((r) => capabilityOf(r))) {
         const reply = await guardFor(route, roles);
         const allowed = held.has(capabilityOf(route) as never);
