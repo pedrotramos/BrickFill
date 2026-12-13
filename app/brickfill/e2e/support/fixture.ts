@@ -23,8 +23,6 @@ export const PRODUCTS = {
   draft: { ean: '7900000000389' },
   /** A bulk phone awaiting review: two tabs edit the same value; the second one's 409 keeps its typed edit through Cancel and a reload. */
   editConflict: { ean: '7900000000013' },
-  /** A bulk phone awaiting review: the same edit 409, answered with "keep mine". */
-  editKeepMine: { ean: '7900000000020' },
   /** A bulk phone awaiting review: "keep mine" saved while the page's refresh is still in flight. */
   editSlowKeepMine: { ean: '7900000000037' },
   /** A bulk phone awaiting review: the editor is cancelled after a conflict kept its text. */

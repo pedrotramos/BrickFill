@@ -100,3 +100,31 @@ export async function clearValues(request: APIRequestContext, ean: string, count
   }
   return bundle.attributes.slice(0, count).map((attribute) => attribute.code);
 }
+
+/** The source an edit of a CRITICAL value carries in the specs that edit Storage. */
+export const EDIT_EVIDENCE = {
+  sourceUrl: 'https://shop.example.com/p/phone/storage',
+  excerpt: 'Storage: 256 GB internal',
+};
+
+/** Selects an attribute and opens its editor; resolves to the evidence panel. */
+export async function startEdit(page: Page, code: string) {
+  await selectAttribute(page, code);
+  const panel = page.getByTestId('evidence-panel');
+  await panel.getByRole('button', { name: 'Edit value' }).click();
+  return panel;
+}
+
+/** Edits Storage of the open product with the evidence the CRITICAL class asks for. */
+export async function editStorage(page: Page, value: string) {
+  const panel = await startEdit(page, 'storage');
+  await panel.getByRole('textbox', { name: 'New value' }).fill(value);
+  await panel.getByRole('textbox', { name: 'Reason' }).fill('The retailer page lists it.');
+  await panel.getByRole('textbox', { name: 'Source URL' }).fill(EDIT_EVIDENCE.sourceUrl);
+  await panel.getByRole('textbox', { name: 'Excerpt that proves the value' }).fill(`Storage: ${value} internal`);
+  const saved = page.waitForResponse(
+    (response) => response.url().includes('/attribute-overrides') && response.request().method() === 'POST'
+  );
+  await panel.getByRole('button', { name: 'Save edit' }).click();
+  expect((await saved).status()).toBe(201);
+}

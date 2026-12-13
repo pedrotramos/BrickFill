@@ -50,7 +50,7 @@ A full run takes about 7 minutes on a laptop and about 10 on the CI runner (the 
 | Review with evidence, edit, approve | `smoke.spec.ts`, `workstation.spec.ts` |
 | Edit a **CRITICAL** value: needs its source and excerpt, saved with both | `critical-paths.spec.ts` |
 | Reject with a reason, undo | `workstation.spec.ts` |
-| **409 in two tabs keeps the typed draft**, for a rejection and for an edit of a value (Cancel, reload, "Keep mine") | `critical-paths.spec.ts` |
+| **409 in two tabs keeps the typed draft**: a rejection (`critical-paths.spec.ts`) and an edit of a value, with "Keep mine" never stale again; an edit refused for another reason keeps nothing (`workstation-edit.spec.ts`) | `critical-paths.spec.ts`, `workstation-edit.spec.ts` |
 | A refused approval and its dialog | `smoke.spec.ts` |
 | Enrichment confirmation: what runs, the cost, skipped products, reopened reviews, the daily limit | `enrichment.spec.ts` |
 | Images: reorder by keyboard, reject with a reason, confirm, the `A` key, 409 draft | `images.spec.ts` |
