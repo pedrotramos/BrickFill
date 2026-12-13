@@ -41,7 +41,7 @@ The server limits reads to 300 a minute per person (`X-Dev-User` in fixture mode
 first. The projects run one after another with one worker, and specs use disjoint products (`e2e/support/fixture.ts`)
 so none depends on another's writes. A new spec takes a product no one else uses, or only reads.
 
-A full run takes about 7 minutes on a laptop (the three servers start together, about 1.5 minutes of it).
+A full run takes about 7 minutes on a laptop and about 10 on the CI runner (the three servers start together, about 1.5 minutes of it).
 
 ## What is covered
 
@@ -60,7 +60,11 @@ A full run takes about 7 minutes on a laptop (the three servers start together, 
 | 44 px touch targets, every visible interactive element, **every route** | `routes.spec.ts` (and the phone blocks of `catalog`, `rules`, `team-audit`, `images`, `enrichment`, `workstation-polish`) |
 | Confirmation dialogs and the evidence panel of an edited value (pane and bottom sheet) | `surfaces.spec.ts` |
 
-The list of routes is `e2e/support/routes.ts`; a new route is added there once and every route gate picks it up.
+The list of routes is `e2e/support/routes.ts`: every route the router declares (`client/src/App.tsx`), the old 0.4.x
+addresses that redirect (`/catalog/:ean`, `/settings`, `/templates`, `/templates/:id`, `/attributes`, `/instructions`),
+`/runs/:requestId` and the not-found page, each with a concrete address of the fixture. The CSP, axe and touch gates
+walk it. `route-registry.spec.ts` reads the declared paths from the source and fails when one is missing from the list
+(or the list has one the router no longer has), so a new route cannot be forgotten.
 `support/touch.ts` is the touch audit, `support/a11y.ts` the axe scan (a failure prints the rule, the element and why).
 
 ### Visual checks are structural, not screenshots
@@ -96,4 +100,8 @@ a developer's machine fails there. If a Linux baseline is wanted, generate it in
 - **The edit form never reaches a 409.** The client's `POST /attribute-overrides` sends no `expectedEventId`, so two tabs
   editing one value both save and the second silently replaces the first. The 409 specs use the rejection, which does send
   it.
-- `/runs/:requestId` is covered only through `enrichment.spec.ts` (the run ids belong to its own server).
+- **Rules > Attributes in dark mode** (`/rules?section=attributes`, reached by the old `/attributes` address): the placeholder
+  of the category combobox has 4.32:1 contrast, under the 4.5:1 AA needs. Recorded as `KNOWN_AXE_DEFECTS` (a `test.fixme`
+  for dark, both languages) in `routes.spec.ts`; delete the entry when it is fixed.
+- `/runs/:requestId` is checked as `/runs/1` on the shared server (the page, its CSP, axe and targets); the runs of the
+  enrichment server and their tracker are in `enrichment.spec.ts`.

@@ -52,7 +52,28 @@ test.describe('a CRITICAL value', () => {
       (response) => response.url().includes('/attribute-overrides') && response.request().method() === 'POST'
     );
     await save.click();
-    expect((await saved).status()).toBe(201);
+    const response = await saved;
+    expect(response.status()).toBe(201);
+    // what was typed is what is sent...
+    expect(response.request().postDataJSON()).toMatchObject({
+      attributeCode: 'storage',
+      value: '256 GB',
+      evidence: { sourceUrl: EVIDENCE.sourceUrl, excerpt: EVIDENCE.excerpt },
+    });
+    // ...and what the server kept is that evidence, tied to the edit it supports
+    const state = (await (await request.get(`/api/products/${ean}/review-state`)).json()) as {
+      overrides: { id: string; attribute_code: string; value: string }[];
+      evidence: { override_id: string; attribute_code: string; source_url: string | null; excerpt: string | null }[];
+    };
+    const override = state.overrides.find((item) => item.attribute_code === 'storage');
+    expect(override?.value).toBe('256 GB');
+    const kept = state.evidence.filter((item) => item.override_id === override?.id);
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatchObject({
+      attribute_code: 'storage',
+      source_url: EVIDENCE.sourceUrl,
+      excerpt: EVIDENCE.excerpt,
+    });
     // the value moves to "Checked" once the page has read the edit back
     await expect(page.getByTestId('group-toggle-checked')).toBeVisible();
     await selectAttribute(page, 'storage');

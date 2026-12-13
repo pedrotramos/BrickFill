@@ -25,6 +25,10 @@ async function describeView(page: Page) {
         '[data-testid^="catalog-tab-"][aria-selected="true"], [data-testid^="catalog-tab-"][aria-current="page"], [data-testid^="catalog-tab-"][data-state="active"]'
       )
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-testid')!)),
+    // the chip of the "Needs review" tab that is on ("all" when none was chosen)
+    sub: await page
+      .locator('[data-testid^="catalog-sub-"][data-state="on"]')
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-testid')!)),
     rows,
   };
 }
@@ -52,6 +56,7 @@ test('a link reproduces the view: tab, chip, search and order, for another perso
   const mine = await describeView(page);
   expect(mine.rows.length).toBeGreaterThan(0);
   expect(mine.tabs.length).toBeGreaterThan(0);
+  expect(mine.sub).toEqual(['catalog-sub-awaiting']);
 
   // somebody else, a browser with no storage at all, opens the link
   const other = await browser.newContext({ extraHTTPHeaders: { 'X-Dev-User': USERS.admin } });

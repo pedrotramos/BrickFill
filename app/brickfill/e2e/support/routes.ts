@@ -8,25 +8,41 @@ import { PRODUCTS, USERS } from './fixture';
  */
 export interface AppRoute {
   name: string;
+  /** A concrete address of the fixture. */
   path: string;
+  /** The router's own pattern this address stands for (client/src/App.tsx, and `from` of LEGACY_REDIRECTS). */
+  declared: string;
   user: string;
 }
 
 export const ROUTES: readonly AppRoute[] = [
-  { name: 'overview', path: '/', user: USERS.requester },
-  { name: 'review index', path: '/review', user: USERS.requester },
-  { name: 'review batch', path: '/review/batch', user: USERS.requester },
-  { name: 'workstation', path: `/review/${PRODUCTS.routes.ean}`, user: USERS.reviewer },
-  { name: 'workstation, images', path: `/review/${PRODUCTS.routes.ean}?step=images`, user: USERS.reviewer },
-  { name: 'catalog', path: '/catalog', user: USERS.requester },
-  { name: 'catalog, gallery', path: '/catalog?view=gallery', user: USERS.requester },
-  { name: 'runs', path: '/runs', user: USERS.admin },
-  { name: 'rules', path: '/rules', user: USERS.admin },
-  { name: 'rules, a category', path: '/rules/S-HEAD?section=title', user: USERS.admin },
-  { name: 'rules, a template', path: '/rules/templates/blenders', user: USERS.admin },
-  { name: 'team', path: '/team', user: USERS.admin },
-  { name: 'audit', path: '/audit', user: USERS.admin },
-  { name: 'not found', path: '/no-such-page', user: USERS.requester },
+  { name: 'overview', path: '/', declared: '/', user: USERS.requester },
+  { name: 'review index', path: '/review', declared: '/review', user: USERS.requester },
+  { name: 'review batch', path: '/review/batch', declared: '/review/batch', user: USERS.requester },
+  { name: 'workstation', path: `/review/${PRODUCTS.routes.ean}`, declared: '/review/:ean', user: USERS.reviewer },
+  {
+    name: 'workstation, images',
+    path: `/review/${PRODUCTS.routes.ean}?step=images`,
+    declared: '/review/:ean',
+    user: USERS.reviewer,
+  },
+  { name: 'catalog', path: '/catalog', declared: '/catalog', user: USERS.requester },
+  { name: 'catalog, gallery', path: '/catalog?view=gallery', declared: '/catalog', user: USERS.requester },
+  { name: 'runs', path: '/runs', declared: '/runs', user: USERS.admin },
+  { name: 'runs, one request', path: '/runs/1', declared: '/runs/:requestId', user: USERS.admin },
+  { name: 'rules', path: '/rules', declared: '/rules', user: USERS.admin },
+  { name: 'rules, a category', path: '/rules/S-HEAD?section=title', declared: '/rules/:categoryId', user: USERS.admin },
+  { name: 'rules, a template', path: '/rules/templates/blenders', declared: '/rules/templates/:id', user: USERS.admin },
+  { name: 'team', path: '/team', declared: '/team', user: USERS.admin },
+  { name: 'audit', path: '/audit', declared: '/audit', user: USERS.admin },
+  // old 0.4.x addresses: each is replaced by its new one, so the page that is checked is where it lands
+  { name: 'legacy product', path: `/catalog/${PRODUCTS.routes.ean}`, declared: '/catalog/:ean', user: USERS.reviewer },
+  { name: 'legacy settings', path: '/settings', declared: '/settings', user: USERS.admin },
+  { name: 'legacy templates', path: '/templates', declared: '/templates', user: USERS.admin },
+  { name: 'legacy template', path: '/templates/blenders', declared: '/templates/:id', user: USERS.admin },
+  { name: 'legacy attributes', path: '/attributes', declared: '/attributes', user: USERS.admin },
+  { name: 'legacy instructions', path: '/instructions', declared: '/instructions', user: USERS.admin },
+  { name: 'not found', path: '/no-such-page', declared: '*', user: USERS.requester },
 ] as const;
 
 /**
