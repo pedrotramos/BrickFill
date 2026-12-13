@@ -517,34 +517,20 @@ The Images tab of the workstation, and a photo grid in the Catalog (`?view=galle
   budget card with the 80% note; an append-only audit stream with actor-type filter, diff rows, CSV export and cursor
   paging.
 
-### Guarded batch (planned)
-Batch approval is a guarded release, not an "approve all": a sample the server draws, a lock until the sample is
-checked with defects within the limit, the exact count in the button, a confirmation that restates rule, sample and
-person. The screen is `pages/review/BatchPage.tsx` (a stub until its pull request merges); no component may offer a
-bulk approve outside it.
+### Guarded batch
+Batch approval is a guarded release, never an "approve all" (`/review/batch`, `pages/review/BatchPage.tsx`). Three steps
+on one page, each a bordered panel with its own state (done, active, upcoming):
+- **Eligibility:** who qualifies and, for the rest, the reason. There is no control to pick products: the server decides
+  who is in the batch.
+- **Sample:** the server draws a random sample; each item is judged pass or defect in the review workstation, which shows
+  a **sample banner** (info tone, "7 of 14", the defect limit, how to leave) so a sample product is never mistaken for a
+  normal review. A thin progress bar shows how many are judged; `A` and `R` judge, and every key has a button.
+- **Release:** locked, with the reason, until the whole sample is judged and defects are within the limit. The button
+  names the exact number ("Approve 42 verified products"); its confirmation restates the rule, the sample and the person.
+- **Access:** available to reviewers and admins and only when the workspace has switched the feature on; otherwise an
+  explanation takes the place of the steps. A 409 (the products changed) says so and asks for a new draw.
 
-### Record editor page
-A record with several sections and ordered lists (a category template) is edited on its own page, not in a modal:
-- a ghost "back" button to the list, the record's name as the h1, then its status tag, identifier tag and last save;
-- the sections as panels in a left column, and on desktop a sticky right column (22rem) with a live preview of the
-  result (for a template, the title built from example values with its length against the profile limit, and the
-  fact-sheet outline);
-- ordered lists as bordered, divided rows: a tabular index, the item, its inputs, then ghost up / down / remove;
-- a sticky bottom bar on the content column: the save state ("Unsaved changes" with an amber dot, what is missing to
-  save, or "Saved · revision N"), the optional reason (from 640px up), Cancel and the one blue Save. Leaving with
-  unsaved changes asks first in an alert dialog.
-
-### Change history
-Every editing screen shows its history the same way (`ChangeLog`): a panel whose rows are saves, not fields. The left
-column names the record, the date and revision, the author and the quoted reason; the right one lists each changed
-field with its new value. Lists show what was added (success tag, plus icon) and removed (danger tag, minus icon,
-struck through); a replaced value shows the old one struck through above the new one. Ids are shown by name, and
-events that changed nothing are left out.
-
-### "How it works" dialog
-A wide dialog with four numbered pipeline stages. The steps are selectable 8px outline tiles; the selected one takes
-the ring. Firecrawl steps and the Firecrawl band carry the partner's own orange as credit, the one sanctioned
-non-system hue.
+No other component may offer a bulk approve (`components/batch/no-bulk-approval.test.ts`).
 
 ## Do's and Don'ts
 

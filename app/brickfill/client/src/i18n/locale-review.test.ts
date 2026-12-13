@@ -95,12 +95,19 @@ describe('tone', () => {
     const imperative = opening(
       'Recargue|Seleccione|Complete|Confirme|Presione|Pulse|Intente|Inténtelo|Escriba|Pegue|Suelte|Elija|Marque|' +
         'Corrija|Abra|Revise|Revíselo|Pida|Vea|Agregue|Busque|Use|Defina|Utilice|Verifique|Guarde|Cierre|Añada|Haga|' +
-        'Cambie|Vuelva|Actualice|Pruébelo'
+        'Cambie|Vuelva|Actualice|Pruébelo|Apruebe|Sortee|Cancele|Actívela|Genere|Reduzca|Solicite|Espere'
     );
-    const enclitic = word('usted(es)?|inténtelo|revíselo|pruébelo');
+    // forms that stand mid-sentence: "usted", formal verbs ("que revise", "cuando quiera", "puede revisar") and the
+    // possessive "su" of the reader (your role, account, access, verdict, name)
+    const formal = word(
+      'usted(es)?|inténtelo|revíselo|pruébelo|actívela|' +
+        '(que|hasta que|cuando|si) (revise|empiece|quiera|vuelva|corrija|agregue|elija|use)|' +
+        'que (revisó|empezó)|mientras miraba|verá|(todavía|aún|ya) puede|no puede usar este|' +
+        'su (rol|cuenta|acceso|veredicto|nombre y la hora|límite diario)'
+    );
     const offenders = rows
       .filter((row) => row.language === 'es' && row.namespace !== 'architecture')
-      .filter((row) => imperative.test(row.text) || enclitic.test(row.text))
+      .filter((row) => imperative.test(row.text) || formal.test(row.text))
       .map(id);
     expect(offenders).toEqual([]);
   });

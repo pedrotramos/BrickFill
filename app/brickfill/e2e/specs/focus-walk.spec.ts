@@ -150,7 +150,7 @@ test.describe('dialogs on a desktop', () => {
     const first = await focused(page, `[data-testid="${dialog}"]`);
     expect(first, 'focus moved into the dialog').not.toBeNull();
     expect(first!.outsideScope).toBe(false);
-    const forward = await tabThrough(page, 40, `[data-testid="${dialog}"]`).catch(() => []);
+    const forward = await tabThrough(page, 40, `[data-testid="${dialog}"]`);
     expect(problems(forward)).toEqual([]);
     for (let step = 0; step < 4; step += 1) {
       await page.keyboard.press('Shift+Tab');

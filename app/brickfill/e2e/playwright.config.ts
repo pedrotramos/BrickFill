@@ -20,7 +20,7 @@ const enrichURL = `http://127.0.0.1:${ENRICH_PORT}`;
 // and the two workstation specs, which read the most, on a third
 const WORKSTATION_PORT = PORT + 2;
 const workstationURL = `http://127.0.0.1:${WORKSTATION_PORT}`;
-// and the polish specs (axe on every route, the en-XA layout pass, the focus walk), which only read, on a fourth
+// and the polish specs (the en-XA layout pass and the focus walk), which only read, on a fourth
 const POLISH_PORT = PORT + 3;
 const polishURL = `http://127.0.0.1:${POLISH_PORT}`;
 const reuse = process.env.E2E_REUSE_SERVER === '1';
@@ -50,7 +50,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: /(enrichment|workstation(-polish)?|a11y-routes|en-xa|focus-walk)\.spec\.ts/,
+      testIgnore: /(enrichment|workstation(-polish)?|en-xa|focus-walk)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },
     {
@@ -60,7 +60,7 @@ export default defineConfig({
     },
     {
       name: 'polish',
-      testMatch: /(a11y-routes|en-xa|focus-walk)\.spec\.ts/,
+      testMatch: /(en-xa|focus-walk)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], baseURL: polishURL },
     },
     {

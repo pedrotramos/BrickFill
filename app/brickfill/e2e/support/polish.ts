@@ -1,27 +1,14 @@
 import type { Page } from '@playwright/test';
-import { PRODUCTS } from './fixture';
+import { ROUTES as ALL_ROUTES } from './routes';
 
-/** Every screen of the app, as a path a reviewer can open (read-only: nothing here writes). */
-export const ROUTES = [
-  { name: 'overview', path: '/' },
-  { name: 'review', path: '/review' },
-  { name: 'batch', path: '/review/batch' },
-  { name: 'workstation', path: `/review/${PRODUCTS.keyboard.ean}` },
-  { name: 'workstation-images', path: `/review/${PRODUCTS.editAndApprove.ean}?step=images` },
-  { name: 'catalog', path: '/catalog' },
-  { name: 'catalog-gallery', path: '/catalog?view=gallery' },
-  { name: 'runs', path: '/runs' },
-  { name: 'run-detail', path: '/runs/1' },
-  { name: 'rules', path: '/rules' },
-  { name: 'rules-category', path: '/rules/S-HEAD?section=title' },
-  { name: 'rule-template', path: '/rules/templates/new' },
-  { name: 'team', path: '/team' },
-  { name: 'audit', path: '/audit' },
-  { name: 'not-found', path: '/no-such-page' },
-] as const;
-
-export const LANGUAGES = ['en', 'pt-BR'] as const;
-export const SCHEMES = ['light', 'dark'] as const;
+/**
+ * The screens of the layout pass: the central route registry (support/routes.ts), without the old 0.4.x addresses, which
+ * only redirect to a screen that is already in it. A new route is added there once.
+ */
+export const ROUTES = ALL_ROUTES.filter((route) => !route.name.startsWith('legacy')).map((route) => ({
+  name: route.name.replace(/\W+/g, '-'),
+  path: route.path,
+}));
 
 /** Chooses the UI language before any page script runs (what the header switcher stores). */
 export async function useLanguage(page: Page, language: string): Promise<void> {
@@ -40,15 +27,5 @@ export async function settle(page: Page, language?: string): Promise<void> {
     document
       .getAnimations()
       .every((animation) => animation.effect?.getTiming().iterations === Infinity || animation.playState !== 'running')
-  );
-}
-
-/** Makes the page paint in a color scheme and waits until it has (the app follows the system setting). */
-export async function useScheme(page: Page, scheme: (typeof SCHEMES)[number]): Promise<void> {
-  await page.emulateMedia({ colorScheme: scheme });
-  const dark = 'rgb(17, 23, 28)';
-  await page.waitForFunction(
-    ([wanted, expected]) => (getComputedStyle(document.body).backgroundColor === expected) === (wanted === 'dark'),
-    [scheme, dark] as const
   );
 }

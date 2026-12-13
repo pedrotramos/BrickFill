@@ -201,9 +201,10 @@ terms above; the tone; no fixed locale or `toFixed` in date and number code.
 `en-XA` is a pseudo-locale for dev builds (`i18n/pseudo.ts`): English with accents and every word about 40 percent
 longer, built from the English files. Open the app with `localStorage.setItem('brickfill.language', 'en-XA')` and
 reload; a production bundle does not contain it. `e2e/specs/en-xa.spec.ts` runs every screen in it at 1280 and 390 px
-(and in pt-BR at 390 px): no state tag, flag, badge, button, tab or table head is ellipsized, taller or wider than its
+(and in pt-BR at 390 px; the screens are those of `e2e/support/routes.ts` without the old redirecting addresses): no state tag, flag, badge, button, tab or table head is ellipsized, taller or wider than its
 box, or clipped by a parent, and the page never scrolls sideways. Only identifiers and catalog values may truncate;
-mark them `data-truncate`. The same suite runs axe (all WCAG A and AA rules, any impact) on every route in light and
-dark, in en and pt-BR (`e2e/specs/a11y-routes.spec.ts`).
+mark them `data-truncate`. The axe matrix is `e2e/specs/routes.spec.ts`: every route of `e2e/support/routes.ts` (a new
+route is added there once), WCAG A and AA rules, any impact, in light and dark and in en, pt-BR and es; the same specs
+check the 44 px targets on a phone.
 
 Run them: see `app/brickfill/e2e/README.md`; `E2E_SHOTS_DIR=<dir>` also writes a screenshot of each screen.

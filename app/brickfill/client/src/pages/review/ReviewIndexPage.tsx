@@ -12,6 +12,7 @@ import {
 } from '@databricks/appkit-ui/react';
 import { ArrowRight, CircleCheck, Play } from 'lucide-react';
 import { useTranslation } from '../../i18n/react';
+import { BatchEntry } from '../../components/batch/BatchEntry';
 import { WorkflowBadge } from '../../components/WorkflowBadge';
 import { api } from '../../lib/api/client';
 import { errorText } from '../../lib/api-errors';
@@ -161,6 +162,8 @@ export function ReviewIndexPage() {
           </Button>
         </section>
       ) : null}
+
+      <BatchEntry />
 
       {!queue ? (
         <div className="space-y-2" role="status">

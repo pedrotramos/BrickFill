@@ -67,9 +67,9 @@ Everything runs on the retailer's own Databricks workspace.
   or rejected. The server derives the state; the UI only draws it (`docs/ui.md`). An edit or new evidence reopens an
   approval.
 - **Built since 0.4:** the review workstation with a full keyboard map, product images, runs and enrichment
-  confirmation, team roles and an audit stream, and browser and accessibility tests in CI.
-- **Planned, not built:** the guarded batch approval screen (in review) and scaling for large catalogs (see
-  `docs/roadmap.md`).
+  confirmation, team roles and an audit stream, guarded batch approval (a server-drawn sample the reviewer judges
+  before a locked release), and browser and accessibility tests in CI.
+- **Planned, not built:** scaling for large catalogs (see `docs/roadmap.md`).
 
 ## Brand Commitments
 

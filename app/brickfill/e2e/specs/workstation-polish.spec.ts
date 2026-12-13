@@ -24,9 +24,19 @@ function countReads(page: Page) {
 test.describe('reads', () => {
   test('a product opens with a bounded number of reads: cold, and walking on to the next one', async ({ page }) => {
     const reads = countReads(page);
+    const readAhead = page.waitForRequest(
+      (request) =>
+        request.method() === 'GET' &&
+        /\/api\/products\/(\d+)\/review$/.test(request.url()) &&
+        !request.url().includes(PRODUCTS.keyboard.ean)
+    );
+    // the page's timers are the test's: the read-ahead waits a second, which the test runs past instead of waiting for it
+    await page.clock.install();
     await openProduct(page, PRODUCTS.keyboard.ean);
     await expect(page.getByTestId('queue-position')).toBeVisible();
-    await page.waitForTimeout(2_500); // the read-ahead waits a second
+    await page.clock.runFor(1_500);
+    await readAhead;
+    await page.waitForLoadState('networkidle');
     // the shell has its own reads (config, runs, the Review count); the workstation's own are bounded
     const cold = reads.filter((read) => !SHELL.has(read.split('?')[0]!));
     expect(cold.length, cold.join('\n')).toBeLessThanOrEqual(12);
@@ -40,7 +50,8 @@ test.describe('reads', () => {
     const position = await page.getByTestId('queue-position').innerText();
     await page.getByTestId('queue-next').click();
     await expect(page.getByTestId('queue-position')).not.toHaveText(position);
-    await page.waitForTimeout(2_500);
+    await page.clock.runFor(1_500);
+    await page.waitForLoadState('networkidle');
     // everything this open cost, the shell's Review count included; the shell's runs poll (every 5 s while a run is
     // open, as the fixture's seeded one is) is not the product's own cost and lands in the window by chance
     const opened = reads.filter((read) => read.split('?')[0] !== '/api/enrichment/requests');
@@ -136,6 +147,8 @@ test.describe('phone', () => {
       const match = /\/api\/products\/(\d+)\/review$/.exec(r.url());
       if (match && match[1] !== ean) others.push(match[1]!);
     });
+    // the page's timers are the test's (no real waiting): installed before the page runs, advanced explicitly below
+    await page.clock.install();
     await openProduct(page, ean);
 
     // the first row is whole and not under the decision bar, without scrolling
@@ -160,13 +173,17 @@ test.describe('phone', () => {
     expect(padding).toBeGreaterThanOrEqual((await page.getByTestId('decision-bar').boundingBox())!.height);
     // with Details open the page still scrolls fully clear of the sticky decision bar
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await page.waitForTimeout(300);
-    const lastBox = (await page.getByTestId('editorial-texts').boundingBox())!;
-    const bar = (await page.getByTestId('decision-bar').boundingBox())!;
-    expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(bar.y + 1);
+    await expect
+      .poll(async () => {
+        const last = (await page.getByTestId('editorial-texts').boundingBox())!;
+        const decision = (await page.getByTestId('decision-bar').boundingBox())!;
+        return last.y + last.height <= decision.y + 1;
+      })
+      .toBe(true);
 
-    // touch screens do not read the next product ahead
-    await page.waitForTimeout(2_500);
+    // touch screens do not read the next product ahead: the page's own clock is run past the one second it would wait
+    await page.clock.runFor(2_500);
+    await page.waitForLoadState('networkidle');
     expect(others).toEqual([]);
   });
 });
@@ -188,9 +205,10 @@ test.describe('contrast while a button changes state', () => {
     });
     await page.goto('/review');
     await expect(page.getByTestId('review-start')).toBeEnabled();
-    await page.waitForTimeout(600);
-    const frames = await page.evaluate(() => (window as unknown as { __opacities: number[] }).__opacities);
-    expect(frames.length).toBeGreaterThan(5);
+    const sampled = () => page.evaluate(() => (window as unknown as { __opacities: number[] }).__opacities);
+    // keep sampling until there are enough frames after the button became enabled to say it settled
+    await expect.poll(async () => (await sampled()).length).toBeGreaterThan(30);
+    const frames = await sampled();
     expect(frames.filter((opacity) => opacity !== 0.5 && opacity !== 1)).toEqual([]);
   });
 });
