@@ -1,1 +1,215 @@
-{}
+{
+  "title": "Aprovação em lote protegida",
+  "description": "Aprove vários produtos de uma vez, mas só os que passaram em todas as verificações automáticas, e só depois de você mesmo conferir uma amostra aleatória deles.",
+  "loading": "Carregando o lote…",
+  "backToQueue": "Voltar para a fila",
+  "entry": {
+    "title": "Aprovar um lote verificado",
+    "description": "Produtos que passaram em todas as verificações podem ser aprovados juntos depois que você conferir uma amostra.",
+    "action": "Abrir o lote protegido"
+  },
+  "steps": {
+    "label": "Etapas do lote",
+    "eligible": "Aptos",
+    "sample": "Amostra",
+    "release": "Liberação",
+    "done": "Concluído",
+    "current": "etapa atual",
+    "complete": "concluída"
+  },
+  "category": {
+    "label": "Categoria",
+    "placeholder": "Escolha uma categoria",
+    "loadFailed": "Não foi possível carregar as categorias."
+  },
+  "eligible": {
+    "heading": "Quem está apto",
+    "choose": "Escolha uma categoria. Só produtos que passaram em todas as verificações ficam aptos; os outros continuam na fila de conferência.",
+    "checking": "Verificando os produtos…",
+    "loadFailed": "Não foi possível verificar a categoria",
+    "count_one": "{{count}} produto está apto",
+    "count_other": "{{count}} produtos estão aptos",
+    "unit_one": "produto apto",
+    "unit_other": "produtos aptos",
+    "inBatch_one": "produto neste lote",
+    "inBatch_other": "produtos neste lote",
+    "of": "de {{total}} verificados nesta categoria",
+    "cap": "Um lote tem no máximo {{max}} produtos. Outros {{rest}} esperam o próximo.",
+    "truncated": "Só os primeiros {{count}} produtos desta categoria foram verificados.",
+    "ruleTitle": "A regra",
+    "rule": {
+      "awaiting": "Aguardando conferência, sem mudanças desde o resultado",
+      "clean": "Sem exceção e sem problema de validação",
+      "evidence": "Todo valor obrigatório tem evidência",
+      "critical": "Todo valor crítico foi verificado por uma regra, não só aceito",
+      "images": "As imagens, quando existem, estão confirmadas"
+    },
+    "needPerson_one": "{{count}} produto precisa de uma pessoa",
+    "needPerson_other": "{{count}} produtos precisam de uma pessoa",
+    "needPersonHint": "Eles continuam na fila de conferência, onde uma pessoa pode conferi-los.",
+    "reason": {
+      "NOT_AWAITING_REVIEW": "Já conferido, aprovado ou fora da fila de conferência",
+      "EXCEPTION": "O enriquecimento terminou com uma exceção",
+      "VALIDATION_ISSUES": "Há um problema de validação aberto",
+      "NO_CONTENT": "Não há conteúdo para aprovar",
+      "CRITICAL_NOT_VERIFIED": "Um valor crítico precisa de conferência",
+      "REQUIRED_WITHOUT_EVIDENCE": "Falta a referência de captura de um valor obrigatório",
+      "BLOCKED": "Algo também bloqueia a aprovação individual",
+      "IMAGES_NOT_READY": "As imagens precisam de conferência",
+      "RESULT_CHANGED": "Um resultado mais novo substituiu o sorteado",
+      "CHANGED_SINCE_DRAWN": "Alguém mudou o produto depois do sorteio do lote",
+      "unknown": "Outra verificação não passou"
+    },
+    "emptyTitle": "Nenhum produto está apto ainda",
+    "empty_one": "{{count}} produto precisa de uma pessoa primeiro.",
+    "empty_other": "{{count}} produtos precisam de uma pessoa primeiro.",
+    "emptyNothing": "Nada nesta categoria está pronto para um lote.",
+    "openQueue": "Abrir a fila"
+  },
+  "sample": {
+    "heading": "Amostra",
+    "description": "Sorteada pelo servidor entre as subcategorias. Você confere cada produto como ele está: nada na amostra pode ser editado.",
+    "draw_one": "Sortear uma amostra de {{count}}",
+    "draw_other": "Sortear uma amostra de {{count}}",
+    "drawing": "Sorteando a amostra…",
+    "waiting": "Sorteie a amostra primeiro.",
+    "progress": "{{reviewed}} de {{total}} conferidos",
+    "progressLabel": "Andamento da amostra",
+    "defects": "Defeitos {{defects}} · permitidos {{max}}",
+    "start": "Começar a amostra",
+    "next": "Conferir o próximo produto da amostra",
+    "again": "Abrir a amostra de novo",
+    "keys": "A aprova, R aponta um defeito",
+    "listLabel": "Produtos da amostra",
+    "to": "Para conferir",
+    "pass": "Aprovado",
+    "defect": "Defeito",
+    "resumed": "Continuando a amostra que você começou: {{reviewed}} de {{total}} conferidos.",
+    "stale": "Produtos mudaram desde o sorteio da amostra. Você verá o que mudou antes de qualquer aprovação.",
+    "over": {
+      "title": "Um defeito na amostra bloqueia a liberação",
+      "description": "São permitidos {{max}} defeitos. Corrija o produto na fila e sorteie um novo lote, ou cancele este.",
+      "open": "Abrir o defeito"
+    },
+    "cancel": "Cancelar lote",
+    "cancelTitle": "Cancelar este lote?",
+    "cancelDescription": "A amostra que você conferiu fica na auditoria e nenhum produto é aprovado. Você pode sortear um novo lote quando quiser.",
+    "cancelKeep": "Manter o lote",
+    "cancelling": "Cancelando…",
+    "cancelled": "Lote cancelado. Nada foi aprovado.",
+    "planned_one": "Será sorteada uma amostra de {{count}} produto.",
+    "planned_other": "Será sorteada uma amostra de {{count}} produtos."
+  },
+  "release": {
+    "heading": "Liberação",
+    "button_one": "Aprovar {{count}} produto verificado",
+    "button_other": "Aprovar {{count}} produtos verificados",
+    "locked": {
+      "SAMPLE_INCOMPLETE": "Bloqueada até você conferir a amostra toda: faltam {{remaining}} de {{total}}.",
+      "SAMPLE_TOO_SMALL": "Bloqueada: restaram poucos produtos no lote para a amostra cobri-lo. Sorteie um novo lote.",
+      "CANCELLED": "Este lote foi cancelado.",
+      "RELEASED": "Este lote já foi liberado.",
+      "notDrawn": "Bloqueada até uma amostra ser sorteada e conferida.",
+      "DEFECTS_ABOVE_LIMIT_one": "Bloqueada: a amostra tem {{count}} defeito e são permitidos {{max}}.",
+      "DEFECTS_ABOVE_LIMIT_other": "Bloqueada: a amostra tem {{count}} defeitos e são permitidos {{max}}."
+    },
+    "notPublished": "Aprovar não publica. A publicação continua sendo uma etapa separada.",
+    "recorded": "Registrado na auditoria com a regra, os {{count}} produtos da amostra, seu nome e o horário.",
+    "confirm": {
+      "title_one": "Aprovar {{count}} produto?",
+      "title_other": "Aprovar {{count}} produtos?",
+      "description": "O lote inteiro é aprovado de uma vez, ou nada é aprovado.",
+      "rule": "Regra",
+      "ruleText": "Cada um passou em todas as verificações automáticas e não mudou desde o resultado (regra do lote {{rule}}).",
+      "sample": "Amostra",
+      "who": "Aprovado por",
+      "action_one": "Aprovar {{count}} produto",
+      "action_other": "Aprovar {{count}} produtos",
+      "working": "Aprovando…",
+      "sampleText_one": "{{judged}} de {{total}} conferidos · {{count}} defeito ({{max}} permitidos)",
+      "sampleText_other": "{{judged}} de {{total}} conferidos · {{count}} defeitos ({{max}} permitidos)"
+    },
+    "done": {
+      "title_one": "{{count}} produto aprovado",
+      "title_other": "{{count}} produtos aprovados",
+      "description": "Registrado como {{rule}} por {{user}}. Nada foi publicado ainda.",
+      "audit": "Ver na auditoria",
+      "another": "Começar outro lote"
+    },
+    "changed": {
+      "title": "O lote mudou enquanto você olhava",
+      "description_one": "{{count}} produto saiu dele, então nada foi aprovado.",
+      "description_other": "{{count}} produtos saíram dele, então nada foi aprovado.",
+      "now_one": "Restou {{count}} produto. Confira a nova contagem e confirme de novo.",
+      "now_other": "Restaram {{count}} produtos. Confira a nova contagem e confirme de novo.",
+      "review": "Confirmar o novo lote"
+    },
+    "tooSmall": {
+      "title": "A amostra não cobre mais o lote",
+      "description": "Muitos produtos saíram do lote. Sorteie um novo lote e confira a amostra dele.",
+      "action": "Sortear um novo lote"
+    },
+    "closed": "Este lote já foi liberado ou cancelado.",
+    "ready_one": "A amostra está completa com {{count}} defeito ({{max}} permitidos).",
+    "ready_other": "A amostra está completa com {{count}} defeitos ({{max}} permitidos)."
+  },
+  "access": {
+    "title": "Liberar um lote exige um revisor",
+    "requester": "Seu papel é {{roles}}. Revisores e administradores liberam lotes; você ainda pode conferir produtos na fila de conferência.",
+    "disabled": "A aprovação em lote protegida está desligada neste workspace. Um administrador pode ligá-la em Regras.",
+    "unknown": "Sua conta ainda não tem papel neste workspace. Peça a um administrador para incluir você na equipe.",
+    "rules": "Abrir Regras",
+    "offTitle": "A aprovação em lote protegida está desligada",
+    "failedTitle": "Não foi possível verificar o seu acesso",
+    "failed": "Não foi possível ler o seu acesso, então o lote fica fechado. Tente de novo.",
+    "offAdmin": "Ela está desligada para todos, administradores inclusive. Ligue-a em Regras (Configurações, \"Aprovação em lote protegida\") e volte aqui."
+  },
+  "mode": {
+    "title": "Modo amostra",
+    "position": "{{index}} de {{total}}",
+    "description": "Confira este produto como ele está. Um produto alterado sai do lote, então a edição fica desligada aqui.",
+    "back": "Voltar para o lote",
+    "progress": "Andamento da amostra",
+    "pass": "Aprovar",
+    "defect": "Defeito",
+    "passed": "Marcado como aprovado.",
+    "defected": "Marcado como defeito.",
+    "change": "Mudar o veredito",
+    "next": "Próximo produto da amostra",
+    "done": "A amostra toda foi conferida.",
+    "finish": "Voltar para o lote",
+    "saving": "Salvando…",
+    "saveFailed": "O veredito não foi salvo",
+    "defectTitle": "O que está errado?",
+    "defectDescription": "Escolha um motivo. Ele fica registrado na auditoria com o lote.",
+    "defectConfirm": "Marcar como defeito",
+    "loadFailed": "Não foi possível carregar o lote.",
+    "pending": "Aguardando o seu veredito",
+    "problem": {
+      "notFound": {
+        "title": "Este lote não existe",
+        "description": "O endereço aponta para um lote que não está lá (pode ser antigo ou de outro workspace). Nada aqui faz parte de uma amostra."
+      },
+      "unavailable": {
+        "title": "Você não pode usar este lote",
+        "description": "A aprovação em lote protegida está desligada, ou o seu papel não a inclui, então esta amostra não pode ser conferida."
+      },
+      "error": {
+        "title": "Não foi possível carregar o lote",
+        "description": "Nada foi alterado. Tente de novo, ou volte para a tela do lote."
+      },
+      "closed": {
+        "title": "Este lote está encerrado",
+        "description": "Ele já foi liberado ou cancelado, então a amostra dele não pode mais ser conferida."
+      },
+      "notInSample": {
+        "title": "Este produto não faz parte da amostra",
+        "description": "A amostra deste lote tem outros produtos. Você pode conferir um deles, ou abrir este produto como uma conferência normal."
+      },
+      "toBatch": "Voltar para a tela do lote",
+      "toQueue": "Voltar para a fila",
+      "normal": "Abrir como conferência normal",
+      "nextSample": "Ir para o próximo produto da amostra"
+    }
+  }
+}

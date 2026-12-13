@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import pg from 'pg';
@@ -30,6 +30,7 @@ const RITA = as('rita@x.com', 'u-rita');
 const BIA = as('bia@x.com', 'u-bia');
 const ANA = as('ana@x.com', 'u-ana');
 const REQUESTER = as('req@x.com', 'u-req');
+const EDITOR = as('rex@x.com', 'u-rex');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 interface SampleItem {
@@ -298,7 +299,7 @@ describe.skipIf(!enabled)('guarded batch approval on Postgres', () => {
     await pool.query(
       `INSERT INTO ${A}.team_member (email, roles, updated_by) VALUES
          ('rita@x.com', '{REVIEWER}', 't'), ('bia@x.com', '{REVIEWER}', 't'), ('req@x.com', '{REQUESTER}', 't'),
-         ('ana@x.com', '{ADMIN}', 't')
+         ('ana@x.com', '{ADMIN}', 't'), ('rex@x.com', '{RULES_EDITOR}', 't')
        ON CONFLICT (email) DO NOTHING`
     );
     await setBatchSetting(true);
@@ -375,16 +376,106 @@ describe.skipIf(!enabled)('guarded batch approval on Postgres', () => {
       }
     });
 
-    it('needs the review.batch capability: a reviewer only while the setting is on, an administrator always', async () => {
-      batchEnabledFlag = false;
+    it('needs the review.batch capability: a reviewer or an administrator while the switch is on, whatever the role cache believes', async () => {
+      batchEnabledFlag = false; // the role service's remembered switch is stale: the answer must not depend on it
       try {
-        expect((await eligibility(newCategory(), RITA)).status).toBe(403);
-        expect((await eligibility(newCategory(), RITA)).body?.code).toBe('FORBIDDEN');
+        expect((await eligibility(newCategory(), RITA)).status).toBe(200);
         expect((await eligibility(newCategory(), ANA)).status).toBe(200);
       } finally {
         batchEnabledFlag = true;
       }
       expect((await eligibility(newCategory(), RITA)).status).toBe(200);
+    });
+
+    it('the switch comes first: with it off every identified person gets 403 BATCH_DISABLED, whatever their role and however stale the role cache', async () => {
+      const everyone = [RITA, REQUESTER, ANA, EDITOR];
+      for (const believesEnabled of [true, false]) {
+        batchEnabledFlag = believesEnabled; // what the (cached) role service thinks the switch is
+        await setBatchSetting(false);
+        try {
+          for (const headers of everyone) {
+            for (const reply of [
+              await eligibility(newCategory(), headers),
+              await create(newCategory(), headers),
+              await read(randomUUID(), headers),
+              await cancel(randomUUID(), headers),
+            ]) {
+              expect(reply.status, JSON.stringify(headers)).toBe(403);
+              expect(reply.body?.code, JSON.stringify(headers)).toBe('BATCH_DISABLED');
+            }
+          }
+          expect((await eligibility('c', {})).status).toBe(401); // no identity: 401, switch or not
+        } finally {
+          await setBatchSetting(true);
+          batchEnabledFlag = true;
+        }
+      }
+    });
+
+    it('with the switch on: a reviewer and an administrator are in; a requester and a rules editor get 403 FORBIDDEN, on a stale role cache too', async () => {
+      for (const believesEnabled of [true, false]) {
+        batchEnabledFlag = believesEnabled;
+        try {
+          for (const headers of [RITA, ANA]) expect((await eligibility(newCategory(), headers)).status).toBe(200);
+          for (const headers of [REQUESTER, EDITOR]) {
+            const refused = await eligibility(newCategory(), headers);
+            expect(refused.status).toBe(403);
+            expect(refused.body?.code).toBe('FORBIDDEN');
+          }
+        } finally {
+          batchEnabledFlag = true;
+        }
+      }
+    });
+
+    it('reads the role fresh on every batch route: a role changed in the database counts at once, in both directions, with a role cache that remembers', async () => {
+      const FLIP = as('flip@x.com', 'u-flip');
+      const caching = createAuthz({
+        db: pool,
+        schema: A,
+        env: { LAKEBASE_APP_SCHEMA: schemas.app.name, APP_ADMINS: 'ana@x.com', TIMEZONE_ID: 'UTC' },
+        batchEnabled: () => true,
+        ttlMs: 60_000, // the roles are remembered for a minute: only a fresh read can see the change below
+      });
+      installAuthz(caching);
+      try {
+        await pool.query(
+          `INSERT INTO ${A}.team_member (email, roles, updated_by) VALUES ('flip@x.com', '{REVIEWER}', 't')
+             ON CONFLICT (email) DO UPDATE SET roles = '{REVIEWER}'`
+        );
+        expect((await eligibility(newCategory(), FLIP)).status).toBe(200); // primed as a reviewer
+        expect((await caching.access('flip@x.com')).roles).toEqual(['REVIEWER']);
+        await pool.query(`UPDATE ${A}.team_member SET roles = '{REQUESTER}' WHERE email = 'flip@x.com'`);
+        expect((await caching.access('flip@x.com')).roles).toEqual(['REVIEWER']); // the cache still believes it
+        for (const reply of [
+          await eligibility(newCategory(), FLIP),
+          await create(newCategory(), FLIP),
+          await read(randomUUID(), FLIP),
+          await cancel(randomUUID(), FLIP),
+        ]) {
+          expect(reply.status).toBe(403);
+          expect(reply.body?.code).toBe('FORBIDDEN');
+        }
+        // and the reverse: a grant takes effect at once too, while the cache still remembers the requester
+        expect((await caching.access('flip@x.com')).roles).toEqual(['REQUESTER']);
+        await pool.query(`UPDATE ${A}.team_member SET roles = '{REVIEWER}' WHERE email = 'flip@x.com'`);
+        expect((await caching.access('flip@x.com')).roles).toEqual(['REQUESTER']); // stale the other way
+        expect((await eligibility(newCategory(), FLIP)).status).toBe(200);
+        // a person taken off the team loses it at once as well
+        await pool.query(`UPDATE ${A}.team_member SET active = FALSE WHERE email = 'flip@x.com'`);
+        expect((await eligibility(newCategory(), FLIP)).body?.code).toBe('FORBIDDEN');
+      } finally {
+        await pool.query(`DELETE FROM ${A}.team_member WHERE email = 'flip@x.com'`);
+        installAuthz(
+          createAuthz({
+            db: pool,
+            schema: A,
+            env: { LAKEBASE_APP_SCHEMA: schemas.app.name, APP_ADMINS: 'ana@x.com', TIMEZONE_ID: 'UTC' },
+            batchEnabled: () => batchEnabledFlag,
+            ttlMs: 0,
+          })
+        );
+      }
     });
 
     it('answers 401 without a signed-in user and 403 to a requester, on every route', async () => {

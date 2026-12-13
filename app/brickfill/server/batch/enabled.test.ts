@@ -89,4 +89,18 @@ describe('setupAuthz wires batch.enabled into the reviewer capabilities', () => 
     expect(await capabilitiesOf({})).not.toContain('review.batch');
     expect(await capabilitiesOf({ batch_enabled: 'true' })).not.toContain('review.batch');
   });
+
+  it('tells /api/me whether the workspace switch is on, for every role (an administrator needs it on too)', async () => {
+    const { setupAuthz } = await import('../authz');
+    const switchOf = async (overrides: unknown) => {
+      const authz = await setupAuthz(
+        { lakebase: lakebaseWith(overrides), server: { extend: () => undefined } } as never,
+        { LAKEBASE_APP_SCHEMA: 'app_test' }
+      );
+      return authz.batchEnabled?.();
+    };
+    expect(await switchOf({ batch_enabled: true })).toBe(true);
+    expect(await switchOf({})).toBe(false);
+    expect(await switchOf({ batch_enabled: 'true' })).toBe(false);
+  });
 });

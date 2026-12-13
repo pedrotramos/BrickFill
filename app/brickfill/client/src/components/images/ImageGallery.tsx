@@ -75,10 +75,11 @@ function GallerySkeleton() {
  * move has three ways to be made, a drag, the keyboard and visible buttons, and every change is said out loud for screen
  * readers. Nothing is published from here: the set is saved, and "Confirm images" says you looked at it.
  */
-export function ImageGallery({ ean }: { ean: string }) {
+export function ImageGallery({ ean, readOnly = false }: { ean: string; readOnly?: boolean }) {
   const { t, i18n } = useTranslation();
   const g = useGallery(ean);
-  const canAct = useCanAct();
+  // a product opened in a batch's sample is only looked at: nothing here changes it
+  const canAct = useCanAct() && !readOnly;
   const wide = useMediaQuery('(min-width: 768px)');
   const singleKeys = useSingleKeysEnabled();
   const [product, setProduct] = useState<ProductRow | null>(null);
