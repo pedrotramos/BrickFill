@@ -18,6 +18,7 @@ npm test                                                  # starts `npm run dev`
   bar covers focus. `E2E_SHOTS_DIR=<dir>` writes a screenshot of each screen from `en-xa`. The axe matrix (every route, any
   impact, light and dark, en, pt-BR and es) is `routes.spec.ts`. See `docs/ui.md`.
 - Database settings: `BRICKFILL_FIXTURE_PG_HOST`, `_PORT`, `_DATABASE`, `_USER`, `_PASSWORD` (never a URL).
+- `security/` holds the security regressions (QA-3: origin check, role matrix, rate limit, file routes, headers and CSP in a real browser, `javascript:` links). They run as the `security` project on a server of their own, because they burst the rate limiter on purpose; `npx playwright test --project=security` runs only them.
 - `specs/` holds the specs, `support/` the helpers (`review.ts` flows, `a11y.ts` axe scan, `fixture.ts` which fixture
   product each spec uses; specs use disjoint products). Screenshots and the axe reports are attached to the HTML report
   (`app/brickfill/build/e2e/playwright-report/`, next to `test-results/`, ignored like every build output), which CI uploads as the `playwright-report` artifact.
