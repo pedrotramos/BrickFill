@@ -94,6 +94,12 @@ test('an open sample workstation follows the switch: the decision bar goes when 
     await waitForScreen(page, 'workstation');
     await expect(page.getByTestId('sample-decision')).toHaveCount(1);
     const address = page.url();
+    // a defect half written when the switch goes: a reason that needs a note, and the note
+    const note = 'The colour in the title does not match the photos';
+    await page.getByTestId('sample-defect').click();
+    await page.getByTestId('sample-reason-OTHER').click();
+    await page.getByTestId('sample-note').fill(note);
+    await expect(page.getByTestId('sample-reason-OTHER')).toHaveAttribute('aria-checked', 'true');
 
     // on -> off: back on the tab, sample mode is over: no banner, no Pass or Defect, and it says why
     await setBatchSwitch(admin.request, false);
@@ -109,6 +115,13 @@ test('an open sample workstation follows the switch: the decision bar goes when 
     await comeBackUntil(page, 'sample-decision', true);
     expect(page.url()).toBe(address);
     await expect(page.getByTestId('sample-banner')).toBeVisible();
+    // and the defect is where it was left: the same reason chosen, the same note
+    await page.getByTestId('sample-defect').click();
+    await expect(page.getByTestId('sample-reason-OTHER')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('sample-note')).toHaveValue(note);
+    await expect(page.getByTestId('sample-defect-confirm')).toBeEnabled();
+    // left unsaved: nothing about the batch changed
+    await page.keyboard.press('Escape');
   } finally {
     await setBatchSwitch(admin.request, true);
     await batchEnabled(true);

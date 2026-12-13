@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
   Button,
@@ -14,11 +14,25 @@ import {
 import { ArrowRight, CircleCheck, CircleX, TriangleAlert } from 'lucide-react';
 import { useTranslation } from '../../i18n/react';
 import { NOTE_MAX_LENGTH, REJECT_REASONS, isRejectReason, rejectProblem, type RejectDraft } from '../../lib/decision';
+import { sampleDraftKey, sampleDrafts } from '../../lib/sample-draft';
 import { batchLink, sampleLink } from '../../lib/batch';
 import { useShortcuts } from '../../lib/shortcuts';
 import type { SampleMode } from './use-sample-mode';
 
-const EMPTY: RejectDraft = { reason: null, note: '', suggestRule: false };
+/**
+ * The defect draft of the product on screen, kept in the page's draft store (lib/sample-draft) rather than in this bar:
+ * the bar unmounts when access goes away and mounts again when it comes back, and what was typed must still be there.
+ */
+function useSampleDraft(batchId: string | null, ean: string | null) {
+  const key = batchId && ean ? sampleDraftKey(batchId, ean) : null;
+  useEffect(() => {
+    if (key) sampleDrafts.claim(key);
+  }, [key]);
+  const draft = useSyncExternalStore(sampleDrafts.subscribe, () => sampleDrafts.read(key ?? ''));
+  const setDraft = useCallback((next: RejectDraft) => key && sampleDrafts.write(key, next), [key]);
+  const clearDraft = useCallback(() => key && sampleDrafts.clear(key), [key]);
+  return { draft, setDraft, clearDraft };
+}
 
 /**
  * What a person says about a sample product: it passes, or it has a defect and why. Defect is an outline and sits
@@ -29,7 +43,7 @@ export function SampleDecisionBar({ sample }: { sample: SampleMode }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const id = useId();
-  const [draft, setDraft] = useState<RejectDraft>(EMPTY);
+  const { draft, setDraft, clearDraft } = useSampleDraft(sample.batchId, sample.item?.ean ?? null);
   const [defectOpen, onDefectOpenChange] = useState(false);
   const nextRef = useRef<HTMLButtonElement>(null);
   const problem = rejectProblem(draft);
@@ -112,7 +126,7 @@ export function SampleDecisionBar({ sample }: { sample: SampleMode }) {
     const saved = await sample.judge({ verdict: 'DEFECT', defectReason: draft.reason, note: draft.note });
     if (saved) {
       onDefectOpenChange(false);
-      setDraft(EMPTY);
+      clearDraft();
     }
   };
   const current = sample.item.verdict;
