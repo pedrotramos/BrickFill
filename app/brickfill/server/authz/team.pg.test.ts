@@ -46,8 +46,14 @@ describe.skipIf(!enabled)('roles, limits and budget on Postgres', () => {
     TIMEZONE_ID: 'America/Sao_Paulo',
   };
 
-  async function mount(config: NodeJS.ProcessEnv = env) {
-    authz = createAuthz({ db: pool, schema: A, env: config, now: () => clock });
+  async function mount(config: NodeJS.ProcessEnv = env, extra: { batchOn?: boolean } = {}) {
+    authz = createAuthz({
+      db: pool,
+      schema: A,
+      env: config,
+      now: () => clock,
+      ...(extra.batchOn ? { batchEnabled: () => true, batchEnabledNow: async () => true } : {}),
+    });
     installAuthz(authz);
     await authz.bootstrap();
     const lakebase = { query: (t: string, p?: unknown[]) => pool.query(t, p), pool };
@@ -235,8 +241,29 @@ describe.skipIf(!enabled)('roles, limits and budget on Postgres', () => {
         capabilities: expect.arrayContaining(['catalog.read', 'review.act', 'enrich.request']),
         limits: { dailyProducts: null, usedToday: 0 },
         budget: { monthly: null, used: 0, alertPercent: 80, alert: false },
-        setup: { rulesEditingClosed: false },
+        setup: { rulesEditingClosed: false, batchEnabled: false },
       });
+    });
+    it('reads the roles fresh, never from the 15 s cache, so the batch capability follows a role change at once (both ways)', async () => {
+      await mount(env, { batchOn: true });
+      await pool.query(
+        `INSERT INTO ${A}.team_member (email, roles, updated_by) VALUES ('flip@x.com', '{REVIEWER}', 'test')
+           ON CONFLICT (email) DO UPDATE SET roles = '{REVIEWER}'`
+      );
+      const FLIP = as('flip@x.com', 'u-flip');
+      const mine = async () => (await get('/api/me', FLIP)).body as { roles: string[]; capabilities: string[] };
+      expect((await mine()).capabilities).toContain('review.batch');
+      expect((await authz.access('flip@x.com')).roles).toEqual(['REVIEWER']); // primes the role cache
+      await pool.query(`UPDATE ${A}.team_member SET roles = '{REQUESTER}' WHERE email = 'flip@x.com'`);
+      expect((await authz.access('flip@x.com')).roles).toEqual(['REVIEWER']); // the cache still believes it
+      const demoted = await mine();
+      expect(demoted.roles).toEqual(['REQUESTER']);
+      expect(demoted.capabilities).not.toContain('review.batch');
+      await pool.query(`UPDATE ${A}.team_member SET roles = '{REVIEWER}' WHERE email = 'flip@x.com'`);
+      expect((await authz.access('flip@x.com')).roles).toEqual(['REQUESTER']); // stale the other way
+      const promoted = await mine();
+      expect(promoted.roles).toEqual(['REVIEWER']);
+      expect(promoted.capabilities).toContain('review.batch');
     });
     it('is 401 without identity and for an invalid e-mail', async () => {
       expect((await get('/api/me', {})).status).toBe(401);

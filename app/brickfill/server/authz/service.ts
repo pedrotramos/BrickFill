@@ -35,9 +35,19 @@ export interface Limits {
 
 export interface Authz {
   access(email: string): Promise<Access>;
+  /**
+   * The same answer from a fresh role read: the remembered one (a few seconds old) is ignored, so a role granted or
+   * taken away is seen at once. For the few places where acting on a stale role is wrong (guarded batch approval and
+   * the `/api/me` that decides what its screens show); the rest of the app keeps using `access`.
+   */
+  accessNow?(email: string): Promise<Access>;
   limits(): Promise<Limits>;
   /** True while nobody can edit rules: no active ADMIN or RULES_EDITOR, and the default roles grant none. */
   rulesEditingClosed(): Promise<boolean>;
+  /** The workspace switch of guarded batch approval (`batch.enabled`), for `/api/me`: the screens hide the feature while it is off. */
+  batchEnabled?(): boolean;
+  /** The same switch read now (not the remembered value): `/api/me` and the batch guard answer from it. */
+  batchEnabledNow?(): Promise<boolean>;
   invalidate(): void;
   /** Inserts the members the deployment variables name; never overwrites a row. */
   bootstrap(): Promise<void>;
@@ -52,6 +62,8 @@ export interface AuthzOptions {
   ttlMs?: number;
   /** `batch.enabled` (BE-11): gives reviewers `review.batch`. */
   batchEnabled?: () => boolean;
+  /** Reads `batch.enabled` now. */
+  batchEnabledNow?: () => Promise<boolean>;
 }
 
 interface Snapshot {
@@ -73,8 +85,8 @@ export function createAuthz(options: AuthzOptions): Authz {
   let snapshot: Snapshot | undefined;
   let generation = 0;
 
-  async function load(): Promise<Snapshot> {
-    if (snapshot && now() - snapshot.at < ttl) return snapshot;
+  async function load(fresh = false): Promise<Snapshot> {
+    if (!fresh && snapshot && now() - snapshot.at < ttl) return snapshot;
     const started = generation;
     const [limitRows, editorRows] = await Promise.all([
       db.query(`SELECT * FROM ${S}.app_limit WHERE id = 1`),
@@ -103,32 +115,40 @@ export function createAuthz(options: AuthzOptions): Authz {
     return loaded;
   }
 
+  async function readAccess(rawEmail: string, fresh: boolean): Promise<Access> {
+    const email = rawEmail.trim().toLowerCase();
+    const cached = accessCache.get(email);
+    if (!fresh && cached && now() - cached.at < ttl) return cached.access;
+    const started = generation;
+    const [member, state] = await Promise.all([
+      db.query(`SELECT roles, active, daily_product_limit FROM ${S}.team_member WHERE email = $1`, [email]),
+      load(fresh),
+    ]);
+    const row = member.rows[0];
+    const active = row ? row.active === true : true;
+    const roles = !active ? [] : row ? normalizeRoles(row.roles) : state.limits.defaultRoles;
+    const access: Access = {
+      email,
+      roles,
+      capabilities: capabilitiesFor(roles, { batchEnabled: options.batchEnabled?.() ?? false }),
+      member: Boolean(row),
+      active,
+      dailyProductLimit: row ? integer(row.daily_product_limit) : null,
+    };
+    if (started === generation) {
+      if (accessCache.size >= MAX_CACHED) accessCache.clear();
+      accessCache.set(email, { at: now(), access });
+    }
+    return access;
+  }
+
   const authz: Authz = {
     async access(rawEmail) {
-      const email = rawEmail.trim().toLowerCase();
-      const cached = accessCache.get(email);
-      if (cached && now() - cached.at < ttl) return cached.access;
-      const started = generation;
-      const [member, state] = await Promise.all([
-        db.query(`SELECT roles, active, daily_product_limit FROM ${S}.team_member WHERE email = $1`, [email]),
-        load(),
-      ]);
-      const row = member.rows[0];
-      const active = row ? row.active === true : true;
-      const roles = !active ? [] : row ? normalizeRoles(row.roles) : state.limits.defaultRoles;
-      const access: Access = {
-        email,
-        roles,
-        capabilities: capabilitiesFor(roles, { batchEnabled: options.batchEnabled?.() ?? false }),
-        member: Boolean(row),
-        active,
-        dailyProductLimit: row ? integer(row.daily_product_limit) : null,
-      };
-      if (started === generation) {
-        if (accessCache.size >= MAX_CACHED) accessCache.clear();
-        accessCache.set(email, { at: now(), access });
-      }
-      return access;
+      return readAccess(rawEmail, false);
+    },
+
+    async accessNow(rawEmail) {
+      return readAccess(rawEmail, true);
     },
 
     async limits() {
@@ -138,6 +158,14 @@ export function createAuthz(options: AuthzOptions): Authz {
     async rulesEditingClosed() {
       const { hasEditor, limits } = await load();
       return !hasEditor && !limits.defaultRoles.some((role) => role === 'ADMIN' || role === 'RULES_EDITOR');
+    },
+
+    batchEnabled() {
+      return options.batchEnabled?.() ?? false;
+    },
+
+    async batchEnabledNow() {
+      return options.batchEnabledNow ? options.batchEnabledNow() : (options.batchEnabled?.() ?? false);
     },
 
     invalidate() {
