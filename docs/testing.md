@@ -50,11 +50,11 @@ A full run takes about 7 minutes on a laptop and about 10 on the CI runner (the 
 | Review with evidence, edit, approve | `smoke.spec.ts`, `workstation.spec.ts` |
 | Edit a **CRITICAL** value: needs its source and excerpt, saved with both | `critical-paths.spec.ts` |
 | Reject with a reason, undo | `workstation.spec.ts` |
-| **409 in two tabs keeps the typed draft** (Cancel, reload, "Keep mine") | `critical-paths.spec.ts` |
+| **409 in two tabs keeps the typed draft**, for a rejection and for an edit of a value (Cancel, reload, "Keep mine") | `critical-paths.spec.ts` |
 | A refused approval and its dialog | `smoke.spec.ts` |
 | Enrichment confirmation: what runs, the cost, skipped products, reopened reviews, the daily limit | `enrichment.spec.ts` |
 | Images: reorder by keyboard, reject with a reason, confirm, the `A` key, 409 draft | `images.spec.ts` |
-| Catalog URL reproduces a view | `catalog-url.spec.ts` |
+| Catalog URL reproduces a view; one click on a tab is one step of Back | `catalog-url.spec.ts` |
 | CSP: no violation, no console message, on **every route** | `csp.spec.ts` |
 | axe, WCAG 2.2 AA, zero serious or critical, **every route** in light and dark, English and Brazilian Portuguese | `routes.spec.ts` |
 | 44 px touch targets, every visible interactive element, **every route** | `routes.spec.ts` (and the phone blocks of `catalog`, `rules`, `team-audit`, `images`, `enrichment`, `workstation-polish`) |
@@ -89,19 +89,12 @@ a developer's machine fails there. If a Linux baseline is wanted, generate it in
 
 ## Known gaps and TODO
 
-- **Guarded batch approval** (`/review/batch`, PR #67) is not on `main`: the route is a placeholder, and only that is
-  covered (it opens, it has no axe or CSP violation, it is a 44 px target). When #67 merges, add to
-  `critical-paths.spec.ts`: the batch lock (a reviewer cannot approve a batch whose guard fails), the sample mode, the
-  defect product of the fixture (`Showcase.batch.defect`) stopping the batch, a refused batch (409) keeping the selection,
-  and the audit rows it writes; then give `/review/batch` a populated state in `support/routes.ts`.
-- **Catalog tab clicks push two history entries** (one press of Back does not restore the previous tab). Recorded as
-  `test.fixme` in `catalog-url.spec.ts`; remove `fixme` when `CatalogPage.goTo` ignores a target that is already the
-  address.
-- **The edit form never reaches a 409.** The client's `POST /attribute-overrides` sends no `expectedEventId`, so two tabs
-  editing one value both save and the second silently replaces the first. The 409 specs use the rejection, which does send
-  it.
-- **Rules > Attributes in dark mode** (`/rules?section=attributes`, reached by the old `/attributes` address): the placeholder
-  of the category combobox has 4.32:1 contrast, under the 4.5:1 AA needs. Recorded as `KNOWN_AXE_DEFECTS` (a `test.fixme`
-  for dark, both languages) in `routes.spec.ts`; delete the entry when it is fixed.
+- **Guarded batch approval** (`/review/batch`) is covered beyond the route walk, by `batch.spec.ts` (who sees it, the
+  seeded blocked batch and its defect product, the locked button doing nothing, the sample mode, the phone layout),
+  `batch-switch.spec.ts` (the workspace switch closing and reopening it) and `zz-batch-release.spec.ts` (a defect blocks
+  the release, the sample is judged by keyboard, a product changed behind the page's back refuses the release with
+  "nothing was approved" and the new list, the confirmation, and the audit rows the release wrote). The route walk
+  (`support/routes.ts`) opens it as a requester, who gets the explanation, not the screen: the populated screen is
+  scanned by axe and the touch audit inside those specs.
 - `/runs/:requestId` is checked as `/runs/1` on the shared server (the page, its CSP, axe and targets); the runs of the
   enrichment server and their tracker are in `enrichment.spec.ts`.

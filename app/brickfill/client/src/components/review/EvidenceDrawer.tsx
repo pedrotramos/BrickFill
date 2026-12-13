@@ -38,7 +38,10 @@ export function EvidenceDrawer({
     <Drawer open={open && attribute !== null} onOpenChange={onOpenChange}>
       <DrawerContent className="h-[85dvh] max-h-[85dvh]" data-testid="evidence-drawer">
         <DrawerHeader className="sr-only p-0">
-          <DrawerTitle>{attribute?.name}</DrawerTitle>
+          {/* the dialog's label only: the panel carries the attribute's one h2 (a second heading would be read twice) */}
+          <DrawerTitle asChild>
+            <span>{attribute?.name}</span>
+          </DrawerTitle>
           <DrawerDescription>{t('review:evidence.description')}</DrawerDescription>
         </DrawerHeader>
         {attribute ? (

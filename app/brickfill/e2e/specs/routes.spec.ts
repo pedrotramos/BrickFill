@@ -15,15 +15,6 @@ const LANGUAGES = [
   { code: 'pt-BR', locale: 'pt-BR' },
 ] as const;
 
-/**
- * Known product defects the gate found and this change does not fix (client files outside its scope). Each is a
- * `test.fixme` so it shows up as skipped in every report; delete the entry when the product is fixed.
- */
-const KNOWN_AXE_DEFECTS: Record<string, string> = {
-  'legacy attributes|dark':
-    'Rules > Attributes, dark: the placeholder of the category combobox (#attributes-subcategory) has 4.32:1 contrast (needs 4.5:1)',
-};
-
 for (const scheme of SCHEMES) {
   for (const language of LANGUAGES) {
     test.describe(`axe, ${scheme}, ${language.code}`, () => {
@@ -31,8 +22,6 @@ for (const scheme of SCHEMES) {
 
       for (const route of ROUTES) {
         test(`${route.name} (${route.path})`, async ({ browser, baseURL }, testInfo) => {
-          const known = KNOWN_AXE_DEFECTS[`${route.name}|${scheme}`];
-          test.fixme(known !== undefined, known);
           const context = await browser.newContext({
             baseURL,
             colorScheme: scheme,

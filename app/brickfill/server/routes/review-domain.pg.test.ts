@@ -464,7 +464,7 @@ describe.skipIf(!enabled)('review domain on Postgres', () => {
     });
 
     it('serializes two simultaneous edits of one attribute: both succeed, the later replaces the earlier', async () => {
-      // The edit endpoint has no expected-version field: both writers take the product's advisory lock in turn, so
+      // Without an expectedEventId there is no version to check: both writers take the product's advisory lock in turn, so
       // neither sees a conflict (the OVERRIDE_CONFLICT 409 is only reachable by a writer outside that lock).
       const ean = await product({ attributes: [{ code: 'material' }] });
       const replies = await Promise.all([
@@ -484,6 +484,34 @@ describe.skipIf(!enabled)('review domain on Postgres', () => {
       expect(trail[0]!.before_value).toBeNull(); // no earlier edit: before is the previous edit, not the AI value
       expect(trail[1]!.before_value).toBe(trail[0]!.after_value);
       expect(active[0]!.value).toBe(trail[1]!.after_value);
+    });
+  });
+
+  describe('POST attribute-overrides: expectedEventId', () => {
+    it('answers 409 REVIEW_STALE with the conflict when the product changed since the event the editor saw', async () => {
+      const ean = await product({ attributes: [{ code: 'material' }] });
+      const seen = await lastEvent(ean);
+      expect((await override(ean, 'material', { value: 'first', expectedEventId: seen })).status).toBe(201);
+      const stale = await override(ean, 'material', { value: 'second', expectedEventId: seen });
+      expect([stale.status, stale.body?.code]).toEqual([409, 'REVIEW_STALE']);
+      expect((stale.body?.conflict as { latestEventId: string }).latestEventId).toBe(await lastEvent(ean));
+      const active = await rows(`SELECT value FROM ${A}.attribute_override WHERE product_ean = $1 AND active`, [ean]);
+      expect(active.map((r) => r.value)).toEqual(['first']);
+    });
+
+    it('saves when the event is the latest one, and a client that sends none keeps working', async () => {
+      const ean = await product({ attributes: [{ code: 'material' }] });
+      await decide(ean, 'IN_REVIEW');
+      const fresh = await override(ean, 'material', { value: 'a', expectedEventId: await lastEvent(ean) });
+      expect(fresh.status).toBe(201);
+      expect((await override(ean, 'material', { value: 'b' })).status).toBe(201);
+    });
+
+    it('treats null as "no event seen yet": stale once any event exists', async () => {
+      const ean = await product({ attributes: [{ code: 'material' }] });
+      await decide(ean, 'IN_REVIEW');
+      const reply = await override(ean, 'material', { value: 'a', expectedEventId: null });
+      expect([reply.status, reply.body?.code]).toEqual([409, 'REVIEW_STALE']);
     });
   });
 

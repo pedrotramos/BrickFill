@@ -7,6 +7,7 @@ import {
   catalogHref,
   normalizeSearch,
   parseCatalogSearch,
+  isCurrentAddress,
   serializeCatalogView,
   toProductsQuery,
   toSelectAllBody,
@@ -226,5 +227,21 @@ describe('hasMoreToTheRight (the fade of the scrolling state tabs)', () => {
     expect(hasMoreToTheRight({ scrollLeft: 376, clientWidth: 358, scrollWidth: 734 })).toBe(false);
     expect(hasMoreToTheRight({ scrollLeft: 375.4, clientWidth: 358, scrollWidth: 734 })).toBe(false);
     expect(hasMoreToTheRight({ scrollLeft: 0, clientWidth: 1100, scrollWidth: 1100 })).toBe(false);
+  });
+});
+
+describe('isCurrentAddress (one history entry per change of the view)', () => {
+  it('is true for the query the address already has, with or without the question mark', () => {
+    expect(isCurrentAddress('tab=approved', '?tab=approved')).toBe(true);
+    expect(isCurrentAddress('tab=approved', 'tab=approved')).toBe(true);
+  });
+  it('treats the default view as the empty address', () => {
+    expect(isCurrentAddress('', '')).toBe(true);
+    expect(isCurrentAddress('', '?')).toBe(true);
+  });
+  it('is false for any other target', () => {
+    expect(isCurrentAddress('tab=rejected', '?tab=approved')).toBe(false);
+    expect(isCurrentAddress('', '?tab=approved')).toBe(false);
+    expect(isCurrentAddress('tab=approved', '')).toBe(false);
   });
 });

@@ -27,6 +27,8 @@
   --secondary-foreground: #11171c;
   --muted: #f6f7f9;
   --muted-foreground: #5f7281;
+  /* The empty value of a field on the input surface (placeholders): 4.5:1 on it, which muted text is not in dark. */
+  --placeholder: #5f7281;
   /* Hover of outline and ghost controls and of selected rows: the action blue as a wash. */
   --accent: #edf3f9;
   --accent-foreground: #0e538b;
@@ -129,6 +131,7 @@
   --secondary-foreground: #e8ecf0;
   --muted: #1f282f;
   --muted-foreground: #92a4b3;
+  --placeholder: #a3b4c2;
   --accent: #1c3448;
   --accent-foreground: #8acaff;
   --destructive: #f07a92;
@@ -175,6 +178,7 @@
     --secondary-foreground: #e8ecf0;
     --muted: #1f282f;
     --muted-foreground: #92a4b3;
+    --placeholder: #a3b4c2;
     --accent: #1c3448;
     --accent-foreground: #8acaff;
     --destructive: #f07a92;
@@ -466,6 +470,7 @@ a.bg-primary:hover {
 @theme inline {
   --radius-xl: calc(var(--radius) + 2px);
   --color-primary-hover: var(--primary-hover);
+  --color-placeholder: var(--placeholder);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);

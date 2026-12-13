@@ -276,6 +276,7 @@ export function WorkstationPage() {
         onClear: mayAct ? () => work.clearing.start(selectedView.code) : undefined,
         busy: work.pending !== null || decided || work.decidedElsewhere !== null,
         editRequested,
+        keptEdit: mayAct ? work.keptEdit(selectedView.code) : null,
         onSaveEdit: mayAct
           ? (value: string, reason: string, draft: Parameters<typeof work.saveOverride>[4]) =>
               work.saveOverride(selectedView.code, selectedView.name, value, reason, draft)

@@ -79,6 +79,8 @@ export interface EvidencePanelProps {
   busy?: boolean;
   /** Open straight into the editor (the row's Edit action). */
   editRequested?: boolean;
+  /** An edit typed before a refused save or a reload: the editor opens with it. */
+  keptEdit?: { value: string; reason: string } | null;
   /** These resolve to the error message to show, or null when they succeeded. */
   onSaveEdit?: (value: string, reason: string, evidence: ManualEvidenceDraft) => Promise<string | null>;
   onRemoveOverride?: () => Promise<string | null>;
@@ -114,6 +116,7 @@ function PanelBody({
   onClear,
   busy = false,
   editRequested,
+  keptEdit,
   onSaveEdit,
   onRemoveOverride,
   removingOverride = false,
@@ -126,7 +129,7 @@ function PanelBody({
   header,
 }: EvidencePanelProps) {
   const { t } = useTranslation();
-  const [editing, setEditing] = useState(Boolean(editRequested && onSaveEdit));
+  const [editing, setEditing] = useState(Boolean((editRequested || keptEdit) && onSaveEdit));
   const [draft, setDraft] = useState<ManualEvidenceDraft | null>(null);
   const [savingEvidence, setSavingEvidence] = useState(false);
   const [removingEvidence, setRemovingEvidence] = useState<number | null>(null);
@@ -369,7 +372,8 @@ function PanelBody({
             {editing && onSaveEdit ? (
               <ValueEditor
                 criticality={criticality}
-                initialValue={attribute.effectiveValue ?? attribute.aiValue ?? ''}
+                initialValue={keptEdit?.value ?? attribute.effectiveValue ?? attribute.aiValue ?? ''}
+                initialReason={keptEdit?.reason}
                 editorialWithoutEvidence={editorialWithoutEvidence}
                 justificationOnly={justificationOnly}
                 rules={editorialRules}

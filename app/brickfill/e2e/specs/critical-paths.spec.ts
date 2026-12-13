@@ -167,6 +167,91 @@ test.describe('two tabs on one product', () => {
   });
 });
 
+test.describe('two tabs editing one value', () => {
+  const TYPED = { value: '512 GB', reason: 'The box says 512 GB.', excerpt: 'Storage: 512 GB internal' };
+  const isOverridePost = (response: { url(): string; request(): { method(): string } }) =>
+    response.url().includes('/attribute-overrides') && response.request().method() === 'POST';
+
+  /** The second tab types an edit of Storage; the first saves another one; the second's save is then refused. */
+  async function staleEdit(browser: Browser, ean: string) {
+    const context = await browser.newContext({ extraHTTPHeaders: { 'X-Dev-User': USERS.admin } });
+    const first = await context.newPage();
+    const second = await context.newPage();
+    await openProduct(first, ean);
+    await openProduct(second, ean);
+    const panel = await startEdit(second, 'storage');
+    await panel.getByRole('textbox', { name: 'New value' }).fill(TYPED.value);
+    await panel.getByRole('textbox', { name: 'Reason' }).fill(TYPED.reason);
+    await panel.getByRole('textbox', { name: 'Source URL' }).fill(EVIDENCE.sourceUrl);
+    await panel.getByRole('textbox', { name: 'Excerpt that proves the value' }).fill(TYPED.excerpt);
+    await editStorage(first, '128 GB');
+
+    const refused = second.waitForResponse(isOverridePost);
+    await panel.getByRole('button', { name: 'Save edit' }).click();
+    const response = await refused;
+    expect(response.status()).toBe(409);
+    expect(response.request().postDataJSON()).toHaveProperty('expectedEventId');
+    await expect(second.getByTestId('conflict-dialog')).toBeVisible();
+    await expect(second.getByTestId('conflict-dialog')).toContainText(/storage/i);
+    const stored = () =>
+      second.evaluate((key) => window.sessionStorage.getItem(key), `brickfill.draft.review:${ean}:edit.storage`);
+    return { context, second, panel, stored };
+  }
+
+  test('a refused edit (409) keeps what the second tab typed: through Cancel and through a reload', async ({
+    browser,
+  }) => {
+    const { context, second, panel, stored } = await staleEdit(browser, PRODUCTS.editConflict.ean);
+    try {
+      // Cancel changes nothing: the editor still holds the text, and so does the browser's draft
+      await second.getByTestId('conflict-cancel').click();
+      await expect(second.getByTestId('conflict-dialog')).toBeHidden();
+      await expect(panel.getByRole('textbox', { name: 'New value' })).toHaveValue(TYPED.value);
+      await expect(panel.getByRole('textbox', { name: 'Reason' })).toHaveValue(TYPED.reason);
+      expect(await stored()).toContain(TYPED.value);
+
+      // a reload reads the new state and the editor comes back with the value and the reason
+      await second.reload();
+      await expect(second.getByTestId('workstation')).toBeVisible();
+      await selectAttribute(second, 'storage');
+      const back = second.getByTestId('evidence-panel');
+      await expect(back.getByRole('textbox', { name: 'New value' })).toHaveValue(TYPED.value);
+      await expect(back.getByRole('textbox', { name: 'Reason' })).toHaveValue(TYPED.reason);
+
+      // on the new state the same words are accepted (with their evidence, which is typed again), and the draft is gone
+      await back.getByRole('textbox', { name: 'Source URL' }).fill(EVIDENCE.sourceUrl);
+      await back.getByRole('textbox', { name: 'Excerpt that proves the value' }).fill(TYPED.excerpt);
+      const saved = second.waitForResponse(isOverridePost);
+      await back.getByRole('button', { name: 'Save edit' }).click();
+      const response = await saved;
+      expect(response.status()).toBe(201);
+      expect(response.request().postDataJSON()).toMatchObject({ attributeCode: 'storage', value: TYPED.value });
+      await expect.poll(stored).toBeNull();
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('"Keep mine" leaves the typed edit in the editor, and saving it sends the same words', async ({ browser }) => {
+    const { context, second, panel, stored } = await staleEdit(browser, PRODUCTS.editKeepMine.ean);
+    try {
+      await second.getByTestId('conflict-keep-mine').click();
+      await expect(second.getByTestId('conflict-dialog')).toBeHidden();
+      await expect(panel.getByRole('textbox', { name: 'New value' })).toHaveValue(TYPED.value);
+      await expect(panel.getByRole('textbox', { name: 'Reason' })).toHaveValue(TYPED.reason);
+      expect(await stored()).toContain(TYPED.value);
+      const saved = second.waitForResponse(isOverridePost);
+      await panel.getByRole('button', { name: 'Save edit' }).click();
+      const response = await saved;
+      expect(response.status()).toBe(201);
+      expect(response.request().postDataJSON()).toMatchObject({ attributeCode: 'storage', value: TYPED.value });
+      await expect.poll(stored).toBeNull();
+    } finally {
+      await context.close();
+    }
+  });
+});
+
 /** Edits Storage of the open product with the evidence the CRITICAL class asks for. */
 async function editStorage(page: Page, value: string) {
   const panel = await startEdit(page, 'storage');

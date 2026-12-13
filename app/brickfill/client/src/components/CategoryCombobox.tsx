@@ -71,7 +71,7 @@ export function CategoryCombobox({
           role="combobox"
           variant="outline"
         >
-          <span className={`truncate ${selected ? '' : 'text-muted-foreground'}`}>
+          <span className={`truncate ${selected ? '' : 'text-placeholder'}`}>
             {selected?.name ?? (value ? value : (allLabel ?? placeholder))}
           </span>
           <ChevronsUpDown aria-hidden className="ml-2 h-4 w-4 shrink-0 opacity-50" />

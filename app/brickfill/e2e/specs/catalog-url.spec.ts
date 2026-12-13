@@ -126,11 +126,9 @@ test('a link reproduces the view: tab, chip, search and order, for another perso
   }
 });
 
-// KNOWN PRODUCT DEFECT (reported in the PR, not fixed here: the catalog is not in this task's files). One click on a tab
-// pushes the same address twice (Radix Tabs calls onValueChange on mouse down and again on focus, before the router has
-// moved), so Back first lands on the same view and a second press is needed. When CatalogPage.goTo ignores a target that
-// is already the address, remove `fixme`.
-test.fixme('one press of Back restores the view before', async ({ page }) => {
+// One click on a tab pushes ONE history entry (Radix Tabs calls onValueChange on mouse down and again on focus, before the
+// router has moved): Back restores the previous view with one press.
+test('one press of Back restores the view before', async ({ page }) => {
   await page.goto('/catalog');
   await waitForScreen(page, 'catalog-results');
   await page.getByTestId('catalog-tab-approved').click();

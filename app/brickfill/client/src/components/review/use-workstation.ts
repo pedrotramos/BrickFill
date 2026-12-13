@@ -447,7 +447,15 @@ export function useWorkstation(ean: string) {
       const proof = await evidencePayload(ean, code, draft);
       await api.request(`/api/products/${encodeURIComponent(ean)}/attribute-overrides`, z.unknown(), {
         method: 'POST',
-        body: { attributeCode: code, attributeName: name, value, reason, evidence: proof },
+        body: {
+          attributeCode: code,
+          attributeName: name,
+          value,
+          reason,
+          evidence: proof,
+          // the event this page showed: a newer one is somebody else's change, refused with a 409
+          expectedEventId: eventRef.current,
+        },
         fallbackKey: 'errors:OVERRIDE_SAVE_FAILED',
       });
       drafts.discard(key);
@@ -460,6 +468,16 @@ export function useWorkstation(ean: string) {
       }
       return errorText(error, 'errors:OVERRIDE_SAVE_FAILED');
     }
+  };
+
+  /** What a refused or interrupted edit of this attribute left behind, for the editor to open with. */
+  const keptEdit = (code: string): { value: string; reason: string } | null => {
+    const kept = drafts.get(draftKey('review', ean, `edit.${code}`))?.value as
+      | { value?: unknown; reason?: unknown }
+      | undefined;
+    return kept && typeof kept.value === 'string' && typeof kept.reason === 'string'
+      ? { value: kept.value, reason: kept.reason }
+      : null;
   };
 
   const [removingOverride, setRemovingOverride] = useState<string | null>(null);
@@ -679,6 +697,7 @@ export function useWorkstation(ean: string) {
     panelEpoch,
     accept,
     saveOverride,
+    keptEdit,
     removeOverride,
     removingOverride,
     addEvidence,

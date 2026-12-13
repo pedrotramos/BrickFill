@@ -27,6 +27,15 @@ const AttributeOverrideBody = z.object({
   value: z.string().min(1).max(4000),
   reason: z.string().min(3).max(2000),
   evidence: ManualEvidenceBody.optional(),
+  /**
+   * The latest event the editor showed (null: none yet). Optional for API clients: left out, the edit is not checked
+   * against it. Sent, a newer event means the product changed meanwhile and the edit is refused with a 409.
+   */
+  expectedEventId: z
+    .union([z.string().regex(/^\d{1,19}$/), z.number().int().nonnegative()])
+    .nullable()
+    .optional()
+    .transform((value) => (value === undefined ? undefined : value === null ? null : String(value))),
 });
 
 const AttributeCheckBody = z.object({
@@ -106,6 +115,12 @@ export function setupOverrideRoutes(context: ReviewContext) {
         // product's lock, and reopens an approval. Deactivating comes first, in its own statement: the sub-statements
         // of one WITH run in no guaranteed order, and the unique index allows a single active edit at any moment.
         const result = await withLock(appkit.lakebase.pool, productKey(schemaName, ean.data), async (client) => {
+          if (body.data.expectedEventId !== undefined) {
+            const lastEventId = lastEventOf((await client.query(lastEventQuery(S), [ean.data])).rows);
+            if (body.data.expectedEventId !== lastEventId) {
+              return { conflict: await readConflict(client, S, ean.data, body.data.expectedEventId), saved: null };
+            }
+          }
           const previous = await client.query(
             `UPDATE ${S}.attribute_override SET active = FALSE
              WHERE product_ean = $1 AND attribute_code = $2 AND active = TRUE
@@ -146,9 +161,13 @@ export function setupOverrideRoutes(context: ReviewContext) {
             ]
           );
           await reopenApproval(client, S, ean.data, user);
-          return saved;
+          return { conflict: null, saved };
         });
-        res.status(201).json(result.rows[0]);
+        if (!result.saved) {
+          sendConflict(res, 'REVIEW_STALE', result.conflict);
+          return;
+        }
+        res.status(201).json(result.saved.rows[0]);
       } catch (error) {
         if (isUniqueViolation(error)) {
           const conflict = await readConflict(appkit.lakebase, S, ean.data, undefined);

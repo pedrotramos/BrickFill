@@ -37,6 +37,7 @@ import {
   activeFilters,
   parseCatalogSearch,
   serializeCatalogView,
+  isCurrentAddress,
   type CatalogView,
 } from '../lib/catalog-url';
 import { categoryOptions, type CategoryOption, type CategoryTreeRow } from '../lib/category-tree';
@@ -61,8 +62,13 @@ export function CatalogPage() {
   const { enrichment } = useAppConfig();
   const canEnrich = useCanEnrich();
 
-  const goTo = (next: CatalogView, replace = false) =>
-    setSearchParams(new URLSearchParams(serializeCatalogView(next)), { replace });
+  const goTo = (next: CatalogView, replace = false) => {
+    const query = serializeCatalogView(next);
+    // one click can reach here twice before the router has moved: the second push of the same address is dropped, so
+    // one press of Back leaves the view
+    if (isCurrentAddress(query, window.location.search)) return;
+    setSearchParams(new URLSearchParams(query), { replace });
+  };
 
   // sorting by impact needs signal data: a link that carries it to a catalog without any falls back, and says so
   const [impactNotice, setImpactNotice] = useState(false);
