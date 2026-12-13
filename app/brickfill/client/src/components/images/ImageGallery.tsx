@@ -779,7 +779,7 @@ export function ImageGallery({ ean, readOnly = false }: { ean: string; readOnly?
               >
                 {t('images:details.open')}
               </Button>
-              <Drawer open={detailsOpen} onOpenChange={setDetailsOpen}>
+              <Drawer autoFocus open={detailsOpen} onOpenChange={setDetailsOpen}>
                 <DrawerContent data-testid="images-details">
                   <DrawerHeader>
                     <DrawerTitle>{t('images:details.title')}</DrawerTitle>

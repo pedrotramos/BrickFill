@@ -117,7 +117,7 @@
     "title_one": "{{count}} produto está sendo enriquecido",
     "title_other": "{{count}} produtos estão sendo enriquecidos",
     "description": "A lista se atualiza sozinha quando a execução termina. Você pode continuar trabalhando.",
-    "finished": "Enriquecimento concluído. O novo conteúdo está pronto para revisão.",
+    "finished": "Enriquecimento concluído. O novo conteúdo está pronto para conferência.",
     "failed": "A execução do enriquecimento falhou. Abra a execução para ver o motivo.",
     "followRuns": "Acompanhar em Execuções",
     "queued": "Na fila. Começa em breve; você pode continuar trabalhando."

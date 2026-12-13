@@ -20,8 +20,8 @@
     "titleRetry_one": "Reintentar {{count}} producto fallido",
     "titleRetry_other": "Reintentar {{count}} productos fallidos",
     "titleLoading": "Enriquecer productos",
-    "description": "Revise qué se ejecutará y cuánto cuesta. No se gasta nada hasta que confirme.",
-    "nothingSpent": "No se gasta nada hasta que confirme.",
+    "description": "Revisa qué se ejecutará y cuánto cuesta. No se gasta nada hasta que confirmes.",
+    "nothingSpent": "No se gasta nada hasta que confirmes.",
     "preparing": "Preparando el plan…",
     "planFailed": "No se pudo preparar el plan. No se gastó nada.",
     "refreshing": "Actualizando el plan…",
@@ -43,15 +43,15 @@
     "time": "Tiempo",
     "minutes_one": "Unos {{count}} minuto para esta ejecución",
     "minutes_other": "Unos {{count}} minutos para esta ejecución",
-    "daily": "Su límite diario",
+    "daily": "Tu límite diario",
     "dailyValue": "{{used}} de {{limit}} productos usados hoy → {{after}} después de esta ejecución",
     "dailyNone": "{{used}} productos hoy → {{after}} después de esta ejecución. Sin límite diario.",
     "budget": "Presupuesto del workspace",
     "budgetValue": "{{used}} de {{budget}} créditos este mes ({{percent}})",
     "budgetNone": "{{used}} créditos este mes. No hay presupuesto mensual definido.",
-    "basisHistory": "Según sus últimos {{count}} productos.",
+    "basisHistory": "Según tus últimos {{count}} productos.",
     "basisDefault": "Aún sin historial: son valores típicos.",
-    "budgetWarning": "El workspace usó {{percent}} del presupuesto de este mes. Todavía puede ejecutar esto.",
+    "budgetWarning": "El workspace usó {{percent}} del presupuesto de este mes. Todavía puedes ejecutar esto.",
     "budgetFull": "El presupuesto mensual se agotó. Las nuevas solicitudes quedan bloqueadas hasta que un Admin lo aumente.",
     "images": "Recopilar también las imágenes del producto",
     "imagesHint": "No usa créditos de búsqueda adicionales.",
@@ -62,19 +62,19 @@
     "rulesInstructions": "Instrucciones v{{version}}",
     "seeRules": "Ver reglas",
     "overLimit": {
-      "USER_LIMIT": "Su límite diario admite {{fit}} de estos; {{over}} no caben.",
+      "USER_LIMIT": "Tu límite diario admite {{fit}} de estos; {{over}} no caben.",
       "BUDGET": "El presupuesto del workspace cubre {{fit}} de estos; {{over}} no caben. Solo un Admin puede aumentarlo."
     },
     "blocked": {
-      "USER_LIMIT": "Alcanzó su límite diario ({{used}} de {{limit}} productos). Se reinicia a medianoche.",
-      "BUDGET": "El presupuesto mensual se agotó. Pida a un Admin que lo aumente."
+      "USER_LIMIT": "Alcanzaste tu límite diario ({{used}} de {{limit}} productos). Se reinicia a medianoche.",
+      "BUDGET": "El presupuesto mensual se agotó. Pide a un Admin que lo aumente."
     },
-    "nothing": "Nada de esto se puede ejecutar. Vea el motivo en Omitidos.",
+    "nothing": "Nada de esto se puede ejecutar. Mira el motivo en Omitidos.",
     "reduce": "Reducir a lo que cabe ({{count}})",
     "reduced": "Reducido a lo que cabe: {{count}}",
     "stale": {
-      "title": "El plan cambió mientras lo leía",
-      "body": "Se actualizó más abajo y no se gastó nada. Revíselo de nuevo antes de confirmar.",
+      "title": "El plan cambió mientras lo leías",
+      "body": "Se actualizó más abajo y no se gastó nada. Revísalo de nuevo antes de confirmar.",
       "change": "{{title}} ahora: {{state}}",
       "generic": "Cambiaron las reglas o los límites, así que los números de abajo son nuevos."
     },
@@ -86,8 +86,8 @@
       "NOT_FOUND": "ya no está en el catálogo",
       "INACTIVE": "inactivo",
       "HAS_IMAGES": "ya tiene imágenes",
-      "NO_PERMISSION": "sin permiso para usted",
-      "USER_LIMIT": "por encima de su límite diario",
+      "NO_PERMISSION": "sin permiso para ti",
+      "USER_LIMIT": "por encima de tu límite diario",
       "BUDGET": "por encima del presupuesto del workspace"
     },
     "confirm_one": "Enriquecer {{count}} producto",
@@ -120,7 +120,7 @@
     "finished": "Enriquecimiento terminado. El nuevo contenido está listo para revisión.",
     "failed": "La ejecución del enriquecimiento falló. Ábrela para ver el motivo.",
     "followRuns": "Seguir en Ejecuciones",
-    "queued": "En cola. Empieza pronto; puede seguir trabajando."
+    "queued": "En cola. Empieza pronto; puedes seguir trabajando."
   },
   "product": {
     "inProgress": "Este producto se está enriqueciendo. La página se actualiza sola cuando termina la ejecución.",
@@ -138,8 +138,8 @@
     "HAS_IMAGES_other": "{{count}} ya tienen imágenes",
     "NO_PERMISSION_one": "{{count}} que no tiene permiso para enriquecer",
     "NO_PERMISSION_other": "{{count}} que no tiene permiso para enriquecer",
-    "USER_LIMIT_one": "{{count}} supera su límite diario",
-    "USER_LIMIT_other": "{{count}} superan su límite diario",
+    "USER_LIMIT_one": "{{count}} supera tu límite diario",
+    "USER_LIMIT_other": "{{count}} superan tu límite diario",
     "BUDGET_one": "{{count}} supera el presupuesto del workspace",
     "BUDGET_other": "{{count}} superan el presupuesto del workspace",
     "UNKNOWN_one": "{{count}} se omitió",

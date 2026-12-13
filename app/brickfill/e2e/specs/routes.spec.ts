@@ -4,8 +4,8 @@ import { openRoute, ROUTES } from '../support/routes';
 import { touchTargetFailures } from '../support/touch';
 
 /**
- * Every route, as a gate (QA-2): axe at WCAG 2.2 AA with zero serious or critical violations in light and dark and in
- * English and Brazilian Portuguese, and, on a phone under touch emulation, every visible interactive element a 44 px
+ * Every route, as a gate (QA-2, widened by FE-9): axe at WCAG 2.2 AA with no violation of any impact (moderate and minor
+ * too) in light and dark and in English, Brazilian Portuguese and Spanish, and, on a phone under touch emulation, every visible interactive element a 44 px
  * target. The CSP is checked on every route in csp.spec.ts. These specs only look: nothing is written.
  */
 
@@ -13,16 +13,8 @@ const SCHEMES = ['light', 'dark'] as const;
 const LANGUAGES = [
   { code: 'en', locale: 'en-US' },
   { code: 'pt-BR', locale: 'pt-BR' },
+  { code: 'es', locale: 'es' },
 ] as const;
-
-/**
- * Known product defects the gate found and this change does not fix (client files outside its scope). Each is a
- * `test.fixme` so it shows up as skipped in every report; delete the entry when the product is fixed.
- */
-const KNOWN_AXE_DEFECTS: Record<string, string> = {
-  'legacy attributes|dark':
-    'Rules > Attributes, dark: the placeholder of the category combobox (#attributes-subcategory) has 4.32:1 contrast (needs 4.5:1)',
-};
 
 for (const scheme of SCHEMES) {
   for (const language of LANGUAGES) {
@@ -31,8 +23,6 @@ for (const scheme of SCHEMES) {
 
       for (const route of ROUTES) {
         test(`${route.name} (${route.path})`, async ({ browser, baseURL }, testInfo) => {
-          const known = KNOWN_AXE_DEFECTS[`${route.name}|${scheme}`];
-          test.fixme(known !== undefined, known);
           const context = await browser.newContext({
             baseURL,
             colorScheme: scheme,
@@ -45,7 +35,7 @@ for (const scheme of SCHEMES) {
             await openRoute(page, route.path);
             await expect(page.locator('html')).toHaveAttribute('lang', language.code);
             const summary = await scan(page, testInfo, `${route.name}-${scheme}-${language.code}`.replace(/\W+/g, '-'));
-            expect(summary.details, `serious or critical axe violations on ${route.path}`).toEqual([]);
+            expect(summary.all, `axe violations on ${route.path}`).toEqual([]);
             expect([summary.serious, summary.critical]).toEqual([0, 0]);
           } finally {
             await context.close();

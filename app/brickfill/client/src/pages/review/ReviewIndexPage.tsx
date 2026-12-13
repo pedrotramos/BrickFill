@@ -213,7 +213,9 @@ export function ReviewIndexPage() {
                 >
                   <span className="text-sm text-muted-foreground tabular-nums">{index + 1}</span>
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium">{item.title || item.ean}</span>
+                    <span className="block truncate text-sm font-medium" data-truncate>
+                      {item.title || item.ean}
+                    </span>
                     <span className="block text-xs text-muted-foreground tabular-nums">{item.ean}</span>
                   </span>
                   {item.state ? <WorkflowBadge state={item.state} /> : null}

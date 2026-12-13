@@ -23,6 +23,9 @@ const workstationURL = `http://127.0.0.1:${WORKSTATION_PORT}`;
 // and the security regressions (e2e/security), which burst the limiter on purpose, on a fourth: nothing else shares its budget
 const SECURITY_PORT = PORT + 3;
 const securityURL = `http://127.0.0.1:${SECURITY_PORT}`;
+// and the polish specs (the en-XA layout pass and the focus walk), which only read, on a fifth
+const POLISH_PORT = PORT + 4;
+const polishURL = `http://127.0.0.1:${POLISH_PORT}`;
 const reuse = process.env.E2E_REUSE_SERVER === '1';
 // Outputs go to app/brickfill/build, which git, Prettier, ESLint and the bundle sync already ignore.
 const OUT = '../build/e2e';
@@ -50,7 +53,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: /(enrichment|workstation(-polish)?)\.spec\.ts/,
+      testIgnore: /(enrichment|workstation(-polish)?|en-xa|focus-walk)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },
     {
@@ -62,6 +65,11 @@ export default defineConfig({
       name: 'security',
       testDir: './security',
       use: { ...devices['Desktop Chrome'], baseURL: securityURL },
+    },
+    {
+      name: 'polish',
+      testMatch: /(en-xa|focus-walk)\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'], baseURL: polishURL },
     },
     {
       name: 'enrichment',
@@ -136,6 +144,23 @@ export default defineConfig({
         LAKEBASE_APP_SCHEMA: 'sec_e2e_app',
         LAKEBASE_SYNC_SCHEMA: 'sec_e2e_serving',
         LAKEBASE_RESULTS_SCHEMA: 'sec_e2e_results',
+      },
+    },
+    {
+      // read-only specs of FE-9: its own server, schemas and read budget, so walking every route twice in two
+      // languages and two themes cannot starve the specs that write
+      command: 'npm run dev',
+      cwd: '..',
+      url: `${polishURL}/health`,
+      reuseExistingServer: reuse,
+      timeout: 120_000,
+      env: {
+        BRICKFILL_FIXTURE: '1',
+        BRICKFILL_FIXTURE_RESET: reuse ? '0' : '1',
+        DATABRICKS_APP_PORT: String(POLISH_PORT),
+        LAKEBASE_APP_SCHEMA: 'polish_e2e_app',
+        LAKEBASE_SYNC_SCHEMA: 'polish_e2e_serving',
+        LAKEBASE_RESULTS_SCHEMA: 'polish_e2e_results',
       },
     },
   ],

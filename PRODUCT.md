@@ -63,12 +63,13 @@ Everything runs on the retailer's own Databricks workspace.
   - the catalog's own attribute names and allowed values are never translated.
 - **Deterministic guardrails:** code, not the model, enforces GTIN check digits, packaging-level GTINs, exact
   vocabularies, source ranking, editorial lengths and banned terms.
-- **Review statuses:**
-  - enrichment: PENDING, ENRICHED, REVIEW_REQUIRED;
-  - review: IN_REVIEW, APPROVED, REJECTED.
-  - An edit or new evidence reopens an approval.
-- **Planned, not built:** keyboard shortcuts for the review queue, browser tests in CI, and scaling for large
-  catalogs (see `docs/roadmap.md`).
+- **Workflow states:** a product is not enriched, enriching, awaiting review, in review, approved, published, reopened
+  or rejected. The server derives the state; the UI only draws it (`docs/ui.md`). An edit or new evidence reopens an
+  approval.
+- **Built since 0.4:** the review workstation with a full keyboard map, product images, runs and enrichment
+  confirmation, team roles and an audit stream, guarded batch approval (a server-drawn sample the reviewer judges
+  before a locked release), and browser and accessibility tests in CI.
+- **Planned, not built:** scaling for large catalogs (see `docs/roadmap.md`).
 
 ## Brand Commitments
 
@@ -101,9 +102,11 @@ Everything runs on the retailer's own Databricks workspace.
 
 WCAG 2.2 AA:
 
-- AA contrast in both themes, including field outlines;
-- full keyboard use, with a skip link and visible focus;
+- AA contrast in both themes, including field outlines, with every color pair measured (`docs/ui.md`);
+- full keyboard use, with a skip link, visible focus that no sticky bar covers, and dialogs that return focus;
 - screen-reader names and page headings;
 - 44px touch targets on touch screens;
 - color never the only cue, so every status has an icon and a label;
-- less motion when the system asks for it.
+- less motion when the system asks for it;
+- every screen checked in a longer pseudo-language, so no state tag, button or tab is cut off;
+- pt-BR and es held to one wording and one tone by tests; a native-reader pass is still owed (`docs/ui.md`).

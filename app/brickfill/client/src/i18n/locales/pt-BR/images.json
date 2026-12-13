@@ -41,7 +41,7 @@
     "done": "Imagens confirmadas",
     "confirming": "Confirmando…",
     "needOne": "Selecione ao menos uma imagem para confirmar.",
-    "needRole": "Você precisa do papel de Revisor para alterar imagens."
+    "needRole": "Você precisa do papel de Conferente para alterar imagens."
   },
   "cover": {
     "title": "Capa",
@@ -257,7 +257,7 @@
     "tooBig": "{{name}} tem mais de 10 MB.",
     "wrongType": "{{name}} não é uma imagem PNG, JPEG ou WebP.",
     "failed": "Não foi possível enviar {{name}}.",
-    "noRole": "Você precisa do papel de Revisor para adicionar imagens."
+    "noRole": "Você precisa do papel de Conferente para adicionar imagens."
   },
   "state": {
     "processing": "Avaliando as imagens…",
@@ -266,7 +266,7 @@
     "emptyDescription": "O BrickFill não encontrou nenhuma imagem utilizável para este produto. Anexe a sua.",
     "emptyRequired": "Esta categoria exige uma imagem antes da aprovação.",
     "allRejectedTitle": "Todas as {{count}} candidatas foram rejeitadas",
-    "allRejectedDescription": "{{breakdown}}. Revise-as ou anexe as suas.",
+    "allRejectedDescription": "{{breakdown}}. Confira-as ou anexe as suas.",
     "breakdownItem": "{{count}} {{reason}}",
     "reviewRejected": "Rever rejeitadas",
     "errorTitle": "Não foi possível carregar as imagens",
@@ -311,7 +311,7 @@
     "toggle": "Visualização do catálogo",
     "empty": "Nenhum produto nesta página.",
     "noPhoto": "Sem foto ainda",
-    "open": "Revisar as imagens de {{title}}",
+    "open": "Conferir as imagens de {{title}}",
     "issues_one": "{{count}} imagem para conferir",
     "issues_other": "{{count}} imagens para conferir",
     "issueBadge": "Imagens",

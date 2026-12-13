@@ -1,15 +1,15 @@
 {
   "title": "Atributos",
-  "subtitle": "Marque cada atributo de una subcategoría como obligatorio u opcional. Su elección prevalece sobre la marca del origen y sobrevive a cada sincronización; el próximo lote de enriquecimiento la usa en las definiciones del agente y en la comprobación de atributo obligatorio ausente.",
+  "subtitle": "Marca cada atributo de una subcategoría como obligatorio u opcional. Tu elección prevalece sobre la marca del origen y sobrevive a cada sincronización; el próximo lote de enriquecimiento la usa en las definiciones del agente y en la comprobación de atributo obligatorio ausente.",
   "reload": "Recargar atributos",
-  "conflict": "Otra persona cambió este atributo antes que usted. Recargue e inténtelo de nuevo.",
+  "conflict": "Otra persona cambió este atributo antes que tú. Recarga e inténtalo de nuevo.",
   "required": "Obligatorio",
   "optional": "Opcional",
   "picker": {
     "title": "Subcategoría",
-    "description": "Busque por nombre, identificador o sinónimo; la ruta muestra el departamento y la categoría.",
+    "description": "Busca por nombre, identificador o sinónimo; la ruta muestra el departamento y la categoría.",
     "label": "Subcategoría",
-    "placeholder": "Elija una subcategoría",
+    "placeholder": "Elige una subcategoría",
     "counts": "{{attributes}} atributos · {{required}} obligatorios · elecciones del equipo: {{overrides}}"
   },
   "table": {
@@ -41,12 +41,12 @@
   },
   "overview": {
     "title": "Subcategorías",
-    "description": "{{count}} subcategorías con atributos en la fuente. Elija una arriba, o abra una de estas.",
+    "description": "{{count}} subcategorías con atributos en la fuente. Elige una arriba, o abre una de estas.",
     "subcategory": "Subcategoría",
     "attributes": "Atributos",
     "required": "Obligatorios",
     "choices": "Elecciones del equipo",
-    "more": "Se muestran {{shown}} de {{count}}, primero las que tienen elecciones del equipo. Busque arriba cualquier otra."
+    "more": "Se muestran {{shown}} de {{count}}, primero las que tienen elecciones del equipo. Busca arriba cualquier otra."
   },
   "evidencePanel": {
     "accept": "Aceptar",
@@ -64,7 +64,7 @@
     },
     "criticalityHint": {
       "CRITICAL": "Se necesita evidencia para cambiar este valor.",
-      "STANDARD": "Agregue una fuente que respalde el cambio.",
+      "STANDARD": "Agrega una fuente que respalde el cambio.",
       "EDITORIAL": "El texto se revisa mientras escribe, y la edición aún requiere evidencia.",
       "EDITORIALNoEvidence": "El texto se revisa mientras escribe; no requiere evidencia."
     },
@@ -73,11 +73,11 @@
     "save": {
       "ready": "Guardar edición",
       "addValue": "Ingrese un valor para guardar",
-      "addSource": "Agregue una fuente para guardar",
-      "addSourceOrJustification": "Agregue una fuente o una justificación para guardar",
-      "addReason": "Agregue el motivo para guardar",
-      "fixEvidence": "Corrija la evidencia para guardar",
-      "fixChecks": "Corrija las verificaciones para guardar"
+      "addSource": "Agrega una fuente para guardar",
+      "addSourceOrJustification": "Agrega una fuente o una justificación para guardar",
+      "addReason": "Agrega el motivo para guardar",
+      "fixEvidence": "Corrige la evidencia para guardar",
+      "fixChecks": "Corrige las verificaciones para guardar"
     },
     "editorial": {
       "lengthOk": "{{count}} caracteres",

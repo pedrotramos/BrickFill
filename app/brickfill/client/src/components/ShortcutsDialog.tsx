@@ -11,6 +11,7 @@ import {
   Switch,
 } from '@databricks/appkit-ui/react';
 import { useTranslation } from '../i18n/react';
+import { useReturnFocus } from '../lib/return-focus';
 import {
   SHORTCUTS,
   detectPlatform,
@@ -25,9 +26,14 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
   const enabled = useSingleKeysEnabled();
   const switchId = useId();
   const groups = useMemo(() => shortcutGroups(SHORTCUTS, detectPlatform()), []);
+  const returnFocus = useReturnFocus(open);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl" data-testid="shortcuts-dialog">
+      <DialogContent
+        className="max-h-[85vh] overflow-y-auto sm:max-w-3xl"
+        data-testid="shortcuts-dialog"
+        onCloseAutoFocus={returnFocus}
+      >
         <DialogHeader>
           <DialogTitle>{t('shortcuts:title')}</DialogTitle>
           <DialogDescription>{t('shortcuts:description')}</DialogDescription>

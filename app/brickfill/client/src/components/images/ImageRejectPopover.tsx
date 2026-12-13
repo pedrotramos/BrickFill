@@ -43,7 +43,8 @@ export function ImageRejectPopover({
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent
         align="end"
-        className="w-[min(24rem,calc(100vw-1.5rem))] space-y-3"
+        className="max-h-[var(--radix-popover-content-available-height)] w-[min(24rem,calc(100vw-1.5rem))] space-y-3 overflow-y-auto"
+        collisionPadding={{ top: 64, bottom: 64 }}
         data-testid="image-reject-popover"
         side="top"
         sideOffset={8}

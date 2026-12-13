@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
   Command,
@@ -15,6 +15,7 @@ import {
 } from '@databricks/appkit-ui/react';
 import { Keyboard, PackageOpen } from 'lucide-react';
 import { useTranslation } from '../i18n/react';
+import { useReturnFocus } from '../lib/return-focus';
 import { SHORTCUTS, detectPlatform, formatCombo } from '../lib/shortcuts';
 import { NAV_ICONS } from './AppShell/icons';
 import { NAV_ITEMS, paletteGtin } from './AppShell/navigation';
@@ -37,12 +38,19 @@ export function CommandPalette({
   const [query, setQuery] = useState('');
   const gtin = paletteGtin(query);
   const platform = detectPlatform();
+  // a choice that navigates leaves focus to the new page; only a dismissed palette gives it back
+  const navigating = useRef(false);
+  const returnFocus = useReturnFocus(open, () => navigating.current);
+  useEffect(() => {
+    if (open) navigating.current = false;
+  }, [open]);
 
   const close = (open: boolean) => {
     if (!open) setQuery('');
     onOpenChange(open);
   };
   const go = (to: string) => {
+    navigating.current = true;
     close(false);
     void navigate(to);
   };
@@ -53,7 +61,7 @@ export function CommandPalette({
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="overflow-hidden p-0" data-testid="command-palette">
+      <DialogContent className="overflow-hidden p-0" data-testid="command-palette" onCloseAutoFocus={returnFocus}>
         <DialogTitle className="sr-only">{t('common:palette.title')}</DialogTitle>
         <DialogDescription className="sr-only">{t('common:palette.description')}</DialogDescription>
         <Command label={t('common:palette.title')}>

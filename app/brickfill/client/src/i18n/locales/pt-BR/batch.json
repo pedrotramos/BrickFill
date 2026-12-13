@@ -154,8 +154,8 @@
     "ready_other": "A amostra está completa com {{count}} defeitos ({{max}} permitidos)."
   },
   "access": {
-    "title": "Liberar um lote exige um revisor",
-    "requester": "Seu papel é {{roles}}. Revisores e administradores liberam lotes; você ainda pode conferir produtos na fila de conferência.",
+    "title": "Liberar um lote exige um conferente",
+    "requester": "Seu papel é {{roles}}. Conferentes e administradores liberam lotes; você ainda pode conferir produtos na fila de conferência.",
     "disabled": "A aprovação em lote protegida está desligada neste workspace. Um administrador pode ligá-la em Regras.",
     "unknown": "Sua conta ainda não tem papel neste workspace. Peça a um administrador para incluir você na equipe.",
     "rules": "Abrir Regras",

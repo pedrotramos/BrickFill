@@ -68,7 +68,7 @@
     },
     "TITLE_HYPHEN_SEPARATOR": {
       "title": "Guion como separador en el título",
-      "message": "El título separa palabras con un guion o una raya: “{{fragment}}”. Use espacios entre las partes del título."
+      "message": "El título separa palabras con un guion o una raya: “{{fragment}}”. Usa espacios entre las partes del título."
     },
     "FACT_SHEET_EXTRA_SECTION": {
       "title": "Sección fuera de la plantilla de la categoría",
