@@ -9,18 +9,53 @@ import { waitForScreen } from '../support/review';
 
 test.use({ extraHTTPHeaders: { 'X-Dev-User': USERS.requester } });
 
-/** What a person sees of the view: the counts line, the active controls and the products in order. */
-async function describeView(page: Page) {
-  // the screen has caught up with the address: the chip the URL names is the one that is on (the toolbar renders a
-  // moment after the address changes), and the list is the answer to it
-  const sub = new URL(page.url()).searchParams.get('sub') ?? 'all';
-  await expect(page.getByTestId(`catalog-sub-${sub}`)).toHaveAttribute('data-state', 'on');
-  await page.waitForLoadState('networkidle');
-  await expect(page.getByTestId('catalog-results')).toBeVisible();
-  await expect(page.getByTestId('catalog-showing')).toBeVisible();
-  const rows = await page
+const renderedRows = (page: Page) =>
+  page
     .locator('[data-testid^="catalog-row-"]')
     .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-testid')!));
+
+/**
+ * The products, in order, that the server gives for the view the address names, read now (fewer than a page here, so
+ * one read is the whole list). The page asks the same endpoint with the same parameters (client/src/lib/catalog-url.ts
+ * `toProductsQuery`); `limit` is raised so the answer is never cut by a page size.
+ */
+async function serverRows(page: Page): Promise<string[]> {
+  const query = new URL(page.url()).searchParams;
+  const params = new URLSearchParams({
+    tab: query.get('tab') ?? 'all',
+    sort: query.get('sort') ?? 'title',
+    limit: '100',
+  });
+  for (const key of ['sub', 'q', 'category'] as const) {
+    const value = query.get(key);
+    if (value) params.set(key, value);
+  }
+  const response = await page.request.get(`/api/catalog/products?${params}`);
+  expect(response.status()).toBe(200);
+  const body = (await response.json()) as { rows: { ean: string }[] };
+  return body.rows.map((row) => `catalog-row-${row.ean}`);
+}
+
+/**
+ * What a person sees of the view: the counts line, the active controls and the products in order.
+ *
+ * The address and the controls change before the list does: on CI the sort label already said "Impact" while the rows
+ * on screen were still the list sorted by title (the answer to the new sort had not been drawn). So the view is read
+ * only once the rows on screen are, in order, what the server gives for the address's own view, read at the same
+ * moment; a stale list can never be taken for the view.
+ */
+async function describeView(page: Page) {
+  // the chip the URL names is the one that is on (the toolbar renders a moment after the address changes)
+  const sub = new URL(page.url()).searchParams.get('sub') ?? 'all';
+  await expect(page.getByTestId(`catalog-sub-${sub}`)).toHaveAttribute('data-state', 'on');
+  await expect(page.getByTestId('catalog-results')).toBeVisible();
+  await expect(page.getByTestId('catalog-showing')).toBeVisible();
+  const expected = await serverRows(page);
+  expect(expected.length).toBeGreaterThan(1); // an order needs two products to mean anything
+  await expect
+    .poll(() => renderedRows(page), { message: 'rows on screen, in the order the server gives' })
+    .toEqual(expected);
+  const rows = await renderedRows(page);
   return {
     showing: await page.getByTestId('catalog-showing').innerText(),
     search: await page.getByTestId('catalog-search').inputValue(),
@@ -55,13 +90,19 @@ test('a link reproduces the view: tab, chip, search and order, for another perso
   await expect(page.getByTestId('catalog-sub-awaiting')).toHaveAttribute('data-state', 'on');
   await page.getByTestId('catalog-search').fill('Lumen');
   await expect(page).toHaveURL(/q=Lumen/);
-  await expect(page.getByTestId('catalog-search')).toHaveValue('Lumen');
+  // the toolbar is drawn with the search once its filter chip is there; the sort below is built from that view
+  await expect(page.getByTestId('catalog-chip-q')).toBeVisible();
   await page.getByTestId('catalog-sort').click();
   await page.getByRole('option').last().click();
-  await expect(page).toHaveURL(/sort=/);
-  await expect(page).toHaveURL(/sub=awaiting/);
-  await expect(page.getByTestId('catalog-search')).toHaveValue('Lumen');
-  await page.waitForLoadState('networkidle');
+  await expect(page).toHaveURL(/sort=impact/);
+  // every part of the view survived the last change
+  const address = new URL(page.url()).searchParams;
+  expect([address.get('tab'), address.get('sub'), address.get('q'), address.get('sort')]).toEqual([
+    'review',
+    'awaiting',
+    'Lumen',
+    'impact',
+  ]);
 
   const link = page.url();
   const mine = await describeView(page);
@@ -76,11 +117,8 @@ test('a link reproduces the view: tab, chip, search and order, for another perso
     await theirs.goto(link);
     await waitForScreen(theirs, 'catalog-results');
     await theirs.waitForLoadState('networkidle');
-    const same = await describeView(theirs);
-    // the same products: products with the same impact are not in a fixed order between two reads (CI showed two
-    // swap), so the order is not part of the comparison; the order the person chose is (the sort label, in the URL)
-    expect([...same.rows].sort()).toEqual([...mine.rows].sort());
-    expect({ ...same, rows: [] }).toEqual({ ...mine, rows: [] });
+    // the same view, exactly: the same products in the same order, the same controls, the same counts
+    expect(await describeView(theirs)).toEqual(mine);
     // and what it wrote back is the same address: equal views have equal URLs
     expect(theirs.url()).toBe(link);
   } finally {
