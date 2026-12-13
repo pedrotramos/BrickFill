@@ -320,9 +320,11 @@ test.describe('an edit refused for another reason than a conflict', () => {
     return { panel, stored };
   }
 
-  test('a reload after the failure shows no editor: only a conflict is kept', async ({ page }) => {
-    const { stored } = await failedEdit(page, PRODUCTS.editServerError.ean);
+  test('Cancel closes the editor and a reload does not bring it back: only a conflict is kept', async ({ page }) => {
+    const { panel, stored } = await failedEdit(page, PRODUCTS.editServerError.ean);
     expect(await stored()).toBeNull();
+    await panel.getByRole('button', { name: 'Cancel' }).click();
+    await expect(panel.getByRole('textbox', { name: 'New value' })).toHaveCount(0);
     await reloadAndSelectStorage(page);
     await expect(page.getByTestId('evidence-panel').getByRole('button', { name: 'Edit value' })).toBeVisible();
     await expect(page.getByTestId('evidence-panel').getByRole('textbox', { name: 'New value' })).toHaveCount(0);
