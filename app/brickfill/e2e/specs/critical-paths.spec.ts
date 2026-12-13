@@ -1,26 +1,15 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser } from '@playwright/test';
 import { PRODUCTS, USERS } from '../support/fixture';
-import { openProduct, selectAttribute } from '../support/review';
+import { EDIT_EVIDENCE as EVIDENCE, editStorage, openProduct, selectAttribute, startEdit } from '../support/review';
 
 /**
  * The review's critical paths as a reviewer walks them (QA-2): a CRITICAL value cannot be edited without its own
- * evidence, and two tabs on one value never lose what the second person typed. Approve, reject with a reason and
+ * evidence, and two tabs on one product never lose what the second person typed (the refused edit of a value is in
+ * workstation-edit.spec.ts, on the workstation server's own read budget). Approve, reject with a reason and
  * evidence for a whole review are in smoke.spec.ts and workstation.spec.ts; each spec here has its own product.
  */
 
 test.use({ extraHTTPHeaders: { 'X-Dev-User': USERS.admin } });
-
-const EVIDENCE = {
-  sourceUrl: 'https://shop.example.com/p/phone/storage',
-  excerpt: 'Storage: 256 GB internal',
-};
-
-async function startEdit(page: Page, code: string) {
-  await selectAttribute(page, code);
-  const panel = page.getByTestId('evidence-panel');
-  await panel.getByRole('button', { name: 'Edit value' }).click();
-  return panel;
-}
 
 test.describe('a CRITICAL value', () => {
   test('is marked, cannot be saved without a source and an excerpt, and is saved with both', async ({
@@ -166,17 +155,3 @@ test.describe('two tabs on one product', () => {
     }
   });
 });
-
-/** Edits Storage of the open product with the evidence the CRITICAL class asks for. */
-async function editStorage(page: Page, value: string) {
-  const panel = await startEdit(page, 'storage');
-  await panel.getByRole('textbox', { name: 'New value' }).fill(value);
-  await panel.getByRole('textbox', { name: 'Reason' }).fill('The retailer page lists it.');
-  await panel.getByRole('textbox', { name: 'Source URL' }).fill(EVIDENCE.sourceUrl);
-  await panel.getByRole('textbox', { name: 'Excerpt that proves the value' }).fill(`Storage: ${value} internal`);
-  const saved = page.waitForResponse(
-    (response) => response.url().includes('/attribute-overrides') && response.request().method() === 'POST'
-  );
-  await panel.getByRole('button', { name: 'Save edit' }).click();
-  expect((await saved).status()).toBe(201);
-}

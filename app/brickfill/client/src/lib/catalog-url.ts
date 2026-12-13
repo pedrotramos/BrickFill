@@ -116,6 +116,14 @@ export function serializeCatalogView(view: CatalogView): string {
   return params.toString();
 }
 
+/**
+ * Is `query` (a serialized view) already the address? A second push of the same address makes Back land on the view
+ * it left (one tab click reaches `goTo` twice, before the router has moved), so such a target is not navigated to.
+ */
+export function isCurrentAddress(query: string, search: string): boolean {
+  return query === search.replace(/^\?/, '');
+}
+
 /** `/catalog?…` for a link (the Overview's numbers, a removed chip). */
 export function catalogHref(patch: Partial<CatalogView> = {}): string {
   const query = serializeCatalogView({ ...DEFAULT_CATALOG_VIEW, ...patch });

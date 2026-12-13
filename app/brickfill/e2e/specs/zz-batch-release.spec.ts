@@ -167,6 +167,19 @@ test('a defect blocks the release; once corrected, a new batch is judged and rel
   // 10. the workspace switch off closes the batch for everyone, an administrator included, on the server too
   const admin = await browser.newContext({ extraHTTPHeaders: { 'X-Dev-User': USERS.admin } });
   try {
+    // the release is on the audit trail: an approval per product, each naming the batch, its rule and the sample judged
+    const trail = await admin.request.get(`/api/audit?q=${encodeURIComponent(outcome.id)}`);
+    expect(trail.status()).toBe(200);
+    const { events } = (await trail.json()) as {
+      events: { action: string; after: string | null; ruleId: string | null; sampleIds: string[] | null }[];
+    };
+    expect(events.length, 'the release wrote audit rows').toBeGreaterThan(0);
+    for (const event of events) {
+      expect([event.action, event.after]).toEqual(['REVIEW_UPDATED', 'APPROVED']);
+      expect(event.ruleId).toContain(`batch:${outcome.id}`);
+      expect([...(event.sampleIds ?? [])].sort()).toEqual([...sample].sort());
+    }
+
     await setBatchSwitch(admin.request, false);
     await expect.poll(async () => (await me(admin.request)).setup.batchEnabled, { timeout: 20_000 }).toBe(false);
     for (const who of [admin.request, request]) {

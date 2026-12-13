@@ -190,6 +190,17 @@ test.describe('looking', () => {
     await expect(drawer.getByTestId('evidence-panel').getByRole('heading', { level: 2, name: 'Color' })).toBeVisible();
   });
 
+  test('the evidence sheet is labelled by its title and has exactly one h2 for the attribute', async ({ page }) => {
+    await page.setViewportSize({ width: 820, height: 1000 });
+    await openProduct(page, PRODUCTS.reopened.ean);
+    await selectAttribute(page, 'color');
+    const drawer = page.getByTestId('evidence-drawer');
+    await expect(drawer).toHaveAttribute('data-state', 'open');
+    // one heading per name (a screen reader's heading list must not say "Color" twice), and the dialog keeps its name
+    await expect(drawer.getByRole('heading', { level: 2, name: 'Color' })).toHaveCount(1);
+    await expect(page.getByRole('dialog', { name: 'Color' })).toBeVisible();
+  });
+
   test('the next product is read ahead after a second', async ({ page }) => {
     const { ean } = PRODUCTS.keyboard;
     const ahead: string[] = [];

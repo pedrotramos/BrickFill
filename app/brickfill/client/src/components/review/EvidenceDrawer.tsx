@@ -42,7 +42,10 @@ export function EvidenceDrawer({
     <Drawer autoFocus open={shown} onOpenChange={onOpenChange}>
       <DrawerContent className="h-[85dvh] max-h-[85dvh]" data-testid="evidence-drawer" onCloseAutoFocus={returnFocus}>
         <DrawerHeader className="sr-only p-0">
-          <DrawerTitle>{attribute?.name}</DrawerTitle>
+          {/* the dialog's label only: the panel carries the attribute's one h2 (a second heading would be read twice) */}
+          <DrawerTitle asChild>
+            <span>{attribute?.name}</span>
+          </DrawerTitle>
           <DrawerDescription>{t('review:evidence.description')}</DrawerDescription>
         </DrawerHeader>
         {attribute ? (

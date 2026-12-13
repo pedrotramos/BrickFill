@@ -21,6 +21,14 @@ export const PRODUCTS = {
   critical: { ean: '7900000000358' },
   /** A bulk phone awaiting review: two tabs edit the same value, the second keeps what it typed (409). */
   draft: { ean: '7900000000389' },
+  /** A bulk phone awaiting review: two tabs edit the same value; the second one's 409 keeps its typed edit through Cancel and a reload. */
+  editConflict: { ean: '7900000000013' },
+  /** A bulk phone awaiting review: "keep mine" saved while the page's refresh is still in flight. */
+  editSlowKeepMine: { ean: '7900000000037' },
+  /** A bulk phone awaiting review: the editor is cancelled after a conflict kept its text. */
+  editAbandon: { ean: '7900000000051' },
+  /** A bulk phone awaiting review: an edit refused by a server error leaves no draft behind. */
+  editServerError: { ean: '7900000000044' },
   /** A bulk phone awaiting review: the same 409, answered with "keep mine". */
   keepMine: { ean: '7900000000143' },
   /** A bulk phone awaiting review: its edit is audited, then the restore dialog and the evidence panel are looked at. */

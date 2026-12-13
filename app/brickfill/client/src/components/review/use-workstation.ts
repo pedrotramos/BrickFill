@@ -441,13 +441,21 @@ export function useWorkstation(ean: string) {
     draft: ManualEvidenceDraft
   ): Promise<string | null> => {
     const key = draftKey('review', ean, `edit.${code}`);
-    drafts.save(key, { value, reason }, eventRef.current);
+    // only a conflict keeps the typed edit across a reload (below); any other refusal leaves it in the open editor
     try {
       // every human edit carries its own evidence: the screenshot is uploaded first, then the edit references it
       const proof = await evidencePayload(ean, code, draft);
       await api.request(`/api/products/${encodeURIComponent(ean)}/attribute-overrides`, z.unknown(), {
         method: 'POST',
-        body: { attributeCode: code, attributeName: name, value, reason, evidence: proof },
+        body: {
+          attributeCode: code,
+          attributeName: name,
+          value,
+          reason,
+          evidence: proof,
+          // the event this page showed: a newer one is somebody else's change, refused with a 409
+          expectedEventId: eventRef.current,
+        },
         fallbackKey: 'errors:OVERRIDE_SAVE_FAILED',
       });
       drafts.discard(key);
@@ -455,12 +463,26 @@ export function useWorkstation(ean: string) {
       return null;
     } catch (error) {
       if (error instanceof ConflictError) {
+        drafts.save(key, { value, reason }, eventRef.current);
         drafts.markConflict(key, error.conflict);
         setConflict({ info: error.conflict, draftKey: key, scope: 'edit' });
       }
       return errorText(error, 'errors:OVERRIDE_SAVE_FAILED');
     }
   };
+
+  /** What a refused or interrupted edit of this attribute left behind, for the editor to open with. */
+  const keptEdit = (code: string): { value: string; reason: string } | null => {
+    const kept = drafts.get(draftKey('review', ean, `edit.${code}`))?.value as
+      | { value?: unknown; reason?: unknown }
+      | undefined;
+    return kept && typeof kept.value === 'string' && typeof kept.reason === 'string'
+      ? { value: kept.value, reason: kept.reason }
+      : null;
+  };
+
+  /** Closing the editor by hand abandons what a conflict kept of it: a reload must not bring it back. */
+  const discardKeptEdit = (code: string) => drafts.discard(draftKey('review', ean, `edit.${code}`));
 
   const [removingOverride, setRemovingOverride] = useState<string | null>(null);
   const removeOverride = async (code: string): Promise<string | null> => {
@@ -617,6 +639,8 @@ export function useWorkstation(ean: string) {
   const resolveConflict = {
     keepMine: () => {
       if (conflict?.draftKey) drafts.keepMine(conflict.draftKey);
+      // the retry is based on the event the conflict reported, now: the refresh below may answer after it is sent
+      if (conflict?.info.latestEventId) eventRef.current = conflict.info.latestEventId;
       if (conflict?.scope === 'decision' && conflict.draftKey) setRejectOpen(true);
       if (conflict?.scope === 'check' && conflict.draftKey) {
         const code = conflict.draftKey.split(':')[2]?.replace(/^clear\./, '');
@@ -679,6 +703,8 @@ export function useWorkstation(ean: string) {
     panelEpoch,
     accept,
     saveOverride,
+    keptEdit,
+    discardKeptEdit,
     removeOverride,
     removingOverride,
     addEvidence,

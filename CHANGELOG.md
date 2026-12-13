@@ -28,6 +28,15 @@ versions the canonical data contract separately.
   the new bundle variable `app_admins` (and `settings_editors` / `agent_instructions_editors` for rules editors),
   which seed the team on the first start; people not in the team keep reviewing and requesting enrichment.
 
+### Fixed
+
+- **Two tabs editing one value no longer overwrite each other.** `POST /api/products/:ean/attribute-overrides` accepts an
+  optional `expectedEventId` (additive; API clients that omit it behave as before) and answers `409 REVIEW_STALE` with the
+  conflict when the product changed since that event. The edit form sends it, and keeps the typed value and reason through
+  Cancel, a reload and "Keep mine", as the review decision does.
+- One click on a Catalog tab is one step of Back (it pushed the same address twice).
+- The evidence sheet has one heading per attribute (its dialog title is no longer a second `h2`).
+
 ## [0.4.1] - 2026-12-10
 
 ### Fixed

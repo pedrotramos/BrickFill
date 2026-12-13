@@ -17,7 +17,7 @@ const baseURL = `http://127.0.0.1:${PORT}`;
 // The enrichment specs run against a second server of their own (see below): the port next to the first
 const ENRICH_PORT = PORT + 1;
 const enrichURL = `http://127.0.0.1:${ENRICH_PORT}`;
-// and the two workstation specs, which read the most, on a third
+// and the workstation specs, which read the most, on a third
 const WORKSTATION_PORT = PORT + 2;
 const workstationURL = `http://127.0.0.1:${WORKSTATION_PORT}`;
 // and the security regressions (e2e/security), which burst the limiter on purpose, on a fourth: nothing else shares its budget
@@ -53,12 +53,12 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: /(enrichment|workstation(-polish)?|en-xa|focus-walk)\.spec\.ts/,
+      testIgnore: /(enrichment|workstation(-polish|-edit)?|en-xa|focus-walk)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },
     {
       name: 'workstation',
-      testMatch: /workstation(-polish)?\.spec\.ts/,
+      testMatch: /workstation(-polish|-edit)?\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], baseURL: workstationURL },
     },
     {

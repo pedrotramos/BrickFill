@@ -22,6 +22,7 @@ import { ToneBadge } from '../StatusBadge';
 export function ValueEditor({
   criticality,
   initialValue,
+  initialReason = '',
   onSave,
   onCancel,
   rules = {},
@@ -30,6 +31,8 @@ export function ValueEditor({
 }: {
   criticality: Criticality | null;
   initialValue: string;
+  /** The reason typed before a refused save or a reload. */
+  initialReason?: string;
   /** Resolves to the error message to show, or null when saved. */
   onSave: (value: string, reason: string, evidence: ManualEvidenceDraft) => Promise<string | null>;
   onCancel: () => void;
@@ -39,7 +42,7 @@ export function ValueEditor({
 }) {
   const { t } = useTranslation();
   const [value, setValue] = useState(initialValue);
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState(initialReason);
   const [justification, setJustification] = useState('');
   const [evidence, setEvidence] = useState<ManualEvidenceDraft>(emptyDraft);
   const [saving, setSaving] = useState(false);

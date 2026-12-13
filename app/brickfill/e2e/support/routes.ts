@@ -18,6 +18,7 @@ export interface AppRoute {
 export const ROUTES: readonly AppRoute[] = [
   { name: 'overview', path: '/', declared: '/', user: USERS.requester },
   { name: 'review index', path: '/review', declared: '/review', user: USERS.requester },
+  // a requester, who is told why the guarded batch is not for them; the populated screen is walked in batch.spec.ts
   { name: 'review batch', path: '/review/batch', declared: '/review/batch', user: USERS.requester },
   { name: 'workstation', path: `/review/${PRODUCTS.routes.ean}`, declared: '/review/:ean', user: USERS.reviewer },
   {
