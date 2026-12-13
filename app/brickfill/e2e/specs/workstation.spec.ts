@@ -152,7 +152,8 @@ test.describe('decisions', () => {
     const seconds = Number((await page.getByTestId('decision-undo-seconds').innerText()).replace('s', ''));
     expect(seconds).toBeGreaterThan(0);
     expect(seconds).toBeLessThanOrEqual(10);
-    await page.waitForTimeout(1500);
+    // nothing advances by itself: the Undo clock ticks down and the page is still on the same product
+    await expect(page.getByTestId('decision-undo-seconds')).not.toHaveText(`${seconds}s`);
     await expect(page).toHaveURL(new RegExp(`/review/${ean}`));
     await page.getByTestId('decision-next').click();
     await expect(page).not.toHaveURL(new RegExp(`/review/${ean}`));
@@ -182,8 +183,11 @@ test.describe('looking', () => {
     await openProduct(page, PRODUCTS.reopened.ean);
     await expect(page.getByTestId('evidence-pane')).toHaveCount(0);
     await selectAttribute(page, 'color');
-    await expect(page.getByTestId('evidence-drawer')).toBeVisible();
-    await expect(page.getByTestId('evidence-drawer').getByTestId('evidence-panel')).toBeVisible();
+    // the sheet slides in: it is there when it says it is open, and the panel it carries is the value that was picked
+    const drawer = page.getByTestId('evidence-drawer');
+    await expect(drawer).toHaveAttribute('data-state', 'open');
+    await expect(drawer.getByTestId('evidence-panel')).toBeVisible();
+    await expect(drawer.getByTestId('evidence-panel').getByRole('heading', { level: 2, name: 'Color' })).toBeVisible();
   });
 
   test('the next product is read ahead after a second', async ({ page }) => {
