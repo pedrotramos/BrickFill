@@ -11,6 +11,11 @@ test.use({ extraHTTPHeaders: { 'X-Dev-User': USERS.requester } });
 
 /** What a person sees of the view: the counts line, the active controls and the products in order. */
 async function describeView(page: Page) {
+  // the screen has caught up with the address: the chip the URL names is the one that is on (the toolbar renders a
+  // moment after the address changes), and the list is the answer to it
+  const sub = new URL(page.url()).searchParams.get('sub') ?? 'all';
+  await expect(page.getByTestId(`catalog-sub-${sub}`)).toHaveAttribute('data-state', 'on');
+  await page.waitForLoadState('networkidle');
   await expect(page.getByTestId('catalog-results')).toBeVisible();
   await expect(page.getByTestId('catalog-showing')).toBeVisible();
   const rows = await page
@@ -42,13 +47,19 @@ test('a link reproduces the view: tab, chip, search and order, for another perso
 
   await page.getByTestId('catalog-tab-review').click();
   await expect(page).toHaveURL(/tab=review/);
+  // each step waits for the screen, not only the address: the address moves first, and a control used before the screen
+  // has caught up still holds the view it was drawn with (a person cannot be that quick; a script can)
+  await expect(page.getByTestId('catalog-tab-review')).toHaveAttribute('data-state', 'active');
   await page.getByTestId('catalog-sub-awaiting').click();
   await expect(page).toHaveURL(/sub=awaiting/);
+  await expect(page.getByTestId('catalog-sub-awaiting')).toHaveAttribute('data-state', 'on');
   await page.getByTestId('catalog-search').fill('Lumen');
   await expect(page).toHaveURL(/q=Lumen/);
+  await expect(page.getByTestId('catalog-search')).toHaveValue('Lumen');
   await page.getByTestId('catalog-sort').click();
   await page.getByRole('option').last().click();
   await expect(page).toHaveURL(/sort=/);
+  await expect(page).toHaveURL(/sub=awaiting/);
   await expect(page.getByTestId('catalog-search')).toHaveValue('Lumen');
   await page.waitForLoadState('networkidle');
 
