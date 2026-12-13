@@ -1,7 +1,7 @@
 {
   "trigger": "Como funciona",
   "title": "Como o BrickFill funciona",
-  "description": "Do produto incompleto ao produto aprovado: pesquisa na web com evidência, regras fixas e revisão humana auditada — tudo rodando na Databricks.",
+  "description": "Do produto incompleto ao produto aprovado: pesquisa na web com evidência, regras fixas e conferência humana auditada — tudo rodando na Databricks.",
   "flow": {
     "title": "Fluxo principal",
     "hint": "Selecione uma etapa para ver o que ela faz e quais produtos Databricks ela usa."
@@ -17,10 +17,10 @@
     },
     "governance": {
       "title": "Validação",
-      "subtitle": "Regras fixas antes de qualquer revisão"
+      "subtitle": "Regras fixas antes de qualquer conferência"
     },
     "curation": {
-      "title": "Revisão e publicação",
+      "title": "Conferência e publicação",
       "subtitle": "Decisão humana com trilha de auditoria"
     }
   },
@@ -39,8 +39,8 @@
     },
     "daily-batch": {
       "title": "Lote diário",
-      "summary": "Os produtos ainda não enriquecidos que cabem na fila de revisão.",
-      "detail": "Todo dia útil, o Job enriquece produtos que nunca foram enriquecidos, agrupados por categoria e subcategoria. O tamanho do lote é revisores × produtos por revisor, menos os produtos que ainda aguardam revisão: se a fila estiver cheia, nenhum produto novo entra. Um produto só é enriquecido de novo quando a operação pede.",
+      "summary": "Os produtos ainda não enriquecidos que cabem na fila de conferência.",
+      "detail": "Todo dia útil, o Job enriquece produtos que nunca foram enriquecidos, agrupados por categoria e subcategoria. O tamanho do lote é conferentes × produtos por conferente, menos os produtos que ainda aguardam conferência: se a fila estiver cheia, nenhum produto novo entra. Um produto só é enriquecido de novo quando a operação pede.",
       "technology": "Lakeflow Jobs · serverless, agendado"
     },
     "web-search": {
@@ -64,7 +64,7 @@
     "deterministic-rules": {
       "title": "Regras e qualidade",
       "summary": "Confere evidência, vocabulário, GTIN, tamanho e consistência.",
-      "detail": "Código fixo confere cada valor: a evidência, o vocabulário do atributo, o dígito verificador do GTIN, os limites do perfil editorial e a consistência entre campos. Um valor fora do vocabulário, mas com evidência e confiança de pelo menos 80%, chega pré-aprovado e sinalizado para a revisão.",
+      "detail": "Código fixo confere cada valor: a evidência, o vocabulário do atributo, o dígito verificador do GTIN, os limites do perfil editorial e a consistência entre campos. Um valor fora do vocabulário, mas com evidência e confiança de pelo menos 80%, chega pré-aprovado e sinalizado para a conferência.",
       "technology": "Validações determinísticas · Lakeflow Jobs"
     },
     "history": {
@@ -74,15 +74,15 @@
       "technology": "Unity Catalog · tabelas Delta"
     },
     "review-app": {
-      "title": "Revisão",
+      "title": "Conferência",
       "summary": "Confere cada atributo com a fonte, edita com evidência e aprova.",
-      "detail": "O revisor confere cada valor no recorte da página, completa ou corrige valores com uma evidência própria (URL e trecho, ou captura de tela) e aprova ou rejeita o produto. O valor original da IA pode ser restaurado a qualquer momento.",
+      "detail": "O conferente confere cada valor no recorte da página, completa ou corrige valores com uma evidência própria (URL e trecho, ou captura de tela) e aprova ou rejeita o produto. O valor original da IA pode ser restaurado a qualquer momento.",
       "technology": "Databricks Apps"
     },
     "decisions": {
       "title": "Decisões e auditoria",
       "summary": "Registra decisões, edições, autor, motivo e histórico.",
-      "detail": "As decisões e edições dos revisores ficam separadas do resultado da IA. Cada mudança registra quem fez, quando e por quê, e pode ser revertida.",
+      "detail": "As decisões e edições dos conferentes ficam separadas do resultado da IA. Cada mudança registra quem fez, quando e por quê, e pode ser revertida.",
       "technology": "Lakebase (Postgres)"
     },
     "fast-reads": {
@@ -168,7 +168,7 @@
       "name": "Lakebase Postgres",
       "short": "Lakebase",
       "billing": "DBU — Database Serverless Compute (unidades de capacidade por hora) mais armazenamento",
-      "usedFor": "Servir o catálogo ao app, revisões, edições, configurações e auditoria",
+      "usedFor": "Servir o catálogo ao app, conferências, edições, configurações e auditoria",
       "costDriver": "Horas com o compute ativo e o tamanho dele: cerca de 0,21 DBU/h por CU, entre 0,5 e 16 CU conforme a carga; escala a zero após 30 minutos ocioso"
     },
     "LAKEFLOW_CONNECT": {
@@ -182,7 +182,7 @@
       "name": "Databricks Apps",
       "short": "Apps",
       "billing": "DBU — Interactive Serverless Compute (0,5 DBU/h enquanto roda)",
-      "usedFor": "Este app de revisão e a tela de Configurações",
+      "usedFor": "Este app de conferência e a tela de Configurações",
       "costDriver": "Horas em que o app fica ligado; pare-o fora do horário comercial para economizar"
     },
     "UNITY_CATALOG": {
@@ -196,7 +196,7 @@
       "name": "Volumes do Unity Catalog",
       "short": "Volumes",
       "billing": "Armazenamento de objetos da cloud",
-      "usedFor": "Screenshots das páginas, recortes dos valores e capturas enviadas pelos revisores",
+      "usedFor": "Screenshots das páginas, recortes dos valores e capturas enviadas pelos conferentes",
       "costDriver": "Cerca de 3–5 GB por 1.000 produtos"
     }
   },

@@ -121,12 +121,12 @@ export function ImageTile({
       <span className="sr-only">{description}</span>
       {!waiting && !broken ? (
         <span
-          className="absolute inset-x-1.5 bottom-1.5 flex [&>*]:max-w-full [&>*]:overflow-hidden [&_[data-testid=quality-badge]]:gap-1 [&_[data-testid=quality-badge]]:px-1.5 [&_[data-testid=quality-badge]]:text-[11px]"
+          className="absolute inset-x-1.5 bottom-1.5 flex [&>*]:max-w-full [&>*]:overflow-hidden [&_[data-testid=quality-badge]]:gap-1 [&_[data-testid=quality-badge]]:px-1.5 [&_[data-testid=quality-badge]]:text-[11px] [&_[data-testid=quality-badge]]:whitespace-normal"
           data-testid="tile-verdict"
           title={label}
         >
           <QualityBadge verdict={tone}>
-            <span className="truncate">{label}</span>
+            <span className="[overflow-wrap:anywhere]">{label}</span>
           </QualityBadge>
         </span>
       ) : null}

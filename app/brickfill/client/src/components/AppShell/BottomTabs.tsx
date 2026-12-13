@@ -9,7 +9,7 @@ import { ResumeChip } from './ResumeChip';
 import { Credits, HelpLinks, itemClass, NavMeta, type ShellStatusView } from './Sidebar';
 
 const tabClass = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-1 text-[0.6875rem] leading-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+  `flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-1 text-[0.6875rem] leading-[0.875rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
     isActive ? 'font-semibold text-sidebar-accent-foreground' : 'text-muted-foreground'
   }`;
 
@@ -38,7 +38,7 @@ export function BottomTabs({ status, onShortcuts }: { status: ShellStatusView; o
                 <span aria-hidden className="absolute -top-1 left-3.5 h-2 w-2 rounded-full bg-info" />
               ) : null}
             </span>
-            <span className="max-w-full truncate">{t(item.labelKey)}</span>
+            <span className="max-w-full text-center [overflow-wrap:anywhere]">{t(item.labelKey)}</span>
             {item.id === 'review' || item.id === 'runs' ? (
               <span className="sr-only">
                 <NavMeta item={item} status={status} />

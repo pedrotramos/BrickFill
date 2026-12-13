@@ -5,6 +5,7 @@ import {
   matchLanguage,
   type LanguageCode,
 } from './languages';
+import { PSEUDO_LANGUAGE, pseudoResources } from './pseudo';
 import { resources } from './resources';
 import { Translator } from './translator';
 
@@ -15,9 +16,18 @@ import { Translator } from './translator';
  * still reaches users who never picked a language.
  */
 
+/**
+ * en-XA (accented English, 40 percent longer) is for layout passes: dev builds only, chosen by setting
+ * localStorage "brickfill.language" to "en-XA". A production bundle drops it (import.meta.env.DEV is false there).
+ */
+const PSEUDO_ENABLED = import.meta.env.DEV;
+
 /** The language the user picked in the header, if it is still shipped. */
-function storedLanguage(): LanguageCode | null {
-  return typeof window === 'undefined' ? null : matchLanguage(window.localStorage.getItem(LANGUAGE_STORAGE_KEY));
+function storedLanguage(): string | null {
+  if (typeof window === 'undefined') return null;
+  const stored = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
+  if (PSEUDO_ENABLED && stored === PSEUDO_LANGUAGE) return PSEUDO_LANGUAGE;
+  return matchLanguage(stored);
 }
 
 /** The first browser language BrickFill ships ("pt-PT" → "pt-BR"). */
@@ -32,10 +42,13 @@ function browserLanguage(): LanguageCode | null {
 
 const i18n = new Translator({
   lng: storedLanguage() ?? browserLanguage() ?? FALLBACK_LANGUAGE,
-  resources,
+  resources: PSEUDO_ENABLED ? { ...resources, [PSEUDO_LANGUAGE]: pseudoResources(resources.en) } : resources,
   defaultNS: 'common',
   fallbackLng: FALLBACK_LANGUAGE,
-  supportedLngs: SUPPORTED_LANGUAGES.map((language) => language.code),
+  supportedLngs: [
+    ...SUPPORTED_LANGUAGES.map((language) => language.code),
+    ...(PSEUDO_ENABLED ? [PSEUDO_LANGUAGE] : []),
+  ],
 });
 
 function syncDocumentLanguage(language: string) {

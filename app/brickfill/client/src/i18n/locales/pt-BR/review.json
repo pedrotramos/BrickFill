@@ -71,7 +71,7 @@
     "toResolve_other": "{{count}} pendências para resolver",
     "ready": "Nada impede a aprovação.",
     "loading": "Carregando o que impede a aprovação…",
-    "noPermission": "Seu perfil não pode aprovar nem rejeitar. Peça o perfil de Revisor a um administrador.",
+    "noPermission": "Seu perfil não pode aprovar nem rejeitar. Peça o perfil de Conferente a um administrador.",
     "saving": "Salvando…",
     "skip": "Pular",
     "skipHint": "Leva este produto para o fim da sua fila. Nada muda nele.",

@@ -26,7 +26,7 @@ describe('issue translation', () => {
     expect(issueTitle('EMOJI')).toBe('Emoji no conteúdo');
     expect(fieldLabel('fact.Peso')).toBe('Fato “Peso”');
     // field keys of the review history are dotted paths too
-    expect(fieldLabel('review.status')).toBe('Status da revisão');
+    expect(fieldLabel('review.status')).toBe('Status da conferência');
     await i18n.changeLanguage('en');
   });
 

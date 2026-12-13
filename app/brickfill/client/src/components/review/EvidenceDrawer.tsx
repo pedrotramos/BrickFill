@@ -9,6 +9,7 @@ import {
 } from '@databricks/appkit-ui/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslation } from '../../i18n/react';
+import { useReturnFocus } from '../../lib/return-focus';
 import { EvidencePanel, type EvidencePanelProps } from '../evidence/EvidencePanel';
 import type { AttributeView } from '../evidence/types';
 
@@ -34,9 +35,12 @@ export function EvidenceDrawer({
 }) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
+  const shown = open && attribute !== null;
+  const returnFocus = useReturnFocus(shown);
+  // autoFocus: vaul leaves focus on the opener by default, so Tab would walk the rows hidden behind the sheet
   return (
-    <Drawer open={open && attribute !== null} onOpenChange={onOpenChange}>
-      <DrawerContent className="h-[85dvh] max-h-[85dvh]" data-testid="evidence-drawer">
+    <Drawer autoFocus open={shown} onOpenChange={onOpenChange}>
+      <DrawerContent className="h-[85dvh] max-h-[85dvh]" data-testid="evidence-drawer" onCloseAutoFocus={returnFocus}>
         <DrawerHeader className="sr-only p-0">
           {/* the dialog's label only: the panel carries the attribute's one h2 (a second heading would be read twice) */}
           <DrawerTitle asChild>

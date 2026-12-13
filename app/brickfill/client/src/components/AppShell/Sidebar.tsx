@@ -14,7 +14,7 @@ import type { Resume } from './shell-status';
 
 /** Sidebar rows as in the workspace: compact, the current page on a blue wash with blue text. */
 export const itemClass =
-  'touch-min flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  'touch-min flex min-h-8 w-full items-center gap-2.5 py-1 rounded-md px-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `${itemClass} ${
     isActive
@@ -173,12 +173,12 @@ export function Sidebar({
       <div className="space-y-3 px-1">
         <Brand />
         <button
-          className="touch-min flex h-8 w-full items-center gap-2 rounded-md border border-sidebar-border bg-background px-2.5 text-left text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="touch-min flex min-h-8 w-full items-center gap-2 rounded-md border border-sidebar-border bg-background px-2.5 py-1 text-left text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           data-testid="shell-search"
           onClick={onSearch}
           type="button"
         >
-          <span className="min-w-0 flex-1 truncate">{t('common:nav.search')}</span>
+          <span className="min-w-0 flex-1">{t('common:nav.search')}</span>
           <kbd className="rounded-[4px] border px-1 text-xs">{formatCombo('Mod+k', detectPlatform()).join('')}</kbd>
         </button>
       </div>

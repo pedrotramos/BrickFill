@@ -36,7 +36,6 @@ versions the canonical data contract separately.
   Cancel, a reload and "Keep mine", as the review decision does.
 - One click on a Catalog tab is one step of Back (it pushed the same address twice).
 - The evidence sheet has one heading per attribute (its dialog title is no longer a second `h2`).
-- Dark mode: the placeholder of the Rules > Attributes category combobox reaches 4.5:1 (new `--placeholder` token).
 
 ## [0.4.1] - 2026-12-10
 

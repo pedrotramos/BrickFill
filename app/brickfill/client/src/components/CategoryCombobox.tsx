@@ -65,13 +65,13 @@ export function CategoryCombobox({
         <Button
           aria-expanded={open}
           aria-label={label}
-          className={`w-full justify-between font-normal ${className ?? ''}`}
+          className={`h-auto min-h-8 w-full justify-between py-1.5 text-left font-normal whitespace-normal ${className ?? ''}`}
           disabled={disabled}
           id={id}
           role="combobox"
           variant="outline"
         >
-          <span className={`truncate ${selected ? '' : 'text-placeholder'}`}>
+          <span className={`min-w-0 [overflow-wrap:anywhere] ${selected ? '' : 'text-muted-foreground'}`}>
             {selected?.name ?? (value ? value : (allLabel ?? placeholder))}
           </span>
           <ChevronsUpDown aria-hidden className="ml-2 h-4 w-4 shrink-0 opacity-50" />

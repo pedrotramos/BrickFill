@@ -84,7 +84,7 @@
     "averaged": "Aquí ambos números son el promedio de los productos ya enriquecidos; los que aún no se enriquecieron no cuentan."
   },
   "categoryPicker": {
-    "search": "Busque por nombre, identificador o sinónimo",
+    "search": "Busca por nombre, identificador o sinónimo",
     "empty": "No se encontró nada.",
     "more_one": "{{count}} más: afine la búsqueda",
     "more_other": "{{count}} más: afine la búsqueda"

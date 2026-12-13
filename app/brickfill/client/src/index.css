@@ -27,8 +27,6 @@
   --secondary-foreground: #11171c;
   --muted: #f6f7f9;
   --muted-foreground: #5f7281;
-  /* The empty value of a field on the input surface (placeholders): 4.5:1 on it, which muted text is not in dark. */
-  --placeholder: #5f7281;
   /* Hover of outline and ghost controls and of selected rows: the action blue as a wash. */
   --accent: #edf3f9;
   --accent-foreground: #0e538b;
@@ -110,7 +108,8 @@
   --motion-base: 180ms cubic-bezier(0.2, 0, 0, 1);
   --motion-wipe: 200ms ease-out;
   --motion-done: 400ms ease-out;
-  /* Height of what sticks to the bottom (phone tab bar, decision bar): focus is never hidden under it (WCAG 2.4.11). */
+  /* Height of what sticks to the top and bottom (phone header, tab bar, decision bar): focus is never hidden under it (WCAG 2.4.11). */
+  --sticky-top: 0px;
   --sticky-bottom: 0px;
 }
 
@@ -131,7 +130,6 @@
   --secondary-foreground: #e8ecf0;
   --muted: #1f282f;
   --muted-foreground: #92a4b3;
-  --placeholder: #a3b4c2;
   --accent: #1c3448;
   --accent-foreground: #8acaff;
   --destructive: #f07a92;
@@ -178,7 +176,6 @@
     --secondary-foreground: #e8ecf0;
     --muted: #1f282f;
     --muted-foreground: #92a4b3;
-    --placeholder: #a3b4c2;
     --accent: #1c3448;
     --accent-foreground: #8acaff;
     --destructive: #f07a92;
@@ -218,13 +215,18 @@
     line-height: inherit;
   }
   html {
+    scroll-padding-top: calc(var(--sticky-top) + 0.5rem);
     scroll-padding-bottom: calc(var(--sticky-bottom) + 0.5rem);
   }
 }
 
-/* Phones: the bottom tab bar is fixed, so the page reserves its height (and the home-indicator area). */
+/*
+ * Phones: the bottom tab bar is fixed, so the page reserves its height (and the home-indicator area). 3.5rem holds an icon
+ * and a label that wraps to two lines (a longer language, en-XA), so a tab is never cut.
+ */
 @media (max-width: 767.98px) {
   :root {
+    --sticky-top: 3.5rem;
     --sticky-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px));
   }
 }
@@ -263,13 +265,34 @@
 }
 /* Workspace density: default controls are 32px (touch screens still grow them to 44px, below). */
 [data-slot='button'].h-9,
-[data-slot='input'].h-9,
-[data-slot='select-trigger'][data-size='default'] {
+[data-slot='input'].h-9 {
   height: 2rem;
 }
 [data-slot='button'].size-9 {
   width: 2rem;
   height: 2rem;
+} /*
+ * A select never grows past its panel, and a chosen value that is long (a longer language, the en-XA layout pass) wraps
+ * inside the trigger instead of being cut or pushing the page sideways. One line looks as before (32px).
+ */
+[data-slot='select-trigger'] {
+  max-width: 100%;
+}
+[data-slot='select-trigger'][data-size='default'] {
+  height: auto;
+}
+/* with a mouse the one-line height stays 32px; a touch screen gets its 44px from the coarse-pointer rule below */
+@media (pointer: fine) {
+  [data-slot='select-trigger'][data-size='default'] {
+    min-height: 2rem;
+  }
+}
+[data-slot='select-trigger'] [data-slot='select-value'] {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  -webkit-line-clamp: unset;
 }
 /* 14px field text with a mouse; touch screens keep AppKit's 16px so iOS does not zoom into a focused field. */
 @media (pointer: fine) {
@@ -304,6 +327,26 @@ a[href],
 [data-slot='button'].bg-primary:hover,
 a.bg-primary:hover {
   background-color: var(--primary-hover);
+}
+/*
+ * AppKit fills outline buttons, popover and select triggers, inputs and text areas in dark with the field outline color
+ * at 30% (50% on hover). Our outline token is a 3:1 line, so that fill is a light gray that secondary text (a
+ * placeholder) cannot sit on: 4.3:1 against the 4.5:1 it needs. Dark fills them with the card surface instead, and the
+ * hover with the action wash. The two blocks are the two ways dark is switched on (the system setting, a .dark class).
+ */
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) [class*='dark:bg-input'] {
+    background-color: var(--card);
+  }
+  :root:not(.light) [class*='dark:bg-input']:hover {
+    background-color: var(--accent);
+  }
+}
+.dark [class*='dark:bg-input'] {
+  background-color: var(--card);
+}
+.dark [class*='dark:bg-input']:hover {
+  background-color: var(--accent);
 }
 [data-slot='table-header'] {
   background-color: var(--muted);
@@ -470,7 +513,6 @@ a.bg-primary:hover {
 @theme inline {
   --radius-xl: calc(var(--radius) + 2px);
   --color-primary-hover: var(--primary-hover);
-  --color-placeholder: var(--placeholder);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);

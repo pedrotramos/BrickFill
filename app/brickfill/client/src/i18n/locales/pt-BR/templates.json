@@ -95,7 +95,7 @@
     "sectionFieldsFor": "Campos de {{name}}",
     "noSections": "Nenhuma seção: a ficha técnica mantém as seções do perfil.",
     "facts": "Fatos",
-    "requiredHelp": "Um produto sem um destes fatos precisa de revisão.",
+    "requiredHelp": "Um produto sem um destes fatos precisa de conferência.",
     "mustIncludeHelp": "Aparecem na ficha técnica sempre que uma fonte os informar.",
     "optionalHelp": "Entram quando as fontes os informam; nunca são obrigatórios.",
     "unsaved": "Alterações não salvas",
