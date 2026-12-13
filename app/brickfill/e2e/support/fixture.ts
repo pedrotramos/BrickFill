@@ -22,9 +22,9 @@ export const PRODUCTS = {
   /** A bulk phone awaiting review: two tabs edit the same value, the second keeps what it typed (409). */
   draft: { ean: '7900000000389' },
   /** A bulk phone awaiting review: two tabs edit the same value; the second one's 409 keeps its typed edit through Cancel and a reload. */
-  editConflict: { ean: '7900000000266' },
+  editConflict: { ean: '7900000000013' },
   /** A bulk phone awaiting review: the same edit 409, answered with "keep mine". */
-  editKeepMine: { ean: '7900000000433' },
+  editKeepMine: { ean: '7900000000020' },
   /** A bulk phone awaiting review: the same 409, answered with "keep mine". */
   keepMine: { ean: '7900000000143' },
   /** A bulk phone awaiting review: its edit is audited, then the restore dialog and the evidence panel are looked at. */
