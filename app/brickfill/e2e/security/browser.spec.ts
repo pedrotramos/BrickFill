@@ -97,7 +97,10 @@ test.describe('the enforcing CSP in a real browser (SEC-1 F5)', () => {
     await page.addInitScript(() => {
       const seen: string[] = [];
       (window as unknown as { __violations: string[] }).__violations = seen;
-      document.addEventListener('securitypolicyviolation', (event) => seen.push(event.violatedDirective));
+      // `script-src|inline`, `script-src|eval`, `script-src-elem|https://...`: what was refused, and why
+      document.addEventListener('securitypolicyviolation', (event) =>
+        seen.push(`${event.effectiveDirective.replace(/-(elem|attr)$/, '')}|${event.blockedURI}`)
+      );
     });
     await page.goto('/');
     await page.waitForLoadState('domcontentloaded');
@@ -105,7 +108,8 @@ test.describe('the enforcing CSP in a real browser (SEC-1 F5)', () => {
       const script = document.createElement('script');
       script.textContent = 'window.__inline = 1';
       document.head.appendChild(script);
-      // a string timer is evaluated by the page itself, so the policy applies (code run through the test driver is exempt)
+      // a string timer is the eval payload: the page compiles it itself, so the policy applies (code the test driver
+      // evaluates is exempt). It is the thing under test, not a wait.
       window.setTimeout('window.__evaled = 1', 0);
       const external = document.createElement('script');
       external.src = 'https://evil.example/x.js';
@@ -113,15 +117,14 @@ test.describe('the enforcing CSP in a real browser (SEC-1 F5)', () => {
       const w = window as unknown as Record<string, unknown>;
       return { inline: w.__inline };
     });
+    // an inline script runs synchronously when it is appended: had the policy allowed it, it would have run by now
     expect(result.inline, 'inline script must not run').toBeUndefined();
-    await expect
-      .poll(() => page.evaluate(() => (window as unknown as { __violations: string[] }).__violations.join(',')))
-      .toContain('script-src');
-    await page.waitForTimeout(300); // the string timer was due at once; nothing runs it under the policy
+    const violations = () => page.evaluate(() => (window as unknown as { __violations: string[] }).__violations);
+    await expect.poll(violations).toContain('script-src|inline');
+    // the browser reports the eval refusal when the timer comes due, instead of running it: once the report is here,
+    // the string was refused, so its absence below is a fact and not a matter of having waited long enough
+    await expect.poll(violations).toContain('script-src|eval');
     expect(await page.evaluate(() => (window as unknown as Record<string, unknown>).__evaled)).toBeUndefined();
-    expect(await page.evaluate(() => (window as unknown as { __violations: string[] }).__violations)).toEqual(
-      expect.arrayContaining(['script-src'])
-    );
   });
 
   test('csp: the page sends the enforcing header (never report-only) on the navigation itself', async ({ page }) => {

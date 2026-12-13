@@ -27,7 +27,17 @@ import { classify, LIMITS, overrideLimiterKey } from './rate-limit';
 
 const empty = async () => ({ rows: [] as Record<string, unknown>[] });
 const fakeClient = { query: empty, release: () => undefined };
-const lakebase = { query: empty, pool: { query: empty, connect: async () => fakeClient } };
+/**
+ * The workspace switch of guarded batch approval (`batch_enabled` of the global settings row). The batch guard reads it
+ * again on every request, so a test flips it here; on by default, so the role matrix is about roles.
+ */
+const workspace = { batchEnabled: true };
+const settings = async (text: string) => ({
+  rows: /app_settings/.test(text)
+    ? [{ overrides: { batch_enabled: workspace.batchEnabled } }]
+    : ([] as Record<string, unknown>[]),
+});
+const lakebase = { query: settings, pool: { query: empty, connect: async () => fakeClient } };
 
 const table: RecordedRoute[] = [];
 beforeAll(async () => {
@@ -53,6 +63,7 @@ const concrete = (path: string) => path.replace(/:\w+/g, 'x1');
 let server: Server | undefined;
 let scratch: string | undefined;
 afterEach(() => {
+  workspace.batchEnabled = true;
   server?.close();
   server = undefined;
   overrideLimiterKey(undefined);
@@ -340,6 +351,42 @@ describe('security headers (SEC-1 F5): present on every route class', () => {
   });
 });
 
+// --- the role service, as the routes see it -----------------------------------------------------------------------
+
+const SIGNED_IN = { headers: { 'x-forwarded-email': 'p@x.com', 'x-forwarded-user': '1' } };
+
+/** What each role holds with the batch switch off: written out, never read from capabilitiesFor. */
+const ROLE_CAPABILITIES: Record<string, string[]> = {
+  REVIEWER: ['catalog.read', 'audit.read', 'runs.read', 'review.act', 'review.decide'],
+  REQUESTER: ['catalog.read', 'audit.read', 'runs.read', 'enrich.request'],
+  RULES_EDITOR: ['catalog.read', 'audit.read', 'runs.read', 'rules.edit'],
+  ADMIN: [...CAPABILITIES],
+};
+
+/**
+ * Installs a role service for one person with one role. `access` (the cached read most guards use) and `accessNow`
+ * (the fresh read the batch guard uses) answer the same person, roles and capabilities, as the real service does once
+ * its cache is current; `freshRoles` makes the fresh read differ, to show which one a guard trusts.
+ */
+function installRole(role: string, options: { active?: boolean; freshRoles?: string[] } = {}) {
+  const answer = (roles: string[]) => async (email: string) => ({
+    email,
+    roles,
+    capabilities: roles.flatMap((r) => [
+      ...ROLE_CAPABILITIES[r]!,
+      ...(r === 'REVIEWER' && workspace.batchEnabled ? ['review.batch'] : []),
+    ]),
+    member: true,
+    active: options.active !== false,
+  });
+  installAuthz({
+    access: answer([role]),
+    accessNow: answer(options.freshRoles ?? [role]),
+    batchEnabled: () => workspace.batchEnabled,
+    batchEnabledNow: async () => workspace.batchEnabled,
+  } as never);
+}
+
 // --- identity and roles (BE-4) ------------------------------------------------------------------------------------
 
 /** Reads that answer without naming the caller: pinned, so a new one has to be added here on purpose (see the report). */
@@ -401,29 +448,13 @@ describe('identity (BE-4 F10): no signed-in user, no write', () => {
 describe('roles (BE-4 F1): the capability matrix over every registered route', () => {
   // the intended matrix, written out here on purpose: it does not read capabilitiesFor, so editing the role table
   // alone cannot change what this test expects
-  const READS = ['catalog.read', 'audit.read', 'runs.read'];
-  const MATRIX: Record<string, string[]> = {
-    REVIEWER: [...READS, 'review.act', 'review.decide'],
-    REQUESTER: [...READS, 'enrich.request'],
-    RULES_EDITOR: [...READS, 'rules.edit'],
-    ADMIN: [...CAPABILITIES],
-  };
+  const MATRIX = ROLE_CAPABILITIES;
+  /** What a role holds while the workspace switch of guarded batch approval is on (design 4.8). */
+  const held = (role: string) => [...MATRIX[role]!, ...(role === 'REVIEWER' ? ['review.batch'] : [])];
 
-  const guard = async (route: RecordedRoute, capabilities: string[]) => {
-    installAuthz({
-      access: async (email: string) => ({
-        email,
-        roles: [],
-        capabilities,
-        member: true,
-        active: true,
-      }),
-    } as never);
-    return runChain(
-      route.handlers,
-      { headers: { 'x-forwarded-email': 'p@x.com', 'x-forwarded-user': '1' } },
-      { upTo: 1 }
-    );
+  const guard = async (route: RecordedRoute, role: string) => {
+    installRole(role);
+    return runChain(route.handlers, SIGNED_IN, { upTo: 1 });
   };
 
   it('keeps the role table as designed (REVIEWER, REQUESTER, RULES_EDITOR, ADMIN)', () => {
@@ -437,8 +468,8 @@ describe('roles (BE-4 F1): the capability matrix over every registered route', (
   for (const role of Object.keys(MATRIX)) {
     it(`${role}: every guarded route is 403 unless the role holds its capability`, async () => {
       for (const route of table.filter((r) => capabilityOf(r))) {
-        const allowed = MATRIX[role]!.includes(capabilityOf(route)!);
-        const reply = await guard(route, MATRIX[role]!);
+        const allowed = held(role).includes(capabilityOf(route)!);
+        const reply = await guard(route, role);
         expect(reply.status, `${role} ${key(route)}`).toBe(allowed ? 200 : 403);
         expect(reply.passed, `${role} ${key(route)}`).toBe(allowed);
       }
@@ -447,7 +478,7 @@ describe('roles (BE-4 F1): the capability matrix over every registered route', (
 
   it('REQUESTER cannot approve, edit evidence, change rules or manage the team; REVIEWER cannot start spend', async () => {
     const find = (name: string) => table.find((r) => key(r) === name)!;
-    const refused = async (name: string, role: string) => (await guard(find(name), MATRIX[role]!)).status === 403;
+    const refused = async (name: string, role: string) => (await guard(find(name), role)).status === 403;
     for (const name of [
       'PUT /api/products/:ean/review',
       'POST /api/products/:ean/attribute-overrides',
@@ -476,21 +507,10 @@ describe('roles (BE-4 F1): the capability matrix over every registered route', (
 
   it('answers 403 with no capability when the person is not in the closed team or was deactivated', async () => {
     for (const route of table.filter((r) => capabilityOf(r))) {
-      installAuthz({
-        access: async (email: string) => ({
-          email,
-          roles: ['ADMIN'],
-          capabilities: [...CAPABILITIES],
-          member: true,
-          active: false,
-        }),
-      } as never);
-      const reply = await runChain(
-        route.handlers,
-        { headers: { 'x-forwarded-email': 'p@x.com', 'x-forwarded-user': '1' } },
-        { upTo: 1 }
-      );
+      installRole('ADMIN', { active: false });
+      const reply = await runChain(route.handlers, SIGNED_IN, { upTo: 1 });
       expect(reply.status, key(route)).toBe(403);
+      expect(reply.passed, key(route)).toBe(false);
     }
   });
 
@@ -525,23 +545,61 @@ describe('guarded batch (BE-11): review.batch is held by few and every batch rou
     }
   });
 
-  it('refuses release, create, sample and cancel to the roles that do not hold it', async () => {
-    for (const caps of [
-      ['catalog.read', 'review.act', 'review.decide'],
-      ['catalog.read', 'enrich.request'],
-      ['rules.edit'],
-    ]) {
+  const call = (route: RecordedRoute) => runChain(route.handlers, SIGNED_IN, { upTo: 1 });
+
+  it('with the switch on, lets ADMIN and REVIEWER through every batch route, reads included', async () => {
+    for (const role of ['ADMIN', 'REVIEWER']) {
       for (const route of BATCH()) {
-        installAuthz({
-          access: async (email: string) => ({ email, roles: [], capabilities: caps, member: true, active: true }),
-        } as never);
-        const reply = await runChain(
-          route.handlers,
-          { headers: { 'x-forwarded-email': 'p@x.com', 'x-forwarded-user': '1' } },
-          { upTo: 1 }
-        );
-        expect(reply.status, `${caps.join(',')} ${key(route)}`).toBe(403);
+        installRole(role);
+        const reply = await call(route);
+        expect(reply.status, `${role} ${key(route)}`).toBe(200);
+        expect(reply.passed, `${role} ${key(route)}`).toBe(true);
       }
+    }
+  });
+
+  it('refuses release, create, sample and cancel to REQUESTER and RULES_EDITOR with FORBIDDEN, switch on or not', async () => {
+    for (const enabled of [true, false]) {
+      workspace.batchEnabled = enabled;
+      for (const role of ['REQUESTER', 'RULES_EDITOR']) {
+        for (const route of BATCH()) {
+          installRole(role);
+          const reply = await call(route);
+          expect(reply.status, `${role} ${key(route)} (switch ${enabled})`).toBe(403);
+          expect(reply.passed).toBe(false);
+          if (enabled) expect(reply.body, `${role} ${key(route)}`).toMatchObject({ code: 'FORBIDDEN' });
+        }
+      }
+    }
+  });
+
+  it('with the switch off, refuses everyone identified, an ADMIN included, with BATCH_DISABLED', async () => {
+    workspace.batchEnabled = false;
+    for (const role of Object.keys(ROLE_CAPABILITIES)) {
+      for (const route of BATCH()) {
+        installRole(role);
+        const reply = await call(route);
+        expect(reply.status, `${role} ${key(route)}`).toBe(403);
+        expect(reply.body, `${role} ${key(route)}`).toMatchObject({ code: 'BATCH_DISABLED' });
+        expect(reply.passed).toBe(false);
+      }
+    }
+  });
+
+  it('decides from a fresh role read: an ADMIN whose role was just taken away is refused, whatever the cache says', async () => {
+    for (const route of BATCH()) {
+      installRole('ADMIN', { freshRoles: [] });
+      const reply = await call(route);
+      expect(reply.status, key(route)).toBe(403);
+      expect(reply.body, key(route)).toMatchObject({ code: 'FORBIDDEN' });
+    }
+  });
+
+  it('answers 401 with no identity before it reads the switch or the roles', async () => {
+    for (const route of BATCH()) {
+      const reply = await runChain(route.handlers, { headers: {} }, { upTo: 1 });
+      expect(reply.status, key(route)).toBe(401);
+      expect(reply.body, key(route)).toMatchObject({ code: 'UNIDENTIFIED_USER' });
     }
   });
 });
