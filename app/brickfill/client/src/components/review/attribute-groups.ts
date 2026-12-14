@@ -103,7 +103,7 @@ export function groupAttributes(rows: readonly ReviewRow[], search = ''): Attrib
   };
 }
 
-/** The codes in the order J and K walk them: only what is on screen (a collapsed group is skipped). */
+/** The codes in the order K (next) and J (previous) walk them: only what is on screen (a collapsed group is skipped). */
 export function visibleOrder(groups: AttributeGroups, expanded: { checked: boolean; verified: boolean }): string[] {
   return [
     ...groups.toCheck,
@@ -112,7 +112,7 @@ export function visibleOrder(groups: AttributeGroups, expanded: { checked: boole
   ].map((row) => row.code);
 }
 
-/** One step through the values; stops at the ends. Nothing selected: J starts at the first, K at the last. */
+/** One step through the values; stops at the ends. Nothing selected: K (next) starts at the first, J (previous) at the last. */
 export function moveSelection(order: readonly string[], current: string | null, delta: 1 | -1): string | null {
   if (order.length === 0) return null;
   const index = current === null ? -1 : order.indexOf(current);

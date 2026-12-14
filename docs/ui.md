@@ -59,8 +59,8 @@ Keys are not translated. `Mod` is ⌘ on macOS and Ctrl elsewhere.
 | Everywhere | `Mod K` | Command palette: go to a page, open a product by GTIN |
 | Everywhere | `?` | Shortcuts dialog |
 | Everywhere | `G` then `O` `R` `C` `U` `L` `A` | Go to Overview, Review, Catalog, Runs, Rules, Audit |
-| Lists | `/` · `J` `K` · `Enter` | Search · next, previous · open |
-| Workstation, values | `J` `K` · `A` · `E` · `R` · `C` | Next, previous · accept · edit · clear (asks why) · compare with the published version |
+| Lists | `/` · `J` `K` · `Enter` | Search · previous, next · open (`J` is previous, `K` is next) |
+| Workstation, values | `J` `K` · `A` · `E` · `R` · `C` | Previous, next value (`J` up, `K` down) · accept · edit · clear (asks why) · compare with the published version |
 | Workstation, product | `I` `V` · `[` `]` · `Mod Enter` · `Shift R` | Images, Content · previous, next product · approve · reject |
 | Workstation, list | `↑` `↓` | Move between values (focus follows) |
 | Images | `Space` · `P` · `Alt ←` `Alt →` · `X` · `O` · `A` | Pick · make cover · earlier, later · reject · original · confirm the set |

@@ -37,6 +37,14 @@ function memoryStorage(initial: Record<string, string> = {}) {
 }
 
 describe('the shortcut registry', () => {
+  it('pairs J with previous and K with next, in the lists and in the workstation (the owner asked for it: do not flip back)', () => {
+    const keysOf = (id: string) => SHORTCUTS.find((def) => def.id === id)?.keys;
+    expect(keysOf('workstation.previous')).toEqual(['j']);
+    expect(keysOf('workstation.next')).toEqual(['k']);
+    expect(keysOf('lists.previous')).toEqual(['j']);
+    expect(keysOf('lists.next')).toEqual(['k']);
+  });
+
   it('declares the global keys of ui-spec §5', () => {
     const global = SHORTCUTS.filter((def) => def.scope === 'global');
     expect(ids(global)).toEqual(
