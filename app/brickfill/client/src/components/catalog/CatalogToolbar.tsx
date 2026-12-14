@@ -217,7 +217,7 @@ export function CatalogToolbar({
             label: (
               <>
                 {t(`catalog:subs.${sub}`)}
-                <span className="ml-1.5 text-xs text-muted-foreground tabular-nums">
+                <span className="ml-1.5 text-xs text-muted-foreground tabular-nums group-data-[state=on]:text-accent-foreground">
                   {formatNumber(sub === 'all' ? tabs.review : subs[sub])}
                 </span>
               </>
