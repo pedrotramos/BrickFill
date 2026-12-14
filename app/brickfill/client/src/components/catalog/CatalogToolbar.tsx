@@ -11,11 +11,10 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-  ToggleGroup,
-  ToggleGroupItem,
 } from '@databricks/appkit-ui/react';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { CategoryCombobox } from '../CategoryCombobox';
+import { SegmentedControl } from '../SegmentedControl';
 import { useTranslation } from '../../i18n/react';
 import type { CategoryOption } from '../../lib/category-tree';
 import type { SubCounts, TabCounts } from '../../lib/catalog-query';
@@ -211,35 +210,24 @@ export function CatalogToolbar({
       </div>
 
       {view.tab === 'review' ? (
-        <ToggleGroup
-          aria-label={t('catalog:subs.label')}
-          className="flex-wrap"
-          data-testid="catalog-subs"
-          size="sm"
-          spacing={2}
-          type="single"
+        <SegmentedControl
+          label={t('catalog:subs.label')}
+          options={(['all', ...CATALOG_SUBS] as const).map((sub) => ({
+            value: sub,
+            label: (
+              <>
+                {t(`catalog:subs.${sub}`)}
+                <span className="ml-1.5 text-xs text-muted-foreground tabular-nums">
+                  {formatNumber(sub === 'all' ? tabs.review : subs[sub])}
+                </span>
+              </>
+            ),
+            testId: `catalog-sub-${sub}`,
+          }))}
+          testId="catalog-subs"
           value={view.sub ?? 'all'}
-          variant="outline"
-          onValueChange={(value) => {
-            // a click on the chip already chosen would clear it: keep it (the "All" chip is the way back)
-            if (!value) return;
-            onChange({ ...view, sub: value === 'all' ? null : (value as CatalogSub) });
-          }}
-        >
-          {(['all', ...CATALOG_SUBS] as const).map((sub) => (
-            <ToggleGroupItem
-              className="touch-min gap-1.5 data-[state=on]:bg-secondary data-[state=on]:text-secondary-foreground"
-              data-testid={`catalog-sub-${sub}`}
-              key={sub}
-              value={sub}
-            >
-              {t(`catalog:subs.${sub}`)}
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {formatNumber(sub === 'all' ? tabs.review : subs[sub])}
-              </span>
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+          onChange={(value) => onChange({ ...view, sub: value === 'all' ? null : (value as CatalogSub) })}
+        />
       ) : null}
 
       <section aria-labelledby="catalog-filters-title" className="grid gap-2 md:flex md:flex-wrap md:items-start">

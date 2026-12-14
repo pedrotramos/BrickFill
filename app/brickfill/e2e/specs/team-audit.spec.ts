@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { scan } from '../support/a11y';
 import { USERS } from '../support/fixture';
+import { expectArrowKeys, expectSegmented } from '../support/segmented';
 import { fadingControls, touchTargetFailures } from '../support/touch';
 
 /**
@@ -104,6 +105,35 @@ test.describe('administrator', () => {
     await page.getByTestId('audit-row-toggle').first().click();
     expect((await scan(page, testInfo, 'audit')).rules).toEqual([]);
     expect(await fadingControls(page), 'Audit: controls that transition opacity or "all"').toEqual([]);
+  });
+
+  test('the actor filter is one segmented control: joined, one selected, arrow keys, 44 px on touch', async ({
+    page,
+  }) => {
+    await page.goto('/audit');
+    const group = page.getByTestId('audit-actor');
+    const options = group.locator('[data-slot=toggle-group-item]');
+    await expect(options).toHaveCount(4);
+    await expectSegmented(group, options);
+    await expect(group).toHaveAttribute('aria-label', 'Who');
+    await expectArrowKeys(page, options);
+    // choosing moves the one selected option and the address with it
+    await options.nth(2).click();
+    await expect(page).toHaveURL(/actor=AI/);
+    await expect(options.nth(2)).toHaveAttribute('data-state', 'on');
+    await expectSegmented(group, options);
+  });
+
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+    test('the segmented actor filter fits 390 px with 44 px options', async ({ page }) => {
+      await page.goto('/audit');
+      const group = page.getByTestId('audit-actor');
+      const options = group.locator('[data-slot=toggle-group-item]');
+      await expect(options).toHaveCount(4);
+      await expectSegmented(group, options, true);
+    });
   });
 
   test('exports the log as CSV with the current filters', async ({ page }) => {

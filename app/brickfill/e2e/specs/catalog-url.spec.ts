@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { USERS } from '../support/fixture';
 import { waitForScreen } from '../support/review';
+import { expectSegmented } from '../support/segmented';
 
 /**
  * The catalog view is its URL (ui-spec §4.3): the tab, the chip, the search and the order are in the query string, so
@@ -147,4 +148,13 @@ test('an unknown value in a link falls back to the default instead of failing', 
   await waitForScreen(page, 'catalog-results');
   await expect(page.getByTestId('catalog-tab-all')).toHaveAttribute('data-state', 'active');
   await expect(page.getByTestId('catalog-error')).toHaveCount(0);
+});
+
+test('the "Needs review" chips are one segmented control: joined, one selected', async ({ page }) => {
+  await page.goto('/catalog?tab=review');
+  await waitForScreen(page, 'catalog-results');
+  const group = page.getByTestId('catalog-subs');
+  const options = group.locator('[data-slot=toggle-group-item]');
+  await expect(options.first()).toBeVisible();
+  await expectSegmented(group, options);
 });

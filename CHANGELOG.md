@@ -11,6 +11,8 @@ versions the canonical data contract separately.
 
 - The keyboard shortcut pairing is swapped: `J` is previous and `K` is next (the value walk of the workstation and the
   lists). Help, hints and `docs/ui.md` follow; no other key changed.
+- The Audit actor filter and the Catalog "Needs review" stage chips are one joined segmented control (shared border, one
+  selected option, 44 px options on touch, fits 390 px) instead of separate buttons with gaps.
 
 ### Fixed
 

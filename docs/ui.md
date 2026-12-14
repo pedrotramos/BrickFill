@@ -165,6 +165,23 @@ and "Disabled" are the token pairs behind it.
 
 <!-- contrast-table:end -->
 
+## Segmented control
+
+`components/SegmentedControl.tsx`: one joined control for **mutually exclusive filters of one set**. The options touch,
+the group draws the one border and the dividers, exactly one option is selected. It is a Radix `ToggleGroup`
+(`type="single"`), so the roving focus and the group semantics are the library's: Tab enters on the selected option,
+the arrow keys move through the others, and choosing the chosen option again keeps it (a filter always has one choice).
+The selected option is told by a fill (`--accent`), a heavier weight and an inset `--primary` edge, not by color alone,
+in light and dark. Options share the width and wrap their label (a longer language, 390 px); under a coarse pointer
+each is at least 44 px tall.
+
+Used by: the Audit actor filter (Everyone / People / AI / System) and the "Needs review" stage chips of the Catalog.
+Left as they are, because they are not exclusive filters of one set: the Catalog and Workstation tabs (navigation
+between panels, underlined), the evidence view toggle (Crop / Screenshot, a view of one image, already a joined pair),
+the image choice rows (`ChoiceRows`, a form value), the reject reasons (a form value) and the architecture diagram
+toggles (independent switches). `e2e/support/segmented.ts` measures the joined shape, one selection, arrow keys, the
+44 px height and the fit at 390 px.
+
 ## Copy
 
 Three languages, each a folder of namespaces under `client/src/i18n/locales/` (en, pt-BR, es). Rules: one key per
