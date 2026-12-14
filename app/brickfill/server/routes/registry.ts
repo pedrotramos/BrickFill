@@ -2,6 +2,7 @@ import type { Application } from 'express';
 import { migrationStep } from '../db/migrate';
 import { manualEvidenceStore, setupCatalogRoutes } from './catalog-routes';
 import { setupConfigRoutes } from './config-routes';
+import { setupCriticalityRoutes } from './criticality-routes';
 import { setupLakebaseQueryRoutes } from './lakebase-query-routes';
 import { setupAgentInstructionsRoutes } from './agent-instructions-routes';
 import { setupAttributeRequirementRoutes } from './attribute-requirements-routes';
@@ -9,6 +10,16 @@ import { setupCategoryTemplateRoutes } from './category-templates-routes';
 import { setupEnrichmentRoutes } from './enrichment-routes';
 import { setupSettingsRoutes } from './settings-routes';
 import { setupSecurity } from '../security';
+import { setupAuditRoutes } from './audit-routes';
+import { getAuthz, setupAuthz, type Authz } from '../authz';
+import { setupMeRoutes } from './me-routes';
+import { setupTeamRoutes } from './team-routes';
+import { setupRosterRoutes } from './roster-routes';
+import { setupRulesRoutes } from './rules-routes';
+import { setupCatalogListRoutes } from './catalog-list-routes';
+import { setupImageRoutes } from './image-routes';
+import { imageRoutesDeps } from '../images/deps';
+import { setupBatchRoutes } from './batch-routes';
 
 /** What every step receives: the AppKit instance (after its plugins are ready) and the reviewers' screenshot root. */
 export interface RegistryContext {
@@ -44,9 +55,21 @@ export const migrationSteps: RegistryStep[] = [
   // <registry:migrations:end>
 ];
 
+function installedAuthz(): Authz {
+  const authz = getAuthz();
+  if (!authz) throw new Error('The authz step must run before the routes that need roles.');
+  return authz;
+}
+
 export const routeSteps: RegistryStep[] = [
   // <registry:routes:begin>
   { name: 'security', run: ({ appkit }) => setupSecurity(appkit as never) },
+  {
+    name: 'authz',
+    run: async ({ appkit }) => {
+      await setupAuthz(appkit as never);
+    },
+  },
   { name: 'config', run: ({ appkit }) => setupConfigRoutes(appkit as never) },
   {
     name: 'catalog',
@@ -60,6 +83,19 @@ export const routeSteps: RegistryStep[] = [
   { name: 'agent-instructions', run: ({ appkit }) => setupAgentInstructionsRoutes(appkit as never) },
   { name: 'enrichment', run: ({ appkit }) => setupEnrichmentRoutes(appkit as never) },
   { name: 'lakebase-query', run: ({ appkit }) => setupLakebaseQueryRoutes(appkit as never) },
+  { name: 'audit', run: ({ appkit }) => setupAuditRoutes(appkit as never) },
+  { name: 'me', run: ({ appkit }) => setupMeRoutes(appkit as never, installedAuthz()) },
+  { name: 'team', run: ({ appkit }) => setupTeamRoutes(appkit as never, installedAuthz()) },
+  { name: 'roster', run: ({ appkit }) => setupRosterRoutes(appkit as never) },
+  { name: 'rules', run: ({ appkit }) => setupRulesRoutes(appkit as never) },
+  { name: 'criticality', run: ({ appkit }) => setupCriticalityRoutes(appkit as never) },
+  { name: 'catalog-list', run: ({ appkit }) => setupCatalogListRoutes(appkit as never) },
+  {
+    name: 'images',
+    run: ({ appkit, manualEvidenceRoot }) =>
+      setupImageRoutes(appkit as never, imageRoutesDeps(appkit as never, manualEvidenceRoot)),
+  },
+  { name: 'batch', run: ({ appkit }) => setupBatchRoutes(appkit as never) },
   // <registry:routes:end>
 ];
 

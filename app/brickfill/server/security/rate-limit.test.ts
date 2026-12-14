@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isErrorCode } from '../http-errors';
-import { classify, LIMITS, rateLimit, TokenBuckets } from './rate-limit';
+import { classify, LIMITS, overrideLimiterKey, rateLimit, TokenBuckets } from './rate-limit';
 
 describe('classify', () => {
   it('puts each request in exactly one class', () => {
@@ -116,6 +116,28 @@ describe('rateLimit middleware', () => {
     for (let i = 0; i < 10; i += 1) call(middleware, request);
     expect(call(middleware, request).status).toBe(429);
     expect(call(middleware, { ...request, ip: '10.0.0.2' }).next).toBe(true);
+  });
+
+  describe('the client header X-Dev-User', () => {
+    afterEach(() => overrideLimiterKey(undefined));
+    const request = (user: string) => ({
+      method: 'POST',
+      path: '/api/enrichment/requests',
+      ip: '10.0.0.1',
+      headers: { 'x-dev-user': user },
+    });
+
+    it('is never trusted by the production key, whatever NODE_ENV says', () => {
+      vi.stubEnv('NODE_ENV', 'development');
+      try {
+        const middleware = rateLimit({ now: () => 0 });
+        for (let i = 0; i < 10; i += 1) call(middleware, request('admin'));
+        // one address, so one bucket: a header cannot mint another
+        expect(call(middleware, request('reviewer')).status).toBe(429);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
   });
 
   it('skips unlimited paths', () => {

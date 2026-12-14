@@ -19,6 +19,7 @@ describe('route registry', () => {
   it('keeps the route order the app had in server.ts (settings before the screens that share its history)', () => {
     expect(routeSteps.map((step) => step.name)).toEqual([
       'security',
+      'authz',
       'config',
       'catalog',
       'settings',
@@ -27,6 +28,15 @@ describe('route registry', () => {
       'agent-instructions',
       'enrichment',
       'lakebase-query',
+      'audit',
+      'me',
+      'team',
+      'roster',
+      'rules',
+      'criticality',
+      'catalog-list',
+      'images',
+      'batch',
     ]);
   });
 

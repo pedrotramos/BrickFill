@@ -1,9 +1,10 @@
 import { join } from 'node:path';
 import type { Application } from 'express';
 import { z } from 'zod';
-import { readAppSchema, readSettingsEditors } from '../app-config';
+import { readAppSchema } from '../app-config';
+import { can, requireCapability } from '../authz';
 import { sendError } from '../http-errors';
-import { reviewer, type Reviewer } from '../identity';
+import { reviewer } from '../identity';
 import { type LockingPool, type Queryable, withLock } from '../lakebase-lock';
 import { loadLakebaseQueries, readLakebaseSchema, readResultsSchema } from '../lakebase-queries';
 import { recordChanges, settingsEvent, text, timestamp, VersionConflict, type Row } from '../settings-events';
@@ -69,9 +70,6 @@ function requirement(row: Row) {
 
 export async function setupAttributeRequirementRoutes(appkit: AppKitWithLakebase) {
   const { name: schemaName, sql: S } = readAppSchema();
-  const editors = readSettingsEditors();
-  const canEdit = (user: Reviewer | undefined) =>
-    user !== undefined && (editors.size === 0 || editors.has(user.email.toLowerCase()));
   const queries = loadLakebaseQueries(join(process.cwd(), 'config', 'lakebase-queries'), {
     serving: readLakebaseSchema(),
     results: readResultsSchema(),
@@ -84,6 +82,7 @@ export async function setupAttributeRequirementRoutes(appkit: AppKitWithLakebase
     for (const statement of ddl(S)) await appkit.lakebase.query(statement);
   }
 
+  const mayEditRules = requireCapability('rules.edit', { forbiddenCode: 'SETTINGS_FORBIDDEN' });
   appkit.server.extend((app) => {
     app.get('/api/attribute-requirements/:subcategoryId', async (req, res) => {
       const subcategoryId = Id.safeParse(req.params.subcategoryId);
@@ -102,7 +101,7 @@ export async function setupAttributeRequirementRoutes(appkit: AppKitWithLakebase
         ]);
         res.json({
           attributes: rows.map(requirement),
-          canEdit: canEdit(reviewer(req)),
+          canEdit: await can(req, 'rules.edit'),
           history: history.rows.map(settingsEvent),
         });
       } catch (error) {
@@ -111,14 +110,10 @@ export async function setupAttributeRequirementRoutes(appkit: AppKitWithLakebase
       }
     });
 
-    app.put('/api/attribute-requirements/:subcategoryId/:attributeId', async (req, res) => {
+    app.put('/api/attribute-requirements/:subcategoryId/:attributeId', mayEditRules, async (req, res) => {
       const user = reviewer(req);
       if (!user) {
         sendError(res, 401, 'UNIDENTIFIED_USER');
-        return;
-      }
-      if (!canEdit(user)) {
-        sendError(res, 403, 'SETTINGS_FORBIDDEN');
         return;
       }
       const subcategoryId = Id.safeParse(req.params.subcategoryId);

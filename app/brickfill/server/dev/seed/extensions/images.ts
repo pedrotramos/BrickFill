@@ -66,7 +66,7 @@ export function imageRows(core: CoreDataset, candidates: Candidate[] = readCandi
       proposed_position: v.position,
       treatments: v.position !== null ? ['CROP', 'BACKGROUND_WHITE', 'SQUARE'] : [],
       original_path: `${base}/original.jpg`,
-      normalized_path: v.position !== null ? `${base}/normalized.jpg` : null,
+      normalized_path: `${base}/normalized.jpg`,
       preview_path: `${base}/preview.jpg`,
       thumb_path: `${base}/thumb.jpg`,
       pipeline_version: 'fixture',

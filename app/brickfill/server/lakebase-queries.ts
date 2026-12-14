@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { postgresSchema } from './app-config';
+import { loadWorkflow, renderWorkflow, type WorkflowTables } from './workflow';
 
 /** Postgres schema that receives the table synced from the canonical products view (v_products). */
 export function readLakebaseSchema(env: NodeJS.ProcessEnv = process.env): string {
@@ -36,6 +37,7 @@ export interface LakebaseSchemas {
  * Turns "-- @param name TYPE" + ":name" placeholders into a positional-parameter Postgres statement.
  * {{products_base}} is replaced by the products fragment, {{serving}} by the schema of the synced table,
  * {{results}} by the schema where the enrichment job loads its results and {{app}} by the schema the app owns.
+ * ({{workflow}}, the workflow-state fragment, is expanded by {@link loadLakebaseQueries} before this runs.)
  */
 export function compileLakebaseQuery(template: string, schemas: LakebaseSchemas, productsBase = ''): LakebaseQuery {
   const declared = new Set([...template.matchAll(/^--\s*@param\s+([a-z_][a-z0-9_]*)/gim)].map((match) => match[1]));
@@ -71,12 +73,24 @@ export function compileBeforeFirstRun(
   return compileLakebaseQuery(withoutResults, schemas, productsBase);
 }
 
-export function loadLakebaseQueries(directory: string, schemas: LakebaseSchemas): Map<string, LakebaseQuery> {
+/** Before the runs and publication tables exist, the workflow fragment reads empty stand-ins of them. */
+const NO_LATER_TABLES: WorkflowTables = { workItem: false, publication: false };
+
+/**
+ * `tables` says which of the tables the workflow fragment reads exist (probeWorkflowTables); without it the queries
+ * compile against stand-ins, which is right until the changes that create them are deployed.
+ */
+export function loadLakebaseQueries(
+  directory: string,
+  schemas: LakebaseSchemas,
+  tables: WorkflowTables = NO_LATER_TABLES
+): Map<string, LakebaseQuery> {
   const fragment = (name: string) =>
     readFileSync(join(directory, name), 'utf8')
       .replace(/^--.*\n/gm, '')
       .trim();
   const productsBase = fragment('_products_base.sql');
+  const workflow = renderWorkflow(loadWorkflow(directory), tables);
   const files = readdirSync(directory);
   const standIns = new Map(
     files
@@ -85,7 +99,7 @@ export function loadLakebaseQueries(directory: string, schemas: LakebaseSchemas)
   );
   const queries = new Map<string, LakebaseQuery>();
   for (const file of files.filter((name) => name.endsWith('.sql') && !name.startsWith('_'))) {
-    const template = readFileSync(join(directory, file), 'utf8');
+    const template = readFileSync(join(directory, file), 'utf8').replace(/\{\{workflow\}\}/g, () => workflow);
     queries.set(file.replace(/\.sql$/, ''), {
       ...compileLakebaseQuery(template, schemas, productsBase),
       beforeFirstRun: compileBeforeFirstRun(template, schemas, productsBase, standIns),

@@ -123,11 +123,10 @@ def build_system_prompt(rules: EffectiveRules) -> str:
     else:
         editorial.append("- Do not write FAQs: return an empty faq list.")
     editorial.append(f"- {units}")
-    images = profile.images
     editorial.append(
-        f"- Images must come from the product page, preferably on a white background and at least "
-        f"{images.min_width}x{images.min_height}; record width, height and white_background only when the source "
-        "confirms them. Never invent metadata."
+        "- Image URLs are hints only: list the product photos you see on the pages you read, copying each URL "
+        "exactly as it appears there. A separate step downloads, measures and checks the pictures, so never record "
+        "dimensions or backgrounds and never invent a URL."
     )
     if profile.forbid_emojis:
         editorial.append("- Do not use emojis.")

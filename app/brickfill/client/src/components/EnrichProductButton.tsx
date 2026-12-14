@@ -3,11 +3,13 @@ import { Button, Spinner } from '@databricks/appkit-ui/react';
 import { CheckCircle2, ExternalLink, Sparkles } from 'lucide-react';
 import { useTranslation } from '../i18n/react';
 import { useAppConfig } from '../lib/app-config';
+import { canEnrich, useMe } from '../lib/capabilities';
 import { isOpen, useEnrichmentRequests } from '../lib/enrichment';
-import { EnrichDialog } from './EnrichDialog';
+import { safeUrl } from '../lib/safe-url';
+import { EnrichConfirmDialog } from './EnrichConfirmDialog';
 
 /**
- * The product page's "Enrich" action: starts the enrichment job for this product and follows the run. When it
+ * The product page's "Enrich" action: opens the confirmation (plan, cost, limits) for this product and follows the run. When it
  * finishes, `onFinished` reloads the page so the new content, evidence and issues show up.
  */
 export function EnrichProductButton({
@@ -21,11 +23,15 @@ export function EnrichProductButton({
 }) {
   const { t } = useTranslation();
   const { enrichment } = useAppConfig();
+  const me = useMe();
+  const allowed = canEnrich(me);
   const [confirming, setConfirming] = useState(false);
   const { requests, started } = useEnrichmentRequests(enrichment.enabled, { ean, onFinished: () => onFinished() });
-  if (!enrichment.enabled) return null;
+  // not offered to who can never use it, and not while it is unknown: no disabled ghost
+  if (!enrichment.enabled || !allowed) return null;
   const latest = requests[0];
   const running = latest !== undefined && isOpen(latest);
+  const runHref = safeUrl(latest?.runUrl);
 
   return (
     <>
@@ -33,10 +39,10 @@ export function EnrichProductButton({
         <span aria-live="polite" className="inline-flex items-center gap-2 text-sm text-muted-foreground" role="status">
           <Spinner className="h-4 w-4" />
           {t(`enrichment:status.${latest.state}`)}
-          {latest.runUrl ? (
+          {runHref ? (
             <a
               className="inline-flex items-center gap-1 text-foreground underline-offset-4 hover:underline"
-              href={latest.runUrl}
+              href={runHref}
               rel="noreferrer"
               target="_blank"
             >
@@ -53,13 +59,13 @@ export function EnrichProductButton({
               {t('enrichment:status.SUCCEEDED')}
             </span>
           ) : null}
-          <Button size="sm" variant="outline" onClick={() => setConfirming(true)}>
+          <Button data-testid="enrich-product-button" size="sm" variant="outline" onClick={() => setConfirming(true)}>
             <Sparkles aria-hidden className="mr-2 h-4 w-4" />
             {neverEnriched ? t('enrichment:action.enrich') : t('enrichment:action.enrichAgain')}
           </Button>
         </>
       )}
-      <EnrichDialog eans={confirming ? [ean] : []} onClose={() => setConfirming(false)} onStarted={started} />
+      <EnrichConfirmDialog eans={confirming ? [ean] : []} onClose={() => setConfirming(false)} onStarted={started} />
     </>
   );
 }

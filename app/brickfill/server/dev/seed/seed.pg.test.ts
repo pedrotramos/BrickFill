@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { postgresSchema } from '../../app-config';
+import { runMigrations } from '../../db/migrate';
 import { loadLakebaseQueries } from '../../lakebase-queries';
 import { buildCoreDataset } from './dataset';
 import { seedFixture } from './index';
@@ -62,7 +63,14 @@ describe.skipIf(!enabled)('fixture seed on Postgres', () => {
   it('seeds the core layer on an empty database and skips the layers whose tables do not exist yet', async () => {
     const report = await run();
     expect(report.find((layer) => layer.id === 'core')).toEqual({ id: 'core', status: 'applied' });
-    for (const id of ['workflow', 'team', 'runs', 'images', 'signals']) {
+    // the images and signals tables come with the results baseline (the load steps create them), so those layers apply at once
+    for (const id of ['images', 'signals']) {
+      expect(
+        report.find((layer) => layer.id === id),
+        id
+      ).toEqual({ id, status: 'applied' });
+    }
+    for (const id of ['workflow', 'team', 'review', 'runs']) {
       expect(
         report.find((layer) => layer.id === id),
         id
@@ -81,6 +89,8 @@ describe.skipIf(!enabled)('fixture seed on Postgres', () => {
   });
 
   it('serves the existing catalog queries: overview, list, next in queue, detail', async () => {
+    // as the fixture mode does: the seed first, then the migrations (the queries read what 010 adds)
+    await runMigrations(pool, { directory: join(__dirname, '../../migrations'), schemas });
     const [overview] = await rows('catalog_overview', {});
     expect(overview.product_count).toBe(core.products.length);
     expect(overview.pending_count).toBe(
@@ -121,11 +131,16 @@ describe.skipIf(!enabled)('fixture seed on Postgres', () => {
     expect(report.filter((layer) => layer.id !== 'core').map((layer) => [layer.id, layer.status])).toEqual([
       ['workflow', 'applied'],
       ['team', 'applied'],
+      ['review', 'applied'],
       ['runs', 'applied'],
-      ['images', 'applied'],
-      ['signals', 'applied'],
+      ['images', 'already'],
+      ['signals', 'already'],
+      ['batch', 'applied'],
     ]);
+    expect(await count(`${schemas.app.sql}.batch_approval`)).toBe(1);
     expect(await count(`${schemas.app.sql}.team_member`)).toBe(3);
+    expect(await count(`${schemas.app.sql}.attribute_check`)).toBe(3);
+    expect(await count(`${schemas.app.sql}.rule_suggestion`)).toBe(1);
     expect(await count(`${schemas.results.sql}.product_image`)).toBe(5);
     expect(await count(`${schemas.results.sql}.publication`)).toBe(2);
     const open = await pool.query(

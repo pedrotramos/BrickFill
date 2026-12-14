@@ -26,3 +26,19 @@ def test_shape_and_integrity():
     assert {row[0] for row in tables["erp_attribute_option"][1]} <= attributes
     assert {row[2] for row in tables["erp_attribute_scope"][1]} <= {"Y", "N"}
     assert {row[0] for row in tables["erp_item_text"][1]} <= {row[0] for row in items}
+
+
+def test_mock_adapter_signals_are_derived_from_the_erp_tables_only():
+    """The mock adapter's v_product_signals reads erp_* tables of the mock ERP and covers every item (design 4.9)."""
+    import re
+    from pathlib import Path
+
+    from brickfill.contract import PRODUCT_SIGNALS
+
+    text = (Path(__file__).parents[1] / "adapters" / "mock" / "product_signals.sql").read_text()
+    sources = set(re.findall(r"\{\{source\}\}\.([a-z_]+)", text))
+    assert sources and sources <= set(TABLES)
+    assert "erp_item" in sources
+    for column in PRODUCT_SIGNALS.column_names:
+        assert re.search(rf"\bAS {column}\b", text), column
+    assert "product_id" in text and "CAST(i.item_code AS STRING)" in text

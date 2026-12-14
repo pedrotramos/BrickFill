@@ -287,6 +287,8 @@ describe.skipIf(!enabled)('runMigrations on Postgres', () => {
   const tag = `bfm_${randomBytes(4).toString('hex')}`;
   const s = schemas(tag);
   const baselineDirectory = join(__dirname, '..', 'migrations');
+  // every migration of the release, in order: later tasks add files here (040_events, ...)
+  const allIds = () => loadMigrations(baselineDirectory).map((migration) => migration.id);
   const open = () =>
     new pg.Pool({
       host: process.env.BRICKFILL_TEST_PG_HOST ?? '127.0.0.1',
@@ -314,7 +316,7 @@ describe.skipIf(!enabled)('runMigrations on Postgres', () => {
 
   it('applies 000_baseline on an empty database and records its checksum', async () => {
     const result = await runMigrations(pool, { directory: baselineDirectory, schemas: s });
-    expect(result.applied).toEqual(['000_baseline']);
+    expect(result.applied).toEqual(allIds());
     expect(await tables()).toEqual(
       expect.arrayContaining([
         'agent_instruction_version',
@@ -332,7 +334,8 @@ describe.skipIf(!enabled)('runMigrations on Postgres', () => {
       ])
     );
     const rows = (await pool.query(`SELECT id, checksum FROM ${s.app.sql}.schema_migration`)).rows;
-    expect(rows).toEqual([{ id: '000_baseline', checksum: loadMigrations(baselineDirectory)[0]!.checksum }]);
+    expect(rows).toHaveLength(allIds().length);
+    expect(rows).toContainEqual({ id: '000_baseline', checksum: loadMigrations(baselineDirectory)[0]!.checksum });
   });
 
   it('is a no-op the second time', async () => {
@@ -346,7 +349,7 @@ describe.skipIf(!enabled)('runMigrations on Postgres', () => {
     await pool.query(`INSERT INTO ${s.app.sql}.product_review (product_ean, updated_by) VALUES ('1', 'someone')`);
     await pool.query(`DROP TABLE ${s.app.sql}.schema_migration`);
     const result = await runMigrations(pool, { directory: baselineDirectory, schemas: s });
-    expect(result.applied).toEqual(['000_baseline']);
+    expect(result.applied).toEqual(allIds());
     expect((await pool.query(`SELECT count(*)::int AS n FROM ${s.app.sql}.product_review`)).rows[0].n).toBe(1);
   });
 
@@ -359,9 +362,9 @@ describe.skipIf(!enabled)('runMigrations on Postgres', () => {
         runMigrations(pool, { directory: baselineDirectory, schemas: cs }),
         runMigrations(other, { directory: baselineDirectory, schemas: cs }),
       ]);
-      expect(results.flatMap((result) => result.applied)).toEqual(['000_baseline']);
+      expect(results.flatMap((result) => result.applied)).toEqual(allIds());
       const rows = (await pool.query(`SELECT id FROM ${cs.app.sql}.schema_migration`)).rows;
-      expect(rows).toHaveLength(1);
+      expect(rows).toHaveLength(allIds().length);
     } finally {
       await other.end();
       for (const schema of [cs.app, cs.results, cs.serving])
@@ -414,9 +417,7 @@ describe.skipIf(!enabled)('runMigrations on Postgres', () => {
         (await pool.query(`SELECT count(*)::int AS n FROM ${own.app.sql}.product_review`)).rows[0].n as number;
       const before = await count();
       expect(before).toBeGreaterThan(0);
-      expect((await runMigrations(pool, { directory: baselineDirectory, schemas: own })).applied).toEqual([
-        '000_baseline',
-      ]);
+      expect((await runMigrations(pool, { directory: baselineDirectory, schemas: own })).applied).toEqual(allIds());
       expect(await count()).toBe(before);
     } finally {
       for (const schema of [own.app, own.results, own.serving])

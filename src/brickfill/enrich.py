@@ -5,8 +5,10 @@ import json
 import uuid
 from collections.abc import Coroutine
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from contextlib import AbstractContextManager, nullcontext
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, TypeVar
 
 from databricks.sdk.runtime import dbutils, spark
@@ -24,10 +26,16 @@ from pyspark.sql.types import (
 from brickfill.agent import CatalogResearchAgent
 from brickfill.content.loader import EffectiveRules, effective_rules
 from brickfill.errors import safe_exception_message
+from brickfill.failures import Failure, FailureCode, RunCancelled
+from brickfill.images.candidates import MAX_CANDIDATES, extract_candidates, filter_model_hints
+from brickfill.images.models import Candidate, Page
+from brickfill.images.store import candidate_rows, image_schema
 from brickfill.issues import make
-from brickfill.lakebase import Decision, closed_reviews_from, connect, pending_reviews
+from brickfill.lakebase import connect, pending_review_count
 from brickfill.models import (
+    TIER_RANK,
     AttributeDefinition,
+    ImageCandidate,
     ProductEnrichment,
     ProductSeed,
     Severity,
@@ -35,7 +43,9 @@ from brickfill.models import (
     parse_eans,
 )
 from brickfill.pdf_evidence import DocumentParser
-from brickfill.quality import quality_score, validate_enrichment
+from brickfill.quality import enrichment_status, quality_score, validate_enrichment
+from brickfill.research import canonicalize_url
+from brickfill.runs import DEFAULT_JOB_MAX_PRODUCTS, RunStore, RunTracker, cap_eans, start_run
 from brickfill.secrets import firecrawl_api_key
 from brickfill.settings import (
     EffectiveSettings,
@@ -127,6 +137,26 @@ def _definitions(
     return sorted(definitions, key=lambda item: not item.required)
 
 
+async def _stage(tracker: RunTracker | None, ean: str, stage: str) -> None:
+    """Report the stage of a product and stop it when the app asked to cancel. A failed progress write never fails the
+    product: the research goes on and the next checkpoint tries again."""
+    if tracker is None:
+        return
+    try:
+        await asyncio.to_thread(tracker.stage, ean, stage)
+    except RunCancelled:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        print(f"WARNING: progress of {ean} not written at {stage}: {type(exc).__name__}")
+
+
+async def _report(call: Any, *args: Any) -> None:
+    try:
+        await asyncio.to_thread(call, *args)
+    except Exception as exc:  # noqa: BLE001
+        print(f"WARNING: run progress not written: {type(exc).__name__}")
+
+
 async def _run_one(
     semaphore: asyncio.Semaphore,
     agent: CatalogResearchAgent,
@@ -134,25 +164,52 @@ async def _run_one(
     seed: ProductSeed,
     rules: EffectiveRules,
     required_overrides: dict[tuple[str, str], bool] | None = None,
+    tracker: RunTracker | None = None,
+    images_deferred: bool = False,
 ) -> tuple[ProductSeed, ProductEnrichment | None, list[ValidationIssue], str | None]:
+    """Research one product. With a ``tracker`` it reports SEARCH (sources, pages and the model), CAPTURE (the paid
+    screenshots), WRITE (the content is checked against the rules) and VERIFY (the visual checks), and stops between
+    stages when the app cancels."""
     async with semaphore:
         try:
+            await _stage(tracker, seed.ean, "SEARCH")
             # spark.sql blocks; run it off the event loop so the other products keep waiting on the model in parallel
             definitions = await asyncio.to_thread(_definitions, namespace, seed, required_overrides)
             result = await agent.enrich(seed, definitions, rules)
-            issues = validate_enrichment(seed, result, definitions, rules)
             if agent.capture_collector is not None:
+                await _stage(tracker, seed.ean, "CAPTURE")
                 await asyncio.to_thread(agent.capture_collector.attach, result)
                 # values on the page that the full screenshot did not show: open their section and capture the window
                 await agent.capture_collector.focus(result)
+            await _stage(tracker, seed.ean, "WRITE")
+            # with collect_images the images task measures the pictures and appends the IMAGE_* issues of this run
+            issues = validate_enrichment(seed, result, definitions, rules, images_deferred=images_deferred)
+            await _stage(tracker, seed.ean, "VERIFY")
+            if agent.capture_collector is not None:
                 issues.extend(visual_issues(result))
                 # scrape credits of the pages this product used (full and focused captures), for the cost telemetry
                 urls = [str(url) for url in result.research_trace.scraped_urls]
                 result.research_trace.firecrawl_credits = agent.capture_collector.credits_for(urls)
+            if tracker is not None:
+                trace = result.research_trace
+                await _report(
+                    lambda: tracker.usage(
+                        seed.ean,
+                        credits=trace.firecrawl_credits,
+                        input_tokens=trace.input_tokens,
+                        output_tokens=trace.output_tokens,
+                    )
+                )
             return seed, result, issues, None
+        except RunCancelled:
+            if tracker is not None:
+                await _report(tracker.cancelled, seed.ean)
+            return seed, None, [], "RUN_CANCELLED"
         except Exception as exc:  # noqa: BLE001 - isolate failures so the remaining SKUs continue
             safe_error = safe_exception_message(exc, agent.api_key)
             issue = make("AGENT_FAILURE", Severity.ERROR, "agent", error=safe_error)
+            if tracker is not None:
+                await _report(tracker.failed, seed.ean, exc)
             return seed, None, [issue], safe_error
 
 
@@ -197,6 +254,7 @@ def _schemas() -> dict[str, StructType]:
                 StructField("settings_hash", StringType(), True),
                 StructField("prompt_version", StringType(), True),
                 StructField("instructions_version", IntegerType(), True),
+                StructField("revision", IntegerType(), True),
             ]
         ),
         "fact": StructType(
@@ -261,7 +319,7 @@ def batch_size(capacity: int, pending: int, max_products: int = 0) -> int | None
     """New products for this run: the free places of the review queue, at most ``max_products``.
 
     ``capacity`` is reviewers x products per reviewer and ``pending`` the enriched products whose latest result is not
-    approved or rejected yet (``lakebase.pending_reviews``); 0 turns either limit off. ``None`` means no limit (every product not enriched yet).
+    approved or rejected yet (``lakebase.pending_review_count``); 0 turns either limit off. ``None`` means no limit (every product not enriched yet).
     """
     limits = [max(0, capacity - pending)] if capacity > 0 else []
     if max_products > 0:
@@ -280,18 +338,6 @@ def new_products_query(namespace: str, limit: int | None) -> str:
     return query if limit is None else f"{query} LIMIT {int(limit)}"
 
 
-def latest_results_query(namespace: str) -> str:
-    """The latest result of each product still in the catalog (the one the app shows), as in the product_catalog view.
-    Products removed from the source or made inactive leave ``product_input`` and the app's queue, so their old
-    results never hold places in the review queue."""
-    return (
-        "SELECT e.ean, max_by(e.run_id, e.created_at) AS run_id, max(e.created_at) AS created_at "
-        f"FROM {namespace}.product_enrichment e "
-        f"LEFT SEMI JOIN {namespace}.product_input p ON e.ean = p.ean "
-        "GROUP BY e.ean"
-    )
-
-
 @dataclass(frozen=True)
 class Batch:
     seeds: list[ProductSeed]
@@ -300,8 +346,11 @@ class Batch:
     limit: int | None = None
     listed: bool = False
     settings: SettingsSnapshot = field(default_factory=SettingsSnapshot)
+    queued: bool = False
 
     def summary(self) -> str:
+        if self.queued:
+            return f"{len(self.seeds)} products claimed from the app's queue"
         if self.listed:
             return f"{len(self.seeds)} products listed in ean (enriched again even if they already were)"
         if self.capacity <= 0:
@@ -312,11 +361,9 @@ class Batch:
         return f"{queue}; batch {limit}: {len(self.seeds)} new products"
 
 
-def next_batch(namespace: str, *, capacity: int, closed: dict[str, Decision], max_products: int = 0) -> Batch:
-    """The next products to enrich: the ones never enriched, as many as fit in the review queue."""
-    results = spark.sql(latest_results_query(namespace)).collect()
-    latest = {row.ean: Decision(row.run_id, row.created_at) for row in results}
-    pending = pending_reviews(latest, closed)
+def next_batch(namespace: str, *, capacity: int, pending: int, max_products: int = 0) -> Batch:
+    """The next products to enrich: the ones never enriched, as many as fit in the review queue (``pending`` products
+    are waiting for a decision)."""
     limit = batch_size(capacity, pending, max_products)
     rows = [] if limit == 0 else spark.sql(new_products_query(namespace, limit)).collect()
     return Batch([ProductSeed(**row.asDict()) for row in rows], capacity, pending, limit)
@@ -331,26 +378,132 @@ def select_products(
     lakebase_endpoint: str = "",
     lakebase_database: str = "databricks_postgres",
     lakebase_schema: str = "brickfill_app",
+    lakebase_results_schema: str = "enrichment",
+    lakebase_serving_schema: str = "brickfill_serving",
+    job_max_products: int = DEFAULT_JOB_MAX_PRODUCTS,
 ) -> Batch:
-    """The EANs in ``ean`` when given; otherwise the next batch that fits in the review queue.
+    """The EANs in ``ean`` when given (at most ``job_max_products``: a longer list is an error, before anything is
+    read); otherwise the next batch that fits in the review queue.
 
     One Lakebase read serves the batch: the reviews (for the queue size) and the settings saved in the app. With an
     endpoint configured, a failed read fails the run, so content is never generated with the wrong settings;
     ``capacity`` 0 enriches every product not enriched yet (up to ``max_products``).
     """
-    closed: dict[str, Decision] = {}
+    cap_eans(parse_eans(ean), job_max_products)
+    pending = 0
     settings = SettingsSnapshot()
     if lakebase_endpoint:
         with connect(lakebase_endpoint, lakebase_database) as connection:
             settings = read_settings(connection, lakebase_schema)
             if capacity > 0 and not parse_eans(ean):
-                closed = closed_reviews_from(connection, lakebase_schema)
+                pending = pending_review_count(
+                    connection, lakebase_schema, lakebase_results_schema, lakebase_serving_schema
+                )
     elif capacity > 0 and not parse_eans(ean):
         raise ValueError("lakebase_endpoint is required to size the batch by the review queue (reviewers > 0)")
     if parse_eans(ean):
         return Batch(load_seeds(namespace, ean), listed=True, settings=settings)
-    batch = next_batch(namespace, capacity=capacity, closed=closed, max_products=max_products)
+    batch = next_batch(namespace, capacity=capacity, pending=pending, max_products=max_products)
     return Batch(batch.seeds, batch.capacity, batch.pending, batch.limit, settings=settings)
+
+
+def _queue_seeds(namespace: str, tracker: RunTracker) -> list[ProductSeed]:
+    """The claimed products as seeds. A claimed EAN the source no longer lists ends its item with a code, before any
+    paid call, instead of failing the run."""
+    if not tracker.items:
+        return []
+    seeds = load_seeds(namespace, ",".join(tracker.items))
+    found = {seed.ean for seed in seeds}
+    for ean in tracker.items:
+        if ean not in found:
+            tracker.failed_with(ean, Failure(FailureCode.JOB_FAILED, {"reason": "PRODUCT_NOT_FOUND"}))
+    return seeds
+
+
+def begin_run(
+    namespace: str,
+    *,
+    source: str = "scheduled",
+    ean: str = "",
+    max_products: int = 0,
+    capacity: int = 0,
+    job_max_products: int = DEFAULT_JOB_MAX_PRODUCTS,
+    job_run_id: int = 0,
+    run_id: str = "",
+    lakebase_endpoint: str = "",
+    lakebase_database: str = "databricks_postgres",
+    lakebase_schema: str = "brickfill_app",
+    lakebase_results_schema: str = "enrichment",
+    lakebase_serving_schema: str = "brickfill_serving",
+    timezone: str = "UTC",
+) -> tuple[Batch, RunTracker | None]:
+    """Select what this run enriches and record it in the app's work queue (design 4.5).
+
+    ``source="queue"``: claim the queued items of the app (highest priority first, at most ``max_products``); the ``ean``
+    parameter must be empty. ``source="scheduled"``: the daily batch as before; with ``ean`` filled, exactly those
+    products (at most ``job_max_products``). Both insert their own items (``DAILY_BATCH`` / ``OPERATOR``) so Runs and the
+    workflow state cover them. In every mode the monthly budget is checked first: when it is spent the batch is empty and
+    ``tracker.exhausted`` says so, before any paid call. Without a Lakebase endpoint, or before the app created the queue
+    tables, a scheduled run is not tracked (as before this release); a queue run cannot exist without them.
+    """
+    if source not in ("scheduled", "queue"):
+        raise ValueError(f'source must be "scheduled" or "queue"; received {source!r}')
+    listed = cap_eans(parse_eans(ean), job_max_products)  # a list above the cap fails here, before anything is read
+    if source == "queue" and listed:
+        raise ValueError("source=queue takes its products from the app's queue: leave the ean parameter empty")
+    store: RunStore | None = None
+    if lakebase_endpoint:
+        store = RunStore(
+            lambda: connect(lakebase_endpoint, lakebase_database),
+            app_schema=lakebase_schema,
+            results_schema=lakebase_results_schema,
+            timezone=timezone,
+        )
+        if not store.available():
+            store.close()
+            store = None
+    selection = {
+        "ean": ean,
+        "max_products": max_products,
+        "capacity": capacity,
+        "lakebase_endpoint": lakebase_endpoint,
+        "lakebase_database": lakebase_database,
+        "lakebase_schema": lakebase_schema,
+        "lakebase_results_schema": lakebase_results_schema,
+        "lakebase_serving_schema": lakebase_serving_schema,
+        "job_max_products": job_max_products,
+    }
+    if source == "queue":
+        if store is None:
+            raise RuntimeError(
+                "source=queue needs lakebase_endpoint and the app's work_item table (the app creates it when it starts)"
+            )
+        tracker = start_run(store, source="queue", job_run_id=job_run_id, run_id=run_id, max_products=max_products)
+        settings = store.run(lambda connection: read_settings(connection, lakebase_schema))
+        return Batch(_queue_seeds(namespace, tracker), settings=settings, queued=True), tracker
+    if store is None:
+        if lakebase_endpoint:
+            print("WARNING: the app has not created work_item yet: this run is not tracked in the app's Runs screen")
+        return select_products(namespace, **selection), None
+    chosen: dict[str, Batch] = {}
+
+    def pick() -> list[str]:
+        chosen["batch"] = select_products(namespace, **selection)
+        return [seed.ean for seed in chosen["batch"].seeds]
+
+    tracker = start_run(store, source="ean" if listed else "scheduled", job_run_id=job_run_id, run_id=run_id, eans=pick)
+    batch = chosen.get("batch")
+    if batch is None:  # the budget is spent: nothing was selected
+        return Batch([]), tracker
+    seeds = [seed for seed in batch.seeds if seed.ean in tracker.items]
+    if len(seeds) < len(batch.seeds):
+        print(f"{len(batch.seeds) - len(seeds)} products skipped: already open in the app's queue")
+    return replace(batch, seeds=seeds), tracker
+
+
+def guarded(tracker: RunTracker | None) -> AbstractContextManager[Any]:
+    """``with guarded(tracker):`` around a notebook step: a failure inside ends the open products with its code."""
+    return tracker.guard() if tracker is not None else nullcontext()
 
 
 class RulesResolver:
@@ -388,6 +541,90 @@ class RulesResolver:
         return {"snapshot": self.snapshot.as_dict(), "job_defaults": self.defaults.as_dict(), "resolved": resolved}
 
 
+MAX_PAGE_ARCHIVE_BYTES = 16 * 1024 * 1024
+
+
+def _archived_page(path: str | None) -> dict[str, Any]:
+    """``rawHtml`` and ``markdown`` of a captured page, from the ``source.json`` the capture archived (free: the page
+    was paid for). Anything unreadable gives an empty page: image candidates never fail a product."""
+    if not path:
+        return {}
+    try:
+        with Path(path).open("rb") as source:
+            data = json.loads(source.read(MAX_PAGE_ARCHIVE_BYTES))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def image_candidates(
+    result: ProductEnrichment, collector: Any, *, max_candidates: int = MAX_CANDIDATES
+) -> tuple[list[Candidate], dict[str, dict[str, Any]]]:
+    """Image candidates of one product, extracted from the pages its research already captured (no request, no credit).
+
+    Returns the ranked candidates and what each page's capture knows (title, capture id, time) for their provenance.
+    """
+    cited: dict[str, str] = {}  # canonical url -> best (lowest) tier value of the facts that cite it
+    for fact in result.facts:
+        for evidence in fact.evidence:
+            url = canonicalize_url(str(evidence.url))
+            tier = str(getattr(evidence.source_tier, "value", evidence.source_tier)).lower()
+            if url and (url not in cited or TIER_RANK.get(tier, 99) < TIER_RANK.get(cited[url], 99)):
+                cited[url] = tier
+    pages: list[Page] = []
+    meta: dict[str, dict[str, Any]] = {}
+    for url in dict.fromkeys(str(u) for u in result.research_trace.scraped_urls):
+        page = (getattr(collector, "pages", None) or {}).get(url)
+        if page is None or getattr(page, "error", None) or getattr(page, "pdf", None):
+            continue
+        data = _archived_page(getattr(page, "text_path", None))
+        if not data:
+            continue
+        canonical = canonicalize_url(url)
+        tier = cited.get(canonical or "")
+        pages.append(
+            Page(
+                url=str(getattr(page, "final_url", None) or url),
+                raw_html=data.get("rawHtml") if isinstance(data.get("rawHtml"), str) else None,
+                markdown=data.get("markdown") if isinstance(data.get("markdown"), str) else None,
+                source_tier=TIER_RANK[tier] + 1 if tier in TIER_RANK else None,
+                page_trusted=tier is not None,
+            )
+        )
+        captured_at = getattr(page, "captured_at", None)
+        title = (data.get("metadata") or {}).get("title") if isinstance(data.get("metadata"), dict) else None
+        meta[pages[-1].url] = {
+            "title": title if isinstance(title, str) else None,
+            "capture_id": getattr(page, "capture_id", None),
+            "captured_at": captured_at.replace(tzinfo=None) if isinstance(captured_at, datetime) else None,
+        }
+    tokens = [result.verified_brand or "", result.model or "", result.ean]
+    return extract_candidates(pages, tokens=tokens, max_candidates=max_candidates), meta
+
+
+def image_candidate_rows(
+    ean: str,
+    result: ProductEnrichment,
+    collector: Any,
+    run_id: str,
+    *,
+    collect_images: bool,
+    now: datetime,
+    max_candidates: int = MAX_CANDIDATES,
+) -> list[dict[str, Any]]:
+    """The ``CANDIDATE`` rows of ``product_image`` for one product; none unless ``collect_images``."""
+    if not collect_images:
+        return []
+    candidates, meta = image_candidates(result, collector, max_candidates=max_candidates)
+    return candidate_rows(ean, run_id, candidates, now=now, page_meta=meta)
+
+
+def keep_extracted_hints(hints: list[ImageCandidate], candidates: list[Candidate]) -> list[ImageCandidate]:
+    """The model's own image list is a hint: a URL that no captured page contains is discarded."""
+    keep = set(filter_model_hints([str(hint.url) for hint in hints], candidates))
+    return [hint for hint in hints if canonicalize_url(str(hint.url)) in keep or str(hint.url) in keep]
+
+
 def research(
     seeds: list[ProductSeed],
     *,
@@ -407,8 +644,15 @@ def research(
     pdf_parser_max_pages: int = 20,
     dismiss_overlays: bool = False,
     focus_max_credits: int | None = 6,
+    tracker: RunTracker | None = None,
+    collect_images: bool = False,
+    image_rows: dict[str, list[dict[str, Any]]] | None = None,
+    max_image_candidates: int = MAX_CANDIDATES,
 ) -> list[tuple[ProductSeed, ProductEnrichment | None, list[ValidationIssue], str | None]]:
     """Research, validate and capture visual evidence for every seed (concurrently).
+
+    ``tracker`` (the queue of the app) receives each product's stage and outcome; a failure of the checks that run before
+    any paid request ends every open product with MODEL_UNAVAILABLE or MODEL_INCOMPATIBLE.
 
     ``concurrency`` products are researched at the same time (they mostly wait on the model); every Firecrawl request
     of the run shares ``firecrawl_concurrency`` slots, the limit of the Firecrawl plan (2 on the free plan).
@@ -416,6 +660,9 @@ def research(
     ``pdf_parser`` reads scanned PDFs (``ai_parse_document``); without it they are kept for human review.
     ``focus_max_credits`` caps the focused captures (one credit each) that give each product's attributes a reference
     capture from their most reputable source.
+    ``collect_images`` extracts image candidates from the captured pages (free, nothing is fetched) into ``image_rows``
+    (``{ean: CANDIDATE rows}``) for the images task, and the model's image list becomes a hint filtered by them; the
+    ``IMAGE_*`` issues are then left to the images task, which measures the pictures.
     """
     rules_for = rules_for or RulesResolver(SettingsSnapshot(), JobDefaults())
     # Resolved before any paid request, so an unknown language or profile fails the run immediately.
@@ -423,6 +670,8 @@ def research(
     agent = CatalogResearchAgent(
         model_endpoint, firecrawl_mcp_url, firecrawl_key, use_native_web_search=use_native_web_search
     )
+    if tracker is not None:
+        tracker.add_secret(firecrawl_key)
     # market is a global setting: every product of the run shares the same scrape location
     market = next((item.market for item in rules.values() if item.market), None)
     collector = CaptureCollector(
@@ -442,21 +691,53 @@ def research(
         semaphore = asyncio.Semaphore(max(1, concurrency))
         # fails the run before any Firecrawl credit is spent when the endpoint rejects the request shape, or when
         # use_native_web_search is on and the workspace cannot serve system.ai.web_search (no Firecrawl fallback)
-        await agent.check_search()
-        await agent.check_model()
+        try:
+            await agent.check_search()
+            await agent.check_model()
+        except Exception as exc:
+            if tracker is not None:
+                await _report(tracker.fail_all, exc, True)
+            raise
         async with collector:
             return await asyncio.gather(
                 *(
-                    _run_one(semaphore, agent, namespace, seed, rules[seed.ean], rules_for.snapshot.attribute_overrides)
+                    _run_one(
+                        semaphore,
+                        agent,
+                        namespace,
+                        seed,
+                        rules[seed.ean],
+                        rules_for.snapshot.attribute_overrides,
+                        tracker,
+                        collect_images,
+                    )
                     for seed in seeds
                 )
             )
 
-    return _run_async(run_all())
+    outcomes = _run_async(run_all())
+    if collect_images:
+        now = _now()
+        for seed, result, _issues, _error in outcomes:
+            if result is None:
+                continue
+            try:
+                candidates, meta = image_candidates(result, collector, max_candidates=max_image_candidates)
+                result.images = keep_extracted_hints(result.images, candidates)
+                rows = candidate_rows(seed.ean, run_id, candidates, now=now, page_meta=meta)
+            except Exception as exc:  # noqa: BLE001 - images never fail the product's text enrichment
+                print(f"WARNING: image candidates of {seed.ean} not extracted: {type(exc).__name__}")
+                continue
+            if image_rows is not None:
+                image_rows[seed.ean] = rows
+    return outcomes
 
 
 def build_rows(
-    outcomes, run_id: str, settings_by_ean: dict[str, EffectiveSettings] | None = None
+    outcomes,
+    run_id: str,
+    settings_by_ean: dict[str, EffectiveSettings] | None = None,
+    image_rows: dict[str, list[dict[str, Any]]] | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
     """Flatten the research outcomes into one list of rows per output table."""
     created_at = _now()
@@ -479,7 +760,7 @@ def build_rows(
     visual_rows: list[dict[str, Any]] = []
 
     for seed, result, issues, _error in outcomes:
-        status = "REVIEW_REQUIRED" if any(issue.severity == Severity.ERROR for issue in issues) else "ENRICHED"
+        status = enrichment_status(issues)
         score = quality_score(result, issues) if result else 0.0
         if result:
             visual_rows.extend(evidence_rows(result, run_id))
@@ -497,6 +778,7 @@ def build_rows(
                     "status": status,
                     "result_json": result.json_for_storage(),
                     "created_at": created_at,
+                    "revision": 0,
                     **settings_columns(seed.ean),
                 }
             )
@@ -557,6 +839,7 @@ def build_rows(
                     "status": "REVIEW_REQUIRED",
                     "result_json": None,
                     "created_at": created_at,
+                    "revision": 0,
                     **settings_columns(seed.ean),
                 }
             )
@@ -579,6 +862,7 @@ def build_rows(
         "attribute": attribute_rows,
         "issue": issue_rows,
         "evidence": visual_rows,
+        "image": [row for ean_rows in (image_rows or {}).values() for row in ean_rows],
         "enrichment": enrichment_rows,
     }
 
@@ -603,6 +887,9 @@ def write_results(
     _append(rows["attribute"], schemas["attribute"], f"{namespace}.product_attribute")
     _append(rows["issue"], schemas["issue"], f"{namespace}.validation_issue")
     _append(rows["evidence"], schemas["evidence"], f"{namespace}.product_attribute_evidence")
+    _append(
+        rows.get("image", []), image_schema(), f"{namespace}.product_image"
+    )  # candidates; the images task reads them
     _append(rows["enrichment"], schemas["enrichment"], f"{namespace}.product_enrichment")
     _append(
         [

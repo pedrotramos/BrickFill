@@ -5,7 +5,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 const root = process.cwd();
 const dist = join(root, 'dist');
-const FORBIDDEN = /X-Dev-User|BRICKFILL_FIXTURE|dev\/setup/i;
+// the last two are the development CSP (server/dev/csp.ts): the HMR websocket source and the plugin that makes the preamble
+const FORBIDDEN = /X-Dev-User|BRICKFILL_FIXTURE|dev\/setup|ws:\/\/localhost|@vitejs\/plugin-react/i;
 
 function files(directory: string): string[] {
   return readdirSync(directory).flatMap((name) => {

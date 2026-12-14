@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupEvents, isRealChange, listDiff } from './history';
+import { eventsForRules, groupEvents, isRealChange, listDiff } from './history';
 import type { SettingsEvent } from './settings';
 
 const event = (id: number, patch: Partial<SettingsEvent>): SettingsEvent => ({
@@ -45,5 +45,31 @@ describe('change history', () => {
     expect(isRealChange(null, [])).toBe(false);
     expect(isRealChange([{ fields: ['a'], section: 's' }], [{ section: 's', fields: ['a'] }])).toBe(false);
     expect(isRealChange(null, 'Dryer')).toBe(true);
+  });
+});
+
+describe('eventsForRules', () => {
+  it('keeps the global record, the matched template and the scopes of the category, newest first', () => {
+    const events = [
+      event(5, { scope: 'template', scopeId: 'other' }),
+      event(4, { scope: 'template', scopeId: 'dryer' }),
+      event(3, { scope: 'subcategory', scopeId: 'sub-1' }),
+      event(2, { scope: 'subcategory', scopeId: 'sub-2' }),
+      event(1, { scope: 'global', scopeId: '1' }),
+    ];
+    expect(
+      eventsForRules(events, { templateId: 'dryer', scopes: [{ scope: 'subcategory', id: 'sub-1' }] }).map(
+        (item) => item.id
+      )
+    ).toEqual([4, 3, 1]);
+  });
+
+  it('keeps only the global record when nothing else is known', () => {
+    expect(
+      eventsForRules(
+        [event(1, { scope: 'global', scopeId: '1' }), event(2, { scope: 'template', scopeId: 'x' })],
+        {}
+      ).map((item) => item.id)
+    ).toEqual([1]);
   });
 });

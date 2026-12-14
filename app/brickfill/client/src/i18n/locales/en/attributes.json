@@ -47,5 +47,52 @@
     "required": "Required",
     "choices": "Team choices",
     "more": "Showing {{shown}} of {{count}}, the ones with team choices first. Search above for any other."
+  },
+  "evidencePanel": {
+    "accept": "Accept",
+    "clear": "Clear value",
+    "matchedValue": "Matched value",
+    "view": {
+      "label": "Capture view",
+      "crop": "Crop",
+      "page": "Full page"
+    },
+    "criticality": {
+      "CRITICAL": "Critical",
+      "STANDARD": "Standard",
+      "EDITORIAL": "Editorial"
+    },
+    "criticalityHint": {
+      "CRITICAL": "Evidence is required to change this value.",
+      "STANDARD": "Add a source to back the change.",
+      "EDITORIAL": "Text is checked as you type, and the edit still needs evidence.",
+      "EDITORIALNoEvidence": "Text is checked as you type; no evidence needed."
+    },
+    "standardEvidence": "Back the change with a screenshot, or a source URL and the excerpt that shows the value.",
+    "justification": "One-line justification (when there is no source)",
+    "save": {
+      "ready": "Save edit",
+      "addValue": "Enter a value to save",
+      "addSource": "Add a source to save",
+      "addSourceOrJustification": "Add a source or a justification to save",
+      "addReason": "Add a reason to save",
+      "fixEvidence": "Fix the evidence to save",
+      "fixChecks": "Fix the checks to save"
+    },
+    "editorial": {
+      "lengthOk": "{{count}} characters",
+      "lengthBad": "{{count}} characters (allowed {{min}} to {{max}})",
+      "bannedOk": "No banned terms",
+      "bannedBad": "Banned terms: {{terms}}",
+      "vocabularyOk": "Value is in the vocabulary",
+      "vocabularyBad": "Value is not in the vocabulary"
+    },
+    "ladder": {
+      "title": "Where the value comes from",
+      "description": "Sources in the order BrickFill tried them: the most reputable first. The first one that could show the value on its page is the reference.",
+      "used": "Shown above",
+      "skipped": "Tried first",
+      "skippedWhy": "No crop from this page: {{reason}}"
+    }
   }
 }

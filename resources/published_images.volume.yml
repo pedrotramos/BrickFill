@@ -1,0 +1,12 @@
+resources:
+  volumes:
+    # The renditions the publish job copies for the approved products (<gtin>/<NN>-<sha8>.jpg). Consumers (the retailer's
+    # integration) get READ on this Volume only, never on the evidence Volume. Files are immutable and content-named.
+    brickfill_published_images:
+      name: brickfill_published_images
+      catalog_name: ${var.catalog}
+      schema_name: ${var.schema}
+      volume_type: MANAGED
+      comment: Product images published with the approved catalog; immutable, content-named, never deleted. project=brickfill
+      lifecycle:
+        prevent_destroy: true

@@ -50,6 +50,19 @@ export function jobParameters(eans: string[]): Record<string, string> {
   return { ean: eans.join(';') };
 }
 
+/**
+ * Parameters of a queue run (design 4.5): the job claims the items the app queued, highest priority first, at most
+ * `max_products` of them. No ean list: the queue is the only source, so the limits cannot be bypassed by accident.
+ */
+export function queueJobParameters(config: EnrichmentConfig): Record<string, string> {
+  return { source: 'queue', max_products: String(config.maxProducts) };
+}
+
+/** `ENRICHMENT_DISPATCH=off` keeps accepting requests but starts no run (an operator pause); anything else is on. */
+export function isDispatchEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.ENRICHMENT_DISPATCH?.trim().toLowerCase() !== 'off';
+}
+
 export type EnrichmentRunState = 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED';
 
 /** The run states of the Jobs API, reduced to the four the screens tell apart. */
@@ -73,6 +86,9 @@ export interface EnrichmentRun {
 export interface JobRunner {
   start(jobId: number, parameters: Record<string, string>): Promise<number>;
   run(runId: number): Promise<EnrichmentRun>;
+  /** Ids of the runs of the job that are pending or running now. */
+  active(jobId: number): Promise<number[]>;
+  cancel(runId: number): Promise<void>;
 }
 
 export function sdkJobRunner(client: WorkspaceClient = new WorkspaceClient({})): JobRunner {
@@ -89,6 +105,16 @@ export function sdkJobRunner(client: WorkspaceClient = new WorkspaceClient({})):
         url: run.run_page_url ?? null,
         message: run.state?.state_message?.slice(0, 500) || null,
       };
+    },
+    async active(jobId) {
+      const ids: number[] = [];
+      for await (const run of client.jobs.listRuns({ job_id: jobId, active_only: true })) {
+        if (typeof run.run_id === 'number') ids.push(run.run_id);
+      }
+      return ids;
+    },
+    async cancel(runId) {
+      await client.jobs.cancelRun({ run_id: runId });
     },
   };
 }

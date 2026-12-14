@@ -7,6 +7,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  Button,
 } from '@databricks/appkit-ui/react';
 import { useTranslation } from '../i18n/react';
 import type { ConflictInfo } from '../lib/api/client';
@@ -16,6 +17,42 @@ function formatAt(at: string | null, language: string): string | null {
   const date = new Date(at);
   if (Number.isNaN(date.getTime())) return null;
   return new Intl.DateTimeFormat(language, { dateStyle: 'short', timeStyle: 'short' }).format(date);
+}
+
+/**
+ * What changed, one row per field. Long values (a list of ids, a sentence) wrap inside the dialog instead of pushing it
+ * wider than the screen.
+ */
+export function ConflictChangesTable({ changes }: { changes: ConflictInfo['changes'] }) {
+  const { t } = useTranslation();
+  const empty = t('common:conflict.empty');
+  return (
+    <table className="w-full table-fixed text-sm" data-testid="conflict-changes">
+      <caption className="mb-1 text-left text-xs font-medium text-muted-foreground">
+        {t('common:conflict.changes')}
+      </caption>
+      <thead className="sr-only">
+        <tr>
+          <th scope="col">{t('common:conflict.field')}</th>
+          <th scope="col">{t('common:conflict.before')}</th>
+          <th scope="col">{t('common:conflict.theirs')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {changes.map((change, index) => (
+          <tr className="border-t align-top" key={`${change.field ?? ''}-${index}`}>
+            <th className="w-1/4 py-1.5 pr-3 text-left font-medium [overflow-wrap:anywhere]" scope="row">
+              {change.label ?? change.field ?? '—'}
+            </th>
+            <td className="py-1.5 pr-3 text-muted-foreground line-through [overflow-wrap:anywhere]">
+              {change.before ?? empty}
+            </td>
+            <td className="py-1.5 [overflow-wrap:anywhere]">{change.after ?? empty}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
 }
 
 /**
@@ -36,7 +73,6 @@ export function ConflictDialog({
 }) {
   const { t, i18n } = useTranslation();
   const at = formatAt(conflict?.at ?? null, i18n.resolvedLanguage ?? 'en');
-  const empty = t('common:conflict.empty');
   return (
     <AlertDialog open={conflict !== null} onOpenChange={(open) => (open ? undefined : onDismiss())}>
       <AlertDialogContent data-testid="conflict-dialog">
@@ -50,33 +86,15 @@ export function ConflictDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         {conflict?.changes.length ? (
-          <table className="w-full text-sm">
-            <caption className="mb-1 text-left text-xs font-medium text-muted-foreground">
-              {t('common:conflict.changes')}
-            </caption>
-            <thead className="sr-only">
-              <tr>
-                <th scope="col">{t('common:conflict.field')}</th>
-                <th scope="col">{t('common:conflict.before')}</th>
-                <th scope="col">{t('common:conflict.theirs')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {conflict.changes.map((change, index) => (
-                <tr className="border-t align-top" key={`${change.field ?? ''}-${index}`}>
-                  <th className="py-1.5 pr-3 text-left font-medium" scope="row">
-                    {change.label ?? change.field ?? '—'}
-                  </th>
-                  <td className="py-1.5 pr-3 text-muted-foreground line-through">{change.before ?? empty}</td>
-                  <td className="py-1.5 break-words">{change.after ?? empty}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ConflictChangesTable changes={conflict.changes} />
         ) : (
           <p className="text-sm text-muted-foreground">{t('common:conflict.noChanges')}</p>
         )}
         <AlertDialogFooter>
+          {/* Cancel changes nothing: the dialog closes and the typed text stays in its draft */}
+          <Button data-testid="conflict-cancel" type="button" variant="ghost" onClick={onDismiss}>
+            {t('common:actions.cancel')}
+          </Button>
           <AlertDialogCancel data-testid="conflict-take-theirs" onClick={onTakeTheirs}>
             {t('common:conflict.takeTheirs')}
           </AlertDialogCancel>

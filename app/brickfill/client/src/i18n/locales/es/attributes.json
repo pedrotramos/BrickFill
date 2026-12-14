@@ -1,15 +1,15 @@
 {
   "title": "Atributos",
-  "subtitle": "Marque cada atributo de una subcategoría como obligatorio u opcional. Su elección prevalece sobre la marca del origen y sobrevive a cada sincronización; el próximo lote de enriquecimiento la usa en las definiciones del agente y en la comprobación de atributo obligatorio ausente.",
+  "subtitle": "Marca cada atributo de una subcategoría como obligatorio u opcional. Tu elección prevalece sobre la marca del origen y sobrevive a cada sincronización; el próximo lote de enriquecimiento la usa en las definiciones del agente y en la comprobación de atributo obligatorio ausente.",
   "reload": "Recargar atributos",
-  "conflict": "Otra persona cambió este atributo antes que usted. Recargue e inténtelo de nuevo.",
+  "conflict": "Otra persona cambió este atributo antes que tú. Recarga e inténtalo de nuevo.",
   "required": "Obligatorio",
   "optional": "Opcional",
   "picker": {
     "title": "Subcategoría",
-    "description": "Busque por nombre, identificador o sinónimo; la ruta muestra el departamento y la categoría.",
+    "description": "Busca por nombre, identificador o sinónimo; la ruta muestra el departamento y la categoría.",
     "label": "Subcategoría",
-    "placeholder": "Elija una subcategoría",
+    "placeholder": "Elige una subcategoría",
     "counts": "{{attributes}} atributos · {{required}} obligatorios · elecciones del equipo: {{overrides}}"
   },
   "table": {
@@ -41,11 +41,58 @@
   },
   "overview": {
     "title": "Subcategorías",
-    "description": "{{count}} subcategorías con atributos en la fuente. Elija una arriba, o abra una de estas.",
+    "description": "{{count}} subcategorías con atributos en la fuente. Elige una arriba, o abre una de estas.",
     "subcategory": "Subcategoría",
     "attributes": "Atributos",
     "required": "Obligatorios",
     "choices": "Elecciones del equipo",
-    "more": "Se muestran {{shown}} de {{count}}, primero las que tienen elecciones del equipo. Busque arriba cualquier otra."
+    "more": "Se muestran {{shown}} de {{count}}, primero las que tienen elecciones del equipo. Busca arriba cualquier otra."
+  },
+  "evidencePanel": {
+    "accept": "Aceptar",
+    "clear": "Borrar valor",
+    "matchedValue": "Valor encontrado",
+    "view": {
+      "label": "Vista de la captura",
+      "crop": "Recorte",
+      "page": "Página completa"
+    },
+    "criticality": {
+      "CRITICAL": "Crítico",
+      "STANDARD": "Estándar",
+      "EDITORIAL": "Editorial"
+    },
+    "criticalityHint": {
+      "CRITICAL": "Se necesita evidencia para cambiar este valor.",
+      "STANDARD": "Agrega una fuente que respalde el cambio.",
+      "EDITORIAL": "El texto se revisa mientras escribe, y la edición aún requiere evidencia.",
+      "EDITORIALNoEvidence": "El texto se revisa mientras escribe; no requiere evidencia."
+    },
+    "standardEvidence": "Respalde el cambio con una captura de pantalla, o con la URL de la fuente y el fragmento que muestra el valor.",
+    "justification": "Justificación de una línea (cuando no hay fuente)",
+    "save": {
+      "ready": "Guardar edición",
+      "addValue": "Ingrese un valor para guardar",
+      "addSource": "Agrega una fuente para guardar",
+      "addSourceOrJustification": "Agrega una fuente o una justificación para guardar",
+      "addReason": "Agrega el motivo para guardar",
+      "fixEvidence": "Corrige la evidencia para guardar",
+      "fixChecks": "Corrige las verificaciones para guardar"
+    },
+    "editorial": {
+      "lengthOk": "{{count}} caracteres",
+      "lengthBad": "{{count}} caracteres (permitido de {{min}} a {{max}})",
+      "bannedOk": "Ningún término prohibido",
+      "bannedBad": "Términos prohibidos: {{terms}}",
+      "vocabularyOk": "El valor está en el vocabulario",
+      "vocabularyBad": "El valor no está en el vocabulario"
+    },
+    "ladder": {
+      "title": "De dónde viene el valor",
+      "description": "Fuentes en el orden en que BrickFill las intentó: la más confiable primero. La primera que pudo mostrar el valor en su página es la referencia.",
+      "used": "Mostrada arriba",
+      "skipped": "Intentada antes",
+      "skippedWhy": "Sin recorte de esta página: {{reason}}"
+    }
   }
 }

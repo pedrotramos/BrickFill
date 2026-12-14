@@ -1,0 +1,65 @@
+resources:
+  jobs:
+    brickfill_images:
+      name: BrickFill · Product images (uploads)
+      description: Normalizes the pictures reviewers uploaded in the app (mode uploads, one product with ean or every queued upload), with the same guarded decode, measure and normalize as the images task of the enrichment job, no network access and no model call. The app starts it and it has no schedule.
+      max_concurrent_runs: 1
+      budget_policy_id: ${var.budget_policy_id}
+      timeout_seconds: 3600
+      email_notifications:
+        on_failure: ${var.alert_emails}
+      queue:
+        enabled: true
+      parameters:
+        - name: mode
+          default: uploads
+        # One GTIN: only its queued uploads. Empty = every queued upload.
+        - name: ean
+          default: ""
+        - name: catalog
+          default: ${var.catalog}
+        - name: schema
+          default: ${var.schema}
+        - name: evidence_volume
+          default: ${var.evidence_volume}
+        - name: manual_evidence_volume
+          default: ${var.manual_evidence_volume}
+        - name: lakebase_endpoint
+          default: ${var.lakebase_endpoint}
+        - name: lakebase_database
+          default: ${var.lakebase_database_name}
+        - name: lakebase_schema
+          default: ${var.lakebase_schema}
+        - name: lakebase_results_schema
+          default: ${var.lakebase_results_schema}
+        - name: app_service_principal
+          default: ${var.app_service_principal}
+
+      tasks:
+        - task_key: images
+          max_retries: 1
+          min_retry_interval_millis: 60000
+          retry_on_timeout: false
+          description: Normalize the queued uploads and copy them to Lakebase.
+          notebook_task:
+            notebook_path: ../notebooks/13_images.py
+            base_parameters:
+              mode: "{{job.parameters.mode}}"
+              ean: "{{job.parameters.ean}}"
+              catalog: "{{job.parameters.catalog}}"
+              schema: "{{job.parameters.schema}}"
+              evidence_volume: "{{job.parameters.evidence_volume}}"
+              manual_evidence_volume: "{{job.parameters.manual_evidence_volume}}"
+              lakebase_endpoint: "{{job.parameters.lakebase_endpoint}}"
+              lakebase_database: "{{job.parameters.lakebase_database}}"
+              lakebase_schema: "{{job.parameters.lakebase_schema}}"
+              lakebase_results_schema: "{{job.parameters.lakebase_results_schema}}"
+              app_service_principal: "{{job.parameters.app_service_principal}}"
+          environment_key: default
+
+      performance_target: STANDARD
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "4"
+            dependencies: ${var.job_dependencies}

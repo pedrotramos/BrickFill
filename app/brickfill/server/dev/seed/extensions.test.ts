@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildCoreDataset } from './dataset';
 import { imageRows } from './extensions/images';
 import { runRows } from './extensions/runs';
+import { reviewRows } from './extensions/review';
 import { signalRows } from './extensions/signals';
 import { teamRows } from './extensions/team';
 import { workflowRows } from './extensions/workflow';
@@ -102,5 +103,24 @@ describe('signals layer rows', () => {
       expect(row.impact_pct).toBeGreaterThanOrEqual(0);
       expect(row.impact_pct).toBeLessThanOrEqual(100);
     }
+  });
+});
+
+describe('review layer rows', () => {
+  const rows = reviewRows(core);
+  it('overrides an attribute of a seeded subcategory, checks attributes the products have, and suggests one rule', () => {
+    const [override] = rows.overrides;
+    expect(core.enrichments.some((e) => e.subcategory_id === override!.subcategory_id)).toBe(true);
+    expect(core.attributes.some((a) => a.attribute_code === override!.attribute_id)).toBe(true);
+    expect(rows.checks).toHaveLength(3);
+    for (const check of rows.checks) {
+      expect(
+        core.attributes.some(
+          (a) => a.ean === check.product_ean && a.run_id === check.run_id && a.attribute_code === check.attribute_code
+        )
+      ).toBe(true);
+    }
+    expect(rows.suggestions).toHaveLength(1);
+    expect(rows.suggestions[0]!.example_eans.every((ean) => core.products.some((p) => p.gtin === ean))).toBe(true);
   });
 });

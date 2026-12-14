@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import type { WorkspaceClient } from '@databricks/sdk-experimental';
 import {
   DEFAULT_MAX_PRODUCTS,
   isActive,
+  isDispatchEnabled,
   jobParameters,
   parseEnrichmentEans,
+  queueJobParameters,
   readEnrichmentConfig,
   runState,
+  sdkJobRunner,
 } from './enrichment-job';
 import { readPublicConfig } from './app-config';
 
@@ -70,5 +74,43 @@ describe('job run', () => {
     expect(runState('TERMINATED', 'FAILED')).toBe('FAILED');
     expect(runState('INTERNAL_ERROR', undefined)).toBe('FAILED');
     expect(isActive('RUNNING') && isActive('QUEUED') && !isActive('SUCCEEDED') && !isActive('FAILED')).toBe(true);
+  });
+});
+
+describe('queue runs (BE-7)', () => {
+  it('starts a queue run with source=queue and the cap, and never an ean list', () => {
+    expect(queueJobParameters({ jobId: 1, maxProducts: 25 })).toEqual({ source: 'queue', max_products: '25' });
+  });
+
+  it('ENRICHMENT_DISPATCH=off (any case, with spaces) turns the dispatcher off; anything else leaves it on', () => {
+    expect(isDispatchEnabled({ ENRICHMENT_DISPATCH: 'off' })).toBe(false);
+    expect(isDispatchEnabled({ ENRICHMENT_DISPATCH: ' OFF ' })).toBe(false);
+    expect(isDispatchEnabled({ ENRICHMENT_DISPATCH: 'on' })).toBe(true);
+    expect(isDispatchEnabled({ ENRICHMENT_DISPATCH: 'none' })).toBe(true);
+    expect(isDispatchEnabled({})).toBe(true);
+  });
+
+  it('the SDK runner lists the active runs of the job and cancels a run, without any real call', async () => {
+    const seen: Record<string, unknown>[] = [];
+    const client = {
+      jobs: {
+        listRuns: (request: Record<string, unknown>) => {
+          seen.push(request);
+          return (async function* () {
+            yield { run_id: 11 };
+            yield { run_id: 12 };
+            yield {};
+          })();
+        },
+        cancelRun: async (request: Record<string, unknown>) => {
+          seen.push(request);
+          return {};
+        },
+      },
+    } as unknown as WorkspaceClient;
+    const runner = sdkJobRunner(client);
+    expect(await runner.active(55)).toEqual([11, 12]);
+    await runner.cancel(11);
+    expect(seen).toEqual([{ job_id: 55, active_only: true }, { run_id: 11 }]);
   });
 });

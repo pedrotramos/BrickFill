@@ -120,3 +120,48 @@ def test_app_bundle_does_not_upload_dev_only_folders(folder):
     assert tracked, f"no tracked file under app/brickfill/{folder}: update APP_DEV_ONLY"
     shipped = [path for path in [*tracked, *local] if not _app_sync_excluded(path)]
     assert not shipped, f"would be uploaded with the app: {shipped}"
+
+
+APP_BUNDLE = ROOT / "app" / "brickfill" / "databricks.yml"
+
+
+def _app_env() -> dict[str, str]:
+    app = yaml.safe_load(APP_BUNDLE.read_text())["resources"]["apps"]
+    (definition,) = app.values()
+    return {entry["name"]: entry.get("value") for entry in definition["config"]["env"]}
+
+
+def test_app_bundle_wires_the_team_bootstrap_variables():
+    """Bootstrap reads APP_ADMINS and TIMEZONE_ID (server/app-config.ts): a bundle that does not set them cannot configure admins."""
+    document = yaml.safe_load(APP_BUNDLE.read_text())
+    assert document["variables"]["app_admins"]["default"] == "none"
+    assert document["variables"]["timezone_id"]["default"] == "UTC"
+    env = _app_env()
+    assert env["APP_ADMINS"] == "${var.app_admins}"
+    assert env["TIMEZONE_ID"] == "${var.timezone_id}"
+    # the same pattern as the editors lists
+    assert env["SETTINGS_EDITORS"] == "${var.settings_editors}"
+
+
+def test_settings_editors_description_does_not_claim_everyone_can_edit():
+    description = yaml.safe_load(APP_BUNDLE.read_text())["variables"]["settings_editors"]["description"]
+    assert "every app user" not in description
+    assert "app_admins" in description
+
+
+def test_app_bundle_wires_the_enrichment_queue_variables_with_dispatch_on():
+    """ENRICHMENT_DISPATCH / _CONCURRENCY / _STALE_AFTER_MINUTES are read by the dispatcher (server/enrichment-job.ts).
+
+    Databricks Apps rejects an empty env value, so each has a non-empty default; the defaults keep dispatch ON.
+    """
+    document = yaml.safe_load(APP_BUNDLE.read_text())
+    variables = document["variables"]
+    assert variables["enrichment_dispatch"]["default"] == "on"
+    assert variables["enrichment_concurrency"]["default"] == "2"
+    assert variables["enrichment_stale_after_minutes"]["default"] == "45"
+    env = _app_env()
+    assert env["ENRICHMENT_DISPATCH"] == "${var.enrichment_dispatch}"
+    assert env["ENRICHMENT_CONCURRENCY"] == "${var.enrichment_concurrency}"
+    assert env["ENRICHMENT_STALE_AFTER_MINUTES"] == "${var.enrichment_stale_after_minutes}"
+    description = variables["enrichment_dispatch"]["description"]
+    assert "off" in description and "none" in description

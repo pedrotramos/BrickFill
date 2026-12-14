@@ -1,0 +1,943 @@
+[
+ {
+  "name": "no facts at all",
+  "expect": {
+   "state": "NOT_ENRICHED"
+  }
+ },
+ {
+  "name": "a review row but no result",
+  "expect": {
+   "state": "NOT_ENRICHED"
+  },
+  "review": {
+   "status": "APPROVED",
+   "run": "r1",
+   "at": 12,
+   "ever": 11
+  }
+ },
+ {
+  "name": "open item, no result yet",
+  "expect": {
+   "state": "ENRICHING"
+  },
+  "open": "QUEUED"
+ },
+ {
+  "name": "result, nothing else",
+  "expect": {
+   "state": "AWAITING_REVIEW"
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  }
+ },
+ {
+  "name": "open item QUEUED wins over a result",
+  "expect": {
+   "state": "ENRICHING"
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "open": "QUEUED"
+ },
+ {
+  "name": "open item CLAIMED wins over a result",
+  "expect": {
+   "state": "ENRICHING"
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "open": "CLAIMED"
+ },
+ {
+  "name": "open item RUNNING wins over a result",
+  "expect": {
+   "state": "ENRICHING"
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "open": "RUNNING"
+ },
+ {
+  "name": "open item beats an applying approval",
+  "expect": {
+   "state": "ENRICHING"
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "open": "RUNNING",
+  "review": {
+   "status": "APPROVED",
+   "run": "r1",
+   "at": 12,
+   "ever": 12
+  }
+ },
+ {
+  "name": "open item keeps the published version visible",
+  "expect": {
+   "state": "ENRICHING",
+   "flags": {
+    "published_run_id": "r1"
+   }
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "open": "QUEUED",
+  "review": {
+   "status": "APPROVED",
+   "run": "r1",
+   "at": 12,
+   "ever": 12
+  },
+  "publication": {
+   "run": "r1",
+   "d": 12,
+   "at": 13
+  }
+ },
+ {
+  "name": "two open items are still one row",
+  "expect": {
+   "state": "ENRICHING"
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "open": "QUEUED",
+  "items": [
+   [
+    "RUNNING",
+    5,
+    null
+   ]
+  ]
+ },
+ {
+  "name": "a succeeded item alone changes nothing",
+  "expect": {
+   "state": "AWAITING_REVIEW",
+   "flags": {
+    "previously_enriched": true
+   }
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "items": [
+   [
+    "SUCCEEDED",
+    11,
+    null
+   ]
+  ]
+ },
+ {
+  "name": "a cancelled item is not an enrichment",
+  "expect": {
+   "state": "NOT_ENRICHED",
+   "flags": {
+    "previously_enriched": false
+   }
+  },
+  "items": [
+   [
+    "CANCELLED",
+    5,
+    null
+   ]
+  ]
+ },
+ {
+  "name": "a succeeded item without a loaded result",
+  "expect": {
+   "state": "NOT_ENRICHED",
+   "flags": {
+    "previously_enriched": true
+   }
+  },
+  "items": [
+   [
+    "SUCCEEDED",
+    5,
+    null
+   ]
+  ]
+ },
+ {
+  "name": "a first action moves awaiting to in review",
+  "expect": {
+   "state": "IN_REVIEW"
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "events": [
+   [
+    "ATTRIBUTE_CHECKED",
+    11
+   ]
+  ]
+ },
+ {
+  "name": "an action before the result does not count",
+  "expect": {
+   "state": "AWAITING_REVIEW"
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "events": [
+   [
+    "ATTRIBUTE_CHECKED",
+    9
+   ]
+  ]
+ },
+ {
+  "name": "an action at the instant of the result counts",
+  "expect": {
+   "state": "IN_REVIEW"
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "events": [
+   [
+    "EVIDENCE_ADDED",
+    10
+   ]
+  ]
+ },
+ {
+  "name": "neutral events never count",
+  "expect": {
+   "state": "AWAITING_REVIEW"
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "events": [
+   [
+    "ENRICHMENT_REQUESTED",
+    11
+   ],
+   [
+    "REVIEW_UPDATED",
+    11
+   ],
+   [
+    "REVIEW_REOPENED",
+    11
+   ]
+  ]
+ },
+ {
+  "name": "an action on a result nobody had",
+  "expect": {
+   "state": "NOT_ENRICHED"
+  },
+  "events": [
+   [
+    "ATTRIBUTE_CHECKED",
+    11
+   ]
+  ]
+ },
+ {
+  "name": "in review decision that applies",
+  "expect": {
+   "state": "IN_REVIEW"
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "review": {
+   "status": "IN_REVIEW",
+   "run": "r1",
+   "at": 12,
+   "ever": null
+  }
+ },
+ {
+  "name": "pending decision that applies",
+  "expect": {
+   "state": "AWAITING_REVIEW"
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "review": {
+   "status": "PENDING",
+   "run": "r1",
+   "at": 12,
+   "ever": null
+  }
+ },
+ {
+  "name": "in review decision made on an older run",
+  "expect": {
+   "state": "AWAITING_REVIEW"
+  },
+  "enrichment": {
+   "run": "r2",
+   "at": 20
+  },
+  "review": {
+   "status": "IN_REVIEW",
+   "run": "r1",
+   "at": 12,
+   "ever": null
+  }
+ },
+ {
+  "name": "approved on this run",
+  "expect": {
+   "state": "APPROVED"
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "review": {
+   "status": "APPROVED",
+   "run": "r1",
+   "at": 12,
+   "ever": 12
+  }
+ },
+ {
+  "name": "approved legacy row (no run) not older than the result",
+  "expect": {
+   "state": "APPROVED"
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "review": {
+   "status": "APPROVED",
+   "run": null,
+   "at": 12,
+   "ever": 12
+  }
+ },
+ {
+  "name": "approved legacy row exactly at the result instant",
+  "expect": {
+   "state": "APPROVED"
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "review": {
+   "status": "APPROVED",
+   "run": null,
+   "at": 10,
+   "ever": 10
+  }
+ },
+ {
+  "name": "approved legacy row older than the result",
+  "expect": {
+   "state": "REOPENED"
+  },
+  "enrichment": {
+   "run": "r2",
+   "at": 20
+  },
+  "review": {
+   "status": "APPROVED",
+   "run": null,
+   "at": 12,
+   "ever": 12
+  }
+ },
+ {
+  "name": "approved on an older run",
+  "expect": {
+   "state": "REOPENED",
+   "flags": {
+    "reason_code": "RE_ENRICHED"
+   }
+  },
+  "enrichment": {
+   "run": "r2",
+   "at": 20
+  },
+  "review": {
+   "status": "APPROVED",
+   "run": "r1",
+   "at": 12,
+   "ever": 12
+  }
+ },
+ {
+  "name": "approved row whose ever_approved_at was lost, older run",
+  "expect": {
+   "state": "AWAITING_REVIEW"
+  },
+  "enrichment": {
+   "run": "r2",
+   "at": 20
+  },
+  "review": {
+   "status": "APPROVED",
+   "run": "r1",
+   "at": 12,
+   "ever": null
+  }
+ },
+ {
+  "name": "rejected on this run",
+  "expect": {
+   "state": "REJECTED"
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "review": {
+   "status": "REJECTED",
+   "run": "r1",
+   "at": 12,
+   "ever": null
+  }
+ },
+ {
+  "name": "rejected legacy row that applies",
+  "expect": {
+   "state": "REJECTED"
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "review": {
+   "status": "REJECTED",
+   "run": null,
+   "at": 12,
+   "ever": null
+  }
+ },
+ {
+  "name": "rejected on an older run, never approved",
+  "expect": {
+   "state": "AWAITING_REVIEW"
+  },
+  "enrichment": {
+   "run": "r2",
+   "at": 20
+  },
+  "review": {
+   "status": "REJECTED",
+   "run": "r1",
+   "at": 12,
+   "ever": null
+  }
+ },
+ {
+  "name": "rejected on an older run, approved before",
+  "expect": {
+   "state": "REOPENED"
+  },
+  "enrichment": {
+   "run": "r2",
+   "at": 20
+  },
+  "review": {
+   "status": "REJECTED",
+   "run": "r1",
+   "at": 12,
+   "ever": 11
+  }
+ },
+ {
+  "name": "rejected after an approval, same run",
+  "expect": {
+   "state": "REJECTED"
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "review": {
+   "status": "REJECTED",
+   "run": "r1",
+   "at": 12,
+   "ever": 11
+  }
+ },
+ {
+  "name": "an edit on a rejected product keeps it rejected",
+  "expect": {
+   "state": "REJECTED"
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "review": {
+   "status": "REJECTED",
+   "run": "r1",
+   "at": 12,
+   "ever": null
+  },
+  "events": [
+   [
+    "ATTRIBUTE_OVERRIDDEN",
+    13
+   ],
+   [
+    "IMAGE_REJECTED",
+    13
+   ]
+  ]
+ },
+ {
+  "name": "rejected legacy row older than the result",
+  "expect": {
+   "state": "AWAITING_REVIEW"
+  },
+  "enrichment": {
+   "run": "r2",
+   "at": 20
+  },
+  "review": {
+   "status": "REJECTED",
+   "run": null,
+   "at": 12,
+   "ever": null
+  }
+ },
+ {
+  "name": "approved, then reopened by an edit",
+  "expect": {
+   "state": "REOPENED",
+   "flags": {
+    "reason_code": "CONTENT_CHANGED"
+   }
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "review": {
+   "status": "IN_REVIEW",
+   "run": "r1",
+   "at": 12,
+   "ever": 11
+  },
+  "events": [
+   [
+    "REVIEW_REOPENED",
+    13
+   ]
+  ]
+ },
+ {
+  "name": "pending after a reopen",
+  "expect": {
+   "state": "REOPENED"
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "review": {
+   "status": "PENDING",
+   "run": "r1",
+   "at": 12,
+   "ever": 11
+  }
+ },
+ {
+  "name": "reopened product that was also edited again",
+  "expect": {
+   "state": "REOPENED"
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "review": {
+   "status": "IN_REVIEW",
+   "run": "r1",
+   "at": 12,
+   "ever": 11
+  },
+  "events": [
+   [
+    "EVIDENCE_REMOVED",
+    14
+   ]
+  ]
+ },
+ {
+  "name": "approved and published",
+  "expect": {
+   "state": "PUBLISHED",
+   "flags": {
+    "published_run_id": "r1"
+   }
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "review": {
+   "status": "APPROVED",
+   "run": "r1",
+   "at": 12,
+   "ever": 12
+  },
+  "publication": {
+   "run": "r1",
+   "d": 12,
+   "at": 13
+  }
+ },
+ {
+  "name": "approved, publication of another run",
+  "expect": {
+   "state": "APPROVED",
+   "flags": {
+    "published_run_id": "r0"
+   }
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "review": {
+   "status": "APPROVED",
+   "run": "r1",
+   "at": 12,
+   "ever": 12
+  },
+  "publication": {
+   "run": "r0",
+   "d": 12,
+   "at": 13
+  }
+ },
+ {
+  "name": "approved again after a publication (decision newer)",
+  "expect": {
+   "state": "APPROVED",
+   "flags": {
+    "published_run_id": "r1"
+   }
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "review": {
+   "status": "APPROVED",
+   "run": "r1",
+   "at": 15,
+   "ever": 12
+  },
+  "publication": {
+   "run": "r1",
+   "d": 12,
+   "at": 13
+  }
+ },
+ {
+  "name": "published then reopened by an edit",
+  "expect": {
+   "state": "REOPENED",
+   "flags": {
+    "published_run_id": "r1"
+   }
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "review": {
+   "status": "IN_REVIEW",
+   "run": "r1",
+   "at": 14,
+   "ever": 12
+  },
+  "publication": {
+   "run": "r1",
+   "d": 12,
+   "at": 13
+  }
+ },
+ {
+  "name": "published then re-enriched",
+  "expect": {
+   "state": "REOPENED",
+   "flags": {
+    "published_run_id": "r1",
+    "reason_code": "RE_ENRICHED"
+   }
+  },
+  "enrichment": {
+   "run": "r2",
+   "at": 20
+  },
+  "review": {
+   "status": "APPROVED",
+   "run": "r1",
+   "at": 12,
+   "ever": 12
+  },
+  "publication": {
+   "run": "r1",
+   "d": 12,
+   "at": 13
+  }
+ },
+ {
+  "name": "a publication without any review row",
+  "expect": {
+   "state": "REOPENED",
+   "flags": {
+    "published_run_id": "r1"
+   }
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "publication": {
+   "run": "r1",
+   "d": 12,
+   "at": 13
+  }
+ },
+ {
+  "name": "published then rejected",
+  "expect": {
+   "state": "REJECTED",
+   "flags": {
+    "published_run_id": "r1"
+   }
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "review": {
+   "status": "REJECTED",
+   "run": "r1",
+   "at": 15,
+   "ever": 12
+  },
+  "publication": {
+   "run": "r1",
+   "d": 12,
+   "at": 13
+  }
+ },
+ {
+  "name": "a publication on a product with no result",
+  "expect": {
+   "state": "NOT_ENRICHED",
+   "flags": {
+    "published_run_id": "r1"
+   }
+  },
+  "publication": {
+   "run": "r1",
+   "d": 12,
+   "at": 13
+  }
+ },
+ {
+  "name": "a failure after the result",
+  "expect": {
+   "state": "AWAITING_REVIEW",
+   "flags": {
+    "exception_code": "BLANK_SCREENSHOT",
+    "previously_enriched": true
+   }
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "items": [
+   [
+    "FAILED",
+    15,
+    "BLANK_SCREENSHOT"
+   ]
+  ]
+ },
+ {
+  "name": "a failure before the result is history",
+  "expect": {
+   "state": "AWAITING_REVIEW",
+   "flags": {
+    "exception_code": null
+   }
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "items": [
+   [
+    "FAILED",
+    5,
+    "BLANK_SCREENSHOT"
+   ]
+  ]
+ },
+ {
+  "name": "a failure on a product never enriched",
+  "expect": {
+   "state": "NOT_ENRICHED",
+   "flags": {
+    "exception_code": "SOURCE_4XX",
+    "previously_enriched": true
+   }
+  },
+  "items": [
+   [
+    "FAILED",
+    5,
+    "SOURCE_4XX"
+   ]
+  ]
+ },
+ {
+  "name": "a failure keeps the approval",
+  "expect": {
+   "state": "APPROVED",
+   "flags": {
+    "exception_code": "CREDITS_EXHAUSTED"
+   }
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "items": [
+   [
+    "FAILED",
+    15,
+    "CREDITS_EXHAUSTED"
+   ]
+  ],
+  "review": {
+   "status": "APPROVED",
+   "run": "r1",
+   "at": 12,
+   "ever": 12
+  }
+ },
+ {
+  "name": "a later success clears the failure",
+  "expect": {
+   "state": "AWAITING_REVIEW",
+   "flags": {
+    "exception_code": null
+   }
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "items": [
+   [
+    "FAILED",
+    15,
+    "BLANK_SCREENSHOT"
+   ],
+   [
+    "SUCCEEDED",
+    16,
+    null
+   ]
+  ]
+ },
+ {
+  "name": "the latest failure is reported",
+  "expect": {
+   "state": "AWAITING_REVIEW",
+   "flags": {
+    "exception_code": "BLANK_SCREENSHOT"
+   }
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "items": [
+   [
+    "FAILED",
+    15,
+    "SOURCE_4XX"
+   ],
+   [
+    "FAILED",
+    17,
+    "BLANK_SCREENSHOT"
+   ]
+  ]
+ },
+ {
+  "name": "a failure without a code is still an exception",
+  "expect": {
+   "state": "AWAITING_REVIEW",
+   "flags": {
+    "exception_code": "UNKNOWN"
+   }
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  },
+  "items": [
+   [
+    "FAILED",
+    15,
+    null
+   ]
+  ]
+ },
+ {
+  "name": "images to check is a placeholder, always false",
+  "expect": {
+   "state": "AWAITING_REVIEW",
+   "flags": {
+    "images_to_check": false,
+    "stale_source": false
+   }
+  },
+  "enrichment": {
+   "run": "r1",
+   "at": 10
+  }
+ }
+]

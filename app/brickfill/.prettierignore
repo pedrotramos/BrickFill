@@ -7,3 +7,4 @@ databricks.yml
 resources
 *.md
 config/content-manifest.json
+config/resolver-vectors.json

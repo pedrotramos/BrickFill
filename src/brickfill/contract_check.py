@@ -6,9 +6,19 @@ Each data check is one query returning ``failing_rows`` and up to 20 sample keys
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 
-from brickfill.contract import ATTRIBUTE_OPTIONS, ATTRIBUTES, PRODUCTS, VIEWS, ViewContract, sql_string
+from brickfill.contract import (
+    ATTRIBUTE_OPTIONS,
+    ATTRIBUTES,
+    OPTIONAL_CONTRACTS,
+    PRODUCT_SIGNALS,
+    PRODUCTS,
+    VIEWS,
+    ViewContract,
+    sql_string,
+)
 
 SAMPLE_SIZE = 20
 SEVERITIES = ("ERROR", "WARNING", "INFO")
@@ -76,15 +86,21 @@ def gtin_valid_expression(column: str) -> str:
     )
 
 
-def data_checks(namespace: str) -> list[Check]:
-    """Every data check of the contract; ``namespace`` is the quoted ``catalog.schema`` of the views."""
+def data_checks(namespace: str, optional_views: Iterable[str] = ()) -> list[Check]:
+    """Every data check of the contract; ``namespace`` is the quoted ``catalog.schema`` of the views.
+
+    ``optional_views`` names the optional views (contract v2, ``contract.OPTIONAL_VIEWS``) the adapter defines: only
+    those are checked, so an adapter without them passes.
+    """
+    optional = tuple(item for item in OPTIONAL_CONTRACTS if item.default_name in set(optional_views))
     products = f"{namespace}.`{PRODUCTS.default_name}`"
     attributes = f"{namespace}.`{ATTRIBUTES.default_name}`"
     options = f"{namespace}.`{ATTRIBUTE_OPTIONS.default_name}`"
     tables = {PRODUCTS.key: products, ATTRIBUTES.key: attributes, ATTRIBUTE_OPTIONS.key: options}
+    tables.update({item.key: f"{namespace}.`{item.default_name}`" for item in optional})
     checks: list[Check] = []
 
-    for contract in VIEWS:
+    for contract in (*VIEWS, *optional):
         table = tables[contract.key]
         key_columns = ", ".join(contract.primary_key)
         checks.append(
@@ -186,6 +202,50 @@ def data_checks(namespace: str) -> list[Check]:
             _keys(ATTRIBUTES),
         )
     )
+    checks.extend(_optional_checks(optional, tables, products))
+    return checks
+
+
+def _optional_checks(optional: tuple[ViewContract, ...], tables: dict[str, str], products: str) -> list[Check]:
+    """Value checks of the optional views (the key, NULL and type checks are the generic ones)."""
+    checks: list[Check] = []
+    for contract in optional:
+        table = tables[contract.key]
+        orphan = "SIGNAL_PRODUCT_UNKNOWN"
+        checks.append(
+            _check(
+                contract,
+                orphan,
+                "WARNING",
+                f"{contract.default_name} row of a product absent from v_products (it is ignored)",
+                f"(SELECT s.* FROM {table} s LEFT ANTI JOIN {products} p ON p.product_id = s.product_id)",
+                _keys(contract),
+            )
+        )
+    if PRODUCT_SIGNALS in optional:
+        table = tables[PRODUCT_SIGNALS.key]
+        negative = " OR ".join(f"{name} < 0" for name in ("visits_30d", "units_30d"))
+        checks.append(
+            _check(
+                PRODUCT_SIGNALS,
+                "SIGNAL_NEGATIVE",
+                "WARNING",
+                "visits_30d or units_30d is negative",
+                f"(SELECT * FROM {table} WHERE {negative})",
+                _keys(PRODUCT_SIGNALS),
+            )
+        )
+        checks.append(
+            _check(
+                PRODUCT_SIGNALS,
+                "SIGNAL_EMPTY",
+                "INFO",
+                "No metric is informed (visits, units, revenue and margin are all NULL): the product has no impact",
+                f"(SELECT * FROM {table} WHERE visits_30d IS NULL AND units_30d IS NULL AND revenue_30d IS NULL "
+                "AND margin_30d IS NULL)",
+                _keys(PRODUCT_SIGNALS),
+            )
+        )
     return checks
 
 

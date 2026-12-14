@@ -144,3 +144,53 @@ describe('resolveEvidenceVolumePath', () => {
     expect(resolveEvidenceVolumePath('nonsense')).toBeUndefined();
   });
 });
+
+describe('evidence read policy: product images (IMG-5)', () => {
+  const policy = createEvidenceReadPolicy(root);
+  const ean = '7891234567895';
+  const id = 'a'.repeat(32);
+  const server = { id: 'sp', isServicePrincipal: true } as Parameters<FilePolicy>[2];
+  const serverAllows = (action: string, path: string) =>
+    policy(action as never, { volume: 'evidence', path } as never, server) as boolean;
+
+  it('lets only the server itself read what the images job wrote, one file at a time', () => {
+    for (const name of [
+      'original.jpg',
+      'original.png',
+      'original.webp',
+      'normalized.jpg',
+      'normalized.webp',
+      'preview.jpg',
+      'thumb.jpg',
+    ]) {
+      expect(serverAllows('read', `${root}/images/${ean}/${id}/${name}`), name).toBe(true);
+      expect(serverAllows('download', `${root}/images/${ean}/${id}/${name}`), name).toBe(true);
+    }
+  });
+
+  it('never opens the images to the generic file routes (a person asking through /api/files)', () => {
+    for (const action of ['read', 'download', 'raw', 'exists', 'metadata']) {
+      expect(allows(policy, action, `${root}/images/${ean}/${id}/thumb.jpg`), action).toBe(false);
+    }
+  });
+
+  it('denies listing, writes and anything outside the layout, even for the server', () => {
+    for (const action of ['list', 'preview', 'upload', 'delete', 'createDirectory']) {
+      expect(serverAllows(action, `${root}/images/${ean}/${id}/thumb.jpg`), action).toBe(false);
+    }
+    for (const rest of [
+      `images/${ean}/${id}/thumb.svg`,
+      `images/${ean}/${id}/secret.txt`,
+      `images/${ean}/short/thumb.jpg`,
+      `images/abc/${id}/thumb.jpg`,
+      `images/${ean}/${id}/../${id}/thumb.jpg`,
+      `images/${ean}/${id}/thumb.jpg/`,
+      `images//${ean}/${id}/thumb.jpg`,
+      `images/${ean}/${'A'.repeat(32)}/thumb.jpg`,
+      `images/${ean}/${id}`,
+      `images`,
+    ]) {
+      expect(serverAllows('read', `${root}/${rest}`), rest).toBe(false);
+    }
+  });
+});

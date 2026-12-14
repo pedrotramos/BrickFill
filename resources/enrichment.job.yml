@@ -2,7 +2,7 @@ resources:
   jobs:
     brickfill_enrichment:
       name: BrickFill · Enrichment
-      description: Enriches the next batch of products that fits in the review queue. Runs every search with Firecrawl search (or only with system.ai.web_search when use_native_web_search is true), extracts and captures evidence with Firecrawl, writes the content with a Foundation Model API endpoint in the configured language, validates every value and loads the results to Lakebase for the review app.
+      description: Enriches the next batch of products that fits in the review queue, or the items the app queued (source=queue), recording each product's stage and failure code in the app's work queue. Runs every search with Firecrawl search (or only with system.ai.web_search when use_native_web_search is true), extracts and captures evidence with Firecrawl, writes the content with a Foundation Model API endpoint in the configured language, validates every value and loads the results to Lakebase for the review app.
       max_concurrent_runs: 1
       budget_policy_id: ${var.budget_policy_id}
       timeout_seconds: 43200
@@ -72,6 +72,15 @@ resources:
         # the review queue. Empty = the next batch of products never enriched.
         - name: ean
           default: ""
+        # scheduled = the daily batch (or the ean list); queue = claim the items the app queued, highest priority first,
+        # at most max_products (0 = all). The app's dispatcher starts the job with source=queue.
+        - name: source
+          default: scheduled
+        # The ean list above is capped: a longer list is an error (the app queue is the path for volume).
+        - name: job_max_products
+          default: "500"
+        - name: timezone_id
+          default: ${var.timezone_id}
         - name: evidence_volume
           default: ${var.evidence_volume}
         # Scanned PDFs (no text layer) read with ai_parse_document, billed per page; PDFs with text never need it.
@@ -95,6 +104,14 @@ resources:
           default: ${var.lakebase_schema}
         - name: app_service_principal
           default: ${var.app_service_principal}
+        # Product images (design 4.10): extracted from the pages already captured (free) and downloaded, scored with one
+        # vision call per product and normalized by the images task. false = no candidates, and the task ends at once.
+        # The images task never uses Firecrawl: it spends model tokens only, never credits.
+        - name: collect_images
+          default: "true"
+        # Vision-capable endpoint of the images task; empty = the enrichment model.
+        - name: images_model_endpoint
+          default: ${var.model_endpoint}
 
       tasks:
         - task_key: prepare
@@ -130,6 +147,10 @@ resources:
               concurrency: "{{job.parameters.concurrency}}"
               firecrawl_concurrency: "{{job.parameters.firecrawl_concurrency}}"
               ean: "{{job.parameters.ean}}"
+              source: "{{job.parameters.source}}"
+              job_max_products: "{{job.parameters.job_max_products}}"
+              job_run_id: "{{job.run_id}}"
+              timezone_id: "{{job.parameters.timezone_id}}"
               evidence_volume: "{{job.parameters.evidence_volume}}"
               dismiss_overlays: "{{job.parameters.dismiss_overlays}}"
               focus_max_credits: "{{job.parameters.focus_max_credits}}"
@@ -140,6 +161,39 @@ resources:
               lakebase_endpoint: "{{job.parameters.lakebase_endpoint}}"
               lakebase_database: "{{job.parameters.lakebase_database}}"
               lakebase_schema: "{{job.parameters.lakebase_schema}}"
+              lakebase_results_schema: "{{job.parameters.lakebase_results_schema}}"
+              content_language: "{{job.parameters.content_language}}"
+              catalog_language: "{{job.parameters.catalog_language}}"
+              content_profile: "{{job.parameters.content_profile}}"
+              market: "{{job.parameters.market}}"
+              collect_images: "{{job.parameters.collect_images}}"
+          environment_key: default
+
+        # Downloads, measures, scores and normalizes the image candidates of this run. A failure here must not stop the
+        # load: load_lakebase runs when at least one of enrich and images succeeded (run_if), and enrich failing makes
+        # both fail. Idempotent, so a retry only does what is missing. No Firecrawl call, no credit.
+        - task_key: images
+          max_retries: 1
+          min_retry_interval_millis: 60000
+          retry_on_timeout: false
+          timeout_seconds: 14400
+          description: Product images - fetch, measure, score with one vision call per product, select a consistent set and normalize. Exits at once when collect_images is false.
+          depends_on:
+            - task_key: enrich
+          notebook_task:
+            notebook_path: ../notebooks/13_images.py
+            base_parameters:
+              mode: run
+              collect_images: "{{job.parameters.collect_images}}"
+              run_id: "{{tasks.enrich.values.run_id}}"
+              catalog: "{{job.parameters.catalog}}"
+              schema: "{{job.parameters.schema}}"
+              model_endpoint: "{{job.parameters.images_model_endpoint}}"
+              evidence_volume: "{{job.parameters.evidence_volume}}"
+              lakebase_endpoint: "{{job.parameters.lakebase_endpoint}}"
+              lakebase_database: "{{job.parameters.lakebase_database}}"
+              lakebase_schema: "{{job.parameters.lakebase_schema}}"
+              lakebase_results_schema: "{{job.parameters.lakebase_results_schema}}"
               content_language: "{{job.parameters.content_language}}"
               catalog_language: "{{job.parameters.catalog_language}}"
               content_profile: "{{job.parameters.content_profile}}"
@@ -150,9 +204,11 @@ resources:
           max_retries: 2
           min_retry_interval_millis: 300000
           retry_on_timeout: false
-          description: Copy the products enriched by this run to Lakebase so the app reads them with Postgres latency.
+          description: Copy the products enriched by this run to Lakebase so the app reads them with Postgres latency. Runs when enrich or images succeeded, so an images failure never keeps the enrichment from the app.
           depends_on:
             - task_key: enrich
+            - task_key: images
+          run_if: AT_LEAST_ONE_SUCCESS
           notebook_task:
             notebook_path: ../notebooks/12_load_lakebase.py
             base_parameters:
@@ -161,6 +217,7 @@ resources:
               lakebase_endpoint: "{{job.parameters.lakebase_endpoint}}"
               lakebase_database: "{{job.parameters.lakebase_database}}"
               lakebase_results_schema: "{{job.parameters.lakebase_results_schema}}"
+              lakebase_schema: "{{job.parameters.lakebase_schema}}"
               app_service_principal: "{{job.parameters.app_service_principal}}"
               load_scope: run
               run_id: "{{tasks.enrich.values.run_id}}"

@@ -10,6 +10,7 @@ Everything that changes from one retailer to another is configuration, not code.
 | Language-specific vocabulary | Locale packs (`src/brickfill/content/locales/`) | Solution team |
 | Country-specific rules | Market packs (`src/brickfill/content/markets/`) | Solution team |
 | UI language, co-branding | App bundle variables | Whoever deploys the app |
+| Picture uploads in the app | App bundle variable `images_job_id` (job id of "BrickFill · Product images (uploads)"; `none` = uploads off; `grant_access` gives the app CAN_MANAGE_RUN on it) | Whoever deploys the app |
 
 ## Languages
 
@@ -96,10 +97,16 @@ stored in Lakebase (`brickfill_app.app_settings`, `brickfill_app.category_settin
 The enrichment job reads the settings once per batch and resolves each product field by field:
 
 ```
-subcategory > category > department > global settings > job parameters > profile file
+subcategory > category > department > global settings > profile file
 ```
 
-`market` and `catalog_language` are global only. What each product was enriched with is recorded:
+The app creates the global settings from the deployment defaults the first time it starts, so they live in Lakebase
+from then on. The job parameters (`content_language`, `catalog_language`, `content_profile`, `market`) apply only
+while there is no global settings row, which means before the app has ever started. Once the row exists, changing a
+job parameter has no effect: change the setting in the app.
+
+`market` and `catalog_language` are global only. A global setting left empty (no market, or a catalog language that
+follows the content language) stays empty; the job parameter does not fill it in. What each product was enriched with is recorded:
 - in `product_enrichment`: `content_language`, `content_profile` and `settings_hash`;
 - in `enrichment_run.settings_json`: the snapshot and the provenance of every field.
 
@@ -108,7 +115,7 @@ The app shows the content language of each product as a badge.
 - **Failure safety:**
   - If the Lakebase endpoint is configured but the settings cannot be read, the run fails rather than generate
     content in the wrong language.
-  - If the settings tables don't exist yet (the app was never started), the job parameters apply.
+  - If the global settings row doesn't exist yet (the app was never started), the job parameters apply.
 - **Existing products:** changing the language does **not** re-enrich products already enriched. Reprocess them
   explicitly with the `ean` job parameter.
 - **Who can edit:** `settings_editors` (app bundle) is a comma-separated allowlist of e-mails. When it is `none` (the default), every
@@ -134,7 +141,7 @@ A template is one more settings layer, saved as override keys (`title_order`, `f
 active template (subcategory, then category, then department; ties by id):
 
 ```
-subcategory > category > department > category template > global settings > job parameters > profile file
+subcategory > category > department > category template > global settings > profile file
 ```
 
 The template applied is in each product's provenance (`template:<id>@r<revision>`) and in `settings_hash`, so the
@@ -183,14 +190,15 @@ mention the warranty", "avoid the term X"), up to 4,000 characters:
 
 **Platform bundle** (`databricks.yml`): `content_language` (`en`), `catalog_language` (empty), `content_profile`
 (`default`), `market` (empty) and `timezone_id` (`UTC`, used by the schedules). They are job parameters of
-**BrickFill · Enrichment**, so a single run can override them in *Run now with different parameters*.
+**BrickFill · Enrichment**. The four content settings are only a fallback for runs before the app has started: once the
+app has created its global settings, the Settings screen decides and these parameters are ignored.
 
 **App bundle** (`app/brickfill/databricks.yml`). Databricks Apps rejects an environment variable with an empty value, so
 optional values use `none` for "not set":
 
 | Variable | Env | Default | Effect |
 | --- | --- | --- | --- |
-| `content_language`, `catalog_language`, `content_profile`, `market` | `CONTENT_LANGUAGE_DEFAULT`, `CATALOG_LANGUAGE_DEFAULT`, `CONTENT_PROFILE_DEFAULT`, `MARKET_DEFAULT` | same as the platform bundle (`none` where the platform bundle is empty) | Shown on Settings when nothing was saved yet |
+| `content_language`, `catalog_language`, `content_profile`, `market` | `CONTENT_LANGUAGE_DEFAULT`, `CATALOG_LANGUAGE_DEFAULT`, `CONTENT_PROFILE_DEFAULT`, `MARKET_DEFAULT` | same as the platform bundle (`none` where the platform bundle is empty) | Seed the global settings on the app's first start; later changes are made on Settings |
 | `settings_editors` | `SETTINGS_EDITORS` | `none` | Who may edit Settings, category templates and attribute requirements |
 | `agent_instructions_editors` | `AGENT_INSTRUCTIONS_EDITORS` | `none` | Who may edit the agent instructions (`none`: `settings_editors`; nobody when both are `none`) |
 | `category_templates_seed` | `CATEGORY_TEMPLATES_SEED` | `none` | JSON file in `config/` with templates inserted once at start (initial load) |
@@ -198,6 +206,20 @@ optional values use `none` for "not set":
 | `brand_customer_name` | `BRAND_CUSTOMER_NAME` | `none` | Co-branding: the header reads "BrickFill · for &lt;name&gt;" |
 | `brand_customer_logo_url` | `BRAND_CUSTOMER_LOGO_URL` | `none` | Customer logo next to the BrickFill mark (https or same-origin only) |
 | `brand_accent_color` | `BRAND_ACCENT_COLOR` | `none` | `#RRGGBB` accent that replaces the BrickFill primary color, with readable text chosen automatically |
+
+## Enrichment queue
+
+Requests to enrich products from the app are queued first and started later: a dispatcher in the app starts the one
+`source=queue` run of **BrickFill · Enrichment** every 30 seconds when items are waiting and no run is open, and a
+reconciler closes the runs that ended badly. Three optional app bundle variables tune it (`none` counts as the default):
+
+| Variable | Env | Default | Effect |
+| --- | --- | --- | --- |
+| `enrichment_dispatch` | `ENRICHMENT_DISPATCH` | `on` | `off` keeps accepting requests but starts no run (an operator pause); the items wait as `QUEUED` |
+| `enrichment_concurrency` | `ENRICHMENT_CONCURRENCY` | `2` | Products the job works at once; only used to estimate the minutes shown in the plan |
+| `enrichment_stale_after_minutes` | `ENRICHMENT_STALE_AFTER_MINUTES` | `45` | An item of an open run whose stage has not changed for this long is flagged Stalled in Runs (never failed automatically) |
+
+`DATABRICKS_HOST` (set by Databricks Apps, not a bundle variable) is read to link each product of a run to its Jobs run.
 
 ## Web security
 

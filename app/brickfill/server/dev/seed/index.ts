@@ -1,7 +1,9 @@
 import type { Queryable } from '../../lakebase-lock';
 import { applyBaseline } from './baseline';
 import { buildCoreDataset, type CoreDataset } from './dataset';
+import { batchLayer } from './extensions/batch';
 import { imagesLayer } from './extensions/images';
+import { reviewLayer } from './extensions/review';
 import { runsLayer } from './extensions/runs';
 import { signalsLayer } from './extensions/signals';
 import { teamLayer } from './extensions/team';
@@ -32,9 +34,18 @@ export const coreLayer = (core: CoreDataset): Layer => ({
   },
 });
 
-/** Core first, then the extension layers in the order their tables arrive (workflow, team, runs, images, signals). */
+/** Core first, then the extension layers in the order their tables arrive (workflow, team, review, runs, images, signals, batch). */
 export function fixtureLayers(core: CoreDataset = buildCoreDataset()): Layer[] {
-  return [coreLayer(core), workflowLayer(core), teamLayer, runsLayer(core), imagesLayer(core), signalsLayer(core)];
+  return [
+    coreLayer(core),
+    workflowLayer(core),
+    teamLayer,
+    reviewLayer(core),
+    runsLayer(core),
+    imagesLayer(core),
+    signalsLayer(core),
+    batchLayer(core),
+  ];
 }
 
 export interface SeedOptions {

@@ -23,6 +23,21 @@ jobs:
       fail-fast: false
       matrix:
         python: ["3.11", "3.12"]
+    # The same throwaway database as the app job, for the Python tests that need a real Postgres (BRICKFILL_TEST_PG=1).
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: brickfill
+          POSTGRES_DB: brickfill_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U brickfill -d brickfill_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
@@ -34,6 +49,12 @@ jobs:
       - run: uv run ruff format --check .
       # Without the CLI the bundle schema test is skipped here; the "bundles" job runs it.
       - run: uv run pytest -q
+        env:
+          BRICKFILL_TEST_PG: "1"
+          BRICKFILL_TEST_PG_HOST: 127.0.0.1
+          BRICKFILL_TEST_PG_PORT: "5432"
+          BRICKFILL_TEST_PG_DATABASE: brickfill_test
+          BRICKFILL_TEST_PG_USER: brickfill
 
   app:
     name: Review app

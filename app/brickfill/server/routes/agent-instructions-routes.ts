@@ -1,6 +1,7 @@
 import type { Application, Request, Response } from 'express';
 import { z } from 'zod';
-import { readAppSchema, readInstructionEditors } from '../app-config';
+import { readAppSchema } from '../app-config';
+import { can, getAuthz, requireCapability } from '../authz';
 import { sendError } from '../http-errors';
 import { reviewer, type Reviewer } from '../identity';
 import { type LockingPool, type Queryable, withLock } from '../lakebase-lock';
@@ -59,8 +60,6 @@ function instructionVersion(row: Row) {
 
 export async function setupAgentInstructionsRoutes(appkit: AppKitWithLakebase) {
   const { name: schemaName, sql: S } = readAppSchema();
-  const editors = readInstructionEditors();
-  const canEdit = (user: Reviewer | undefined) => user !== undefined && editors.has(user.email.toLowerCase());
   const lockKey = `${schemaName}.agent_instructions`;
 
   if (process.env.NODE_ENV !== 'development') {
@@ -94,10 +93,6 @@ export async function setupAgentInstructionsRoutes(appkit: AppKitWithLakebase) {
       sendError(res, 401, 'UNIDENTIFIED_USER');
       return undefined;
     }
-    if (!canEdit(user)) {
-      sendError(res, 403, 'INSTRUCTIONS_FORBIDDEN');
-      return undefined;
-    }
     return user;
   };
 
@@ -108,6 +103,7 @@ export async function setupAgentInstructionsRoutes(appkit: AppKitWithLakebase) {
     return sendError(res, 500, 'INSTRUCTIONS_SAVE_FAILED');
   };
 
+  const mayEditInstructions = requireCapability('rules.edit', { forbiddenCode: 'INSTRUCTIONS_FORBIDDEN' });
   appkit.server.extend((app) => {
     app.get('/api/agent-instructions', async (req, res) => {
       try {
@@ -118,8 +114,8 @@ export async function setupAgentInstructionsRoutes(appkit: AppKitWithLakebase) {
         res.json({
           active: rows.find((item) => item.active) ?? null,
           versions: rows,
-          canEdit: canEdit(reviewer(req)),
-          editorsConfigured: editors.size > 0,
+          canEdit: await can(req, 'rules.edit'),
+          editorsConfigured: !((await getAuthz()?.rulesEditingClosed()) ?? true),
           maxLength: MAX_INSTRUCTIONS_LENGTH,
         });
       } catch (error) {
@@ -128,7 +124,7 @@ export async function setupAgentInstructionsRoutes(appkit: AppKitWithLakebase) {
       }
     });
 
-    app.put('/api/agent-instructions', async (req, res) => {
+    app.put('/api/agent-instructions', mayEditInstructions, async (req, res) => {
       const user = guard(req, res);
       if (!user) return;
       const body = InstructionsBody.safeParse(req.body);
@@ -146,7 +142,7 @@ export async function setupAgentInstructionsRoutes(appkit: AppKitWithLakebase) {
       }
     });
 
-    app.post('/api/agent-instructions/:version/restore', async (req, res) => {
+    app.post('/api/agent-instructions/:version/restore', mayEditInstructions, async (req, res) => {
       const user = guard(req, res);
       if (!user) return;
       const version = z.coerce.number().int().min(1).safeParse(req.params.version);

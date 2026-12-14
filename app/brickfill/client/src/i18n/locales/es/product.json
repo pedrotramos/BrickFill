@@ -87,7 +87,7 @@
     },
     "rejection": {
       "NO_EVIDENCE_FOR_CANDIDATE": "Se conservó un candidato, pero ninguna evidencia extraída respalda el valor.",
-      "EVIDENCE_VALUE_MISMATCH": "El candidato difiere del valor que indica su propia fuente; revise ambos antes de publicar.",
+      "EVIDENCE_VALUE_MISMATCH": "El candidato difiere del valor que indica su propia fuente; revisa ambos antes de publicar.",
       "NOT_IN_VOCABULARY": "El valor encontrado en la fuente no está en el vocabulario del atributo.",
       "TAXONOMY_MISMATCH": "Eliminado: un atributo taxonómico debe coincidir exactamente con la categoría o subcategoría del producto."
     },
@@ -98,7 +98,7 @@
       "OPTIONAL_NO_CANDIDATE": "Atributo opcional sin candidato ni evidencia para este producto.",
       "NOT_IN_MATRIX": "El atributo no pertenece a la matriz aplicable o se marcó como no aplicable."
     },
-    "description": "Cada valor con lo que lo respalda. Abra un atributo para compararlo con sus fuentes, adjuntar evidencia o editarlo; toda edición necesita su propia evidencia.",
+    "description": "Cada valor con lo que lo respalda. Abre un atributo para compararlo con sus fuentes, adjuntar evidencia o editarlo; toda edición necesita su propia evidencia.",
     "search": "Buscar atributos",
     "noMatches": "Ningún atributo coincide con la búsqueda o el filtro.",
     "wasValue": "Valor de la IA: {{value}}",
@@ -127,7 +127,7 @@
       "title": "No se encontraron problemas",
       "description": "El resultado superó todas las validaciones."
     },
-    "description": "Verificaciones hechas por código sobre el resultado: reglas, vocabularios y evidencias. Abra un atributo para corregirlo.",
+    "description": "Verificaciones hechas por código sobre el resultado: reglas, vocabularios y evidencias. Abre un atributo para corregirlo.",
     "errors_one": "{{count}} error",
     "errors_other": "{{count}} errores",
     "warnings_one": "{{count}} advertencia",
@@ -149,7 +149,7 @@
     "staleDecision": "La decisión anterior ({{status}}) se tomó sobre un resultado de enriquecimiento más antiguo. Revisa este resultado y decide de nuevo.",
     "saved": "Revisión guardada.",
     "description": "La decisión vale para este resultado y las ediciones que se muestran aquí.",
-    "notesPlaceholder": "Qué verificó y por qué decidió así",
+    "notesPlaceholder": "Qué verificaste y por qué decidiste así",
     "options": {
       "PENDING": "Todavía no hay decisión.",
       "IN_REVIEW": "Está verificando este producto; la decisión viene después.",
@@ -194,9 +194,9 @@
       "https": "La URL de la fuente debe empezar por https://.",
       "missing": "Adjunta una captura de pantalla o indica la URL de la fuente y el fragmento que demuestra el valor."
     },
-    "dropTitle": "Suelte, pegue o elija una captura de pantalla",
+    "dropTitle": "Suelta, pega o elige una captura de pantalla",
     "size": "{{size}} KB",
-    "or": "o pruébelo con la página de la fuente",
+    "or": "o pruébalo con la página de la fuente",
     "ready": "La evidencia es suficiente para guardar."
   },
   "audit": {

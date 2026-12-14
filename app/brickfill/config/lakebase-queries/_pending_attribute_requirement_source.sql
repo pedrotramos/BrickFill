@@ -10,5 +10,7 @@ SELECT
   NULL::boolean AS source_required,
   NULL::boolean AS required,
   NULL::int AS sort_order,
+  NULL::text AS unit,
+  NULL::text AS attribute_role,
   NULL::timestamptz AS synced_at
 WHERE FALSE

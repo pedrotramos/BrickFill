@@ -78,3 +78,18 @@ const stable = (value: unknown): string =>
 /** Whether an event changed anything (older rows recorded empty fields and key-order differences). */
 export const isRealChange = (before: unknown, after: unknown) =>
   !(isEmpty(before) && isEmpty(after)) && stable(before ?? null) !== stable(after ?? null);
+
+/**
+ * The saves that explain one category's rules: the global record, the template that matches it, and the scopes (its own
+ * and its parents') the caller names. Newest first, as the server returned them.
+ */
+export function eventsForRules(
+  events: readonly SettingsEvent[],
+  relevant: { templateId?: string | null; scopes?: readonly { scope: string; id: string }[] }
+): SettingsEvent[] {
+  return events.filter((item) => {
+    if (item.scope === 'global') return true;
+    if (item.scope === 'template') return relevant.templateId != null && item.scopeId === relevant.templateId;
+    return (relevant.scopes ?? []).some((entry) => entry.scope === item.scope && entry.id === item.scopeId);
+  });
+}

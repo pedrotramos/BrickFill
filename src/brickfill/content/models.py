@@ -89,11 +89,76 @@ class FAQRules(_Strict):
     official_sources_only: bool = True
 
 
+ImageRole = Literal[
+    "FRONT", "BACK", "SIDE", "ANGLE", "DETAIL", "IN_USE", "PACKAGING", "INFOGRAPHIC", "SIZE_CHART", "OTHER"
+]
+
+
+class BatchRules(_Strict):
+    """Guarded batch approval (design 4.8). Off until a person turns it on; the thresholds live in the app's server."""
+
+    enabled: bool = False
+
+
 class ImageRules(_Strict):
+    """The ``images.*`` rules (design 4.11). Neutral e-commerce defaults; ``min_width``, ``min_height`` and
+    ``check_white_background`` are the older keys (``image_min_width``, ``image_min_height``) that the quality checks still read.
+
+    ``enabled`` is the default of the ``collect_images`` job parameter; ``require_rights_cleared`` and the counts are read
+    by the app (blockers, gallery) through the same settings resolution (``explain``).
+    """
+
     required: bool = True
     min_width: int = Field(default=1000, ge=1, le=20000)
     min_height: int = Field(default=1000, ge=1, le=20000)
     check_white_background: bool = True
+    enabled: bool = True
+    min_images: int = Field(default=1, ge=0, le=20)
+    max_images: int = Field(default=5, ge=1, le=20)
+    recommended_min: int = Field(default=3, ge=0, le=20)
+    max_candidates: int = Field(default=12, ge=1, le=30)
+    reject_below: int = Field(default=600, ge=100, le=2000)
+    min_side: int = Field(default=1000, ge=200, le=5000)
+    min_sharpness: int = Field(default=20, ge=0, le=1000)
+    canvas: int = Field(default=2000, ge=600, le=4000)
+    aspect: Literal["1:1"] = "1:1"
+    background: Literal["#FFFFFF", "#F5F5F5", "#FAFAFA"] = "#FFFFFF"
+    fill_percent: int = Field(default=85, ge=50, le=100)
+    format: Literal["jpeg", "webp"] = "jpeg"
+    allow_non_white: bool = False
+    allowed_roles: list[ImageRole] = Field(
+        default_factory=lambda: ["FRONT", "BACK", "SIDE", "ANGLE", "DETAIL", "IN_USE"], min_length=1
+    )
+    min_consistency: int = Field(default=80, ge=0, le=100)
+    require_rights_cleared: bool = False
+
+
+AttributeRole = Literal["brand", "manufacturer", "supplier", "model", "color", "size", "taxonomy", "other"]
+
+
+class CriticalityRules(_Strict):
+    """Default review criticality of an attribute, from what the contract says about it (design 4.7).
+
+    The words of the design (gtin, dimension, weight, voltage) are carried by the contract's own vocabulary and are
+    never matched on the retailer's attribute names: a non-null ``unit`` (dimension, weight, voltage, power ...) and
+    the roles ``size`` and ``model`` are CRITICAL; the other roles are STANDARD. An attribute without a unit or a role
+    (the columns are not loaded yet, or the value is null) has no signal and is STANDARD; the Rules screen can
+    override any attribute. The roles are the values of ``contract.ATTRIBUTE_ROLES`` (tests/test_content_packs.py
+    keeps the two in step). EDITORIAL (generated text) is only ever set by an override.
+    """
+
+    critical_roles: list[AttributeRole] = Field(default_factory=lambda: ["size", "model"])
+    standard_roles: list[AttributeRole] = Field(
+        default_factory=lambda: ["color", "brand", "manufacturer", "supplier", "taxonomy", "other"]
+    )
+    critical_when_unit: bool = True
+
+    @model_validator(mode="after")
+    def _roles_are_in_one_class(self) -> CriticalityRules:
+        both = set(self.critical_roles) & set(self.standard_roles)
+        if both:
+            raise ValueError(f"roles in both critical_roles and standard_roles: {sorted(both)}")
+        return self
 
 
 class CategoryMatch(_Strict):
@@ -141,7 +206,9 @@ class ContentProfile(_Strict):
     meta_description: MetaDescriptionRules = Field(default_factory=MetaDescriptionRules)
     fact_sheet: FactSheetRules = Field(default_factory=FactSheetRules)
     faq: FAQRules = Field(default_factory=FAQRules)
+    batch: BatchRules = Field(default_factory=BatchRules)
     images: ImageRules = Field(default_factory=ImageRules)
+    criticality: CriticalityRules = Field(default_factory=CriticalityRules)
     units: Literal["metric", "imperial"] = "metric"
     forbid_emojis: bool = True
     brand_must_appear_in_source_title: bool = False

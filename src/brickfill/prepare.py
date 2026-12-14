@@ -80,6 +80,9 @@ ADDED_COLUMNS: dict[str, dict[str, str]] = {
         "settings_hash": "STRING",
         "prompt_version": "STRING",
         "instructions_version": "INT",
+        # 0 for what the enrich task wrote; the images task appends the same enrichment again with revision + 1 and
+        # the score and status recomputed with the measured image issues (same created_at, so it never outranks another run)
+        "revision": "INT",
     },
     "product_attribute": {
         "candidate_value": "STRING",
@@ -119,7 +122,7 @@ def initialize_output_tables(namespace: str) -> None:
           meta_description STRING, verified_brand STRING, model STRING, supplier STRING,
           quality_score DOUBLE, status STRING, result_json STRING, created_at TIMESTAMP,
           content_language STRING, content_profile STRING, settings_hash STRING, prompt_version STRING,
-          instructions_version INT
+          instructions_version INT, revision INT
         ) USING DELTA""",
         f"""CREATE TABLE IF NOT EXISTS {namespace}.product_fact (
           run_id STRING, ean STRING, fact_name STRING, fact_value STRING, normalized_value STRING,
@@ -145,7 +148,7 @@ def initialize_output_tables(namespace: str) -> None:
 
 def _enrichment_ctes(namespace: str) -> str:
     return f"""WITH latest AS (
-          SELECT *, ROW_NUMBER() OVER (PARTITION BY ean ORDER BY created_at DESC) AS row_number
+          SELECT *, ROW_NUMBER() OVER (PARTITION BY ean ORDER BY created_at DESC, COALESCE(revision, 0) DESC) AS row_number
           FROM {namespace}.product_enrichment
         ), issue_counts AS (
           SELECT run_id, ean,

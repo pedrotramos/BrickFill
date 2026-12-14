@@ -21,13 +21,49 @@ function logoOrigin(env: NodeJS.ProcessEnv): string | null {
 }
 
 /**
- * The Content-Security-Policy of the app: everything from its own origin. Styles allow inline because the UI
- * libraries set style attributes; scripts do not (the built page has no inline script).
+ * Hash of the one inline script AppKit puts in every page (`window.__appkit__ = JSON.parse(...)`, server/utils.js of
+ * @databricks/appkit, the same text in development and production). Allowing it by hash keeps `script-src` free of
+ * `unsafe-inline`. A test recomputes it from the installed AppKit, so an upgrade that changes the script fails there.
  */
-export function buildCsp(env: NodeJS.ProcessEnv = process.env): string {
+export const APPKIT_CONFIG_SCRIPT_HASH = "'sha256-yVrk4LyjmPl8qTBbtBYK/+wmplRptpNXKEcL/TXUIlM='";
+
+/** What the development server needs on top of the production policy (see server/dev/csp.ts). */
+export interface CspExtension {
+  scriptSrc?: readonly string[];
+  connectSrc?: readonly string[];
+}
+
+const extensions: CspExtension[] = [];
+
+/**
+ * Registers extra sources. Only the development entry (server/dev, never part of the production build) calls this, and
+ * buildCsp ignores every extension unless NODE_ENV is exactly `development`, so a production process never uses one.
+ */
+export function registerCspExtension(extension: CspExtension): void {
+  extensions.push(extension);
+}
+
+export function clearCspExtensions(): void {
+  extensions.length = 0;
+}
+
+/**
+ * The Content-Security-Policy of the app: everything from its own origin. Styles allow inline because the UI
+ * libraries set style attributes; scripts do not (the built page has no inline script) apart from AppKit's config
+ * script, allowed by hash. In development the registered extensions add the Vite preamble and the HMR websocket.
+ */
+export function buildCsp(
+  env: NodeJS.ProcessEnv = process.env,
+  registered: readonly CspExtension[] = extensions
+): string {
   const logo = logoOrigin(env);
+  const dev = env.NODE_ENV === 'development' ? registered : [];
+  const scripts = ["'self'", APPKIT_CONFIG_SCRIPT_HASH, ...dev.flatMap((item) => item.scriptSrc ?? [])];
+  const connect = dev.flatMap((item) => item.connectSrc ?? []);
   return [
     "default-src 'self'",
+    `script-src ${scripts.join(' ')}`,
+    ...(connect.length ? [`connect-src 'self' ${connect.join(' ')}`] : []),
     `img-src 'self' data: blob:${logo ? ` ${logo}` : ''}`,
     "style-src 'self' 'unsafe-inline'",
     "frame-ancestors 'none'",

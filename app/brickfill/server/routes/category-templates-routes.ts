@@ -2,12 +2,14 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Application } from 'express';
 import { z } from 'zod';
-import { readAppSchema, readSettingsEditors } from '../app-config';
+import { readAppSchema } from '../app-config';
+import { can, requireCapability } from '../authz';
 import { seedFileName, TemplateId, templateManifest, templateSchemas, templateState } from '../category-templates';
 import { loadContentManifest } from '../content-manifest';
 import { sendError } from '../http-errors';
 import { reviewer, type Reviewer } from '../identity';
 import { type LockingPool, type Queryable, withLock } from '../lakebase-lock';
+import { assertTemplateFree, catalogTreeLoader, replyRuleConflict, RuleConflictError } from '../rules/store';
 import {
   changes,
   objectValue,
@@ -60,11 +62,9 @@ export async function setupCategoryTemplateRoutes(appkit: AppKitWithLakebase) {
   const { name: schemaName, sql: S } = readAppSchema();
   const manifest = loadContentManifest();
   const { Body, Seed } = templateSchemas(manifest);
-  const editors = readSettingsEditors();
-  const canEdit = (user: Reviewer | undefined) =>
-    user !== undefined && (editors.size === 0 || editors.has(user.email.toLowerCase()));
   // the settings lock: a template and a category override are read together by the job
   const lockKey = `${schemaName}.settings`;
+  const loadTree = catalogTreeLoader(appkit.lakebase, S);
 
   if (process.env.NODE_ENV !== 'development') {
     for (const statement of ddl(S)) await appkit.lakebase.query(statement);
@@ -122,6 +122,7 @@ export async function setupCategoryTemplateRoutes(appkit: AppKitWithLakebase) {
     if (inserted) console.log(`Loaded ${inserted} category templates from ${file}`);
   }
 
+  const mayEditRules = requireCapability('rules.edit', { forbiddenCode: 'SETTINGS_FORBIDDEN' });
   appkit.server.extend((app) => {
     app.get('/api/category-templates', async (req, res) => {
       try {
@@ -134,7 +135,7 @@ export async function setupCategoryTemplateRoutes(appkit: AppKitWithLakebase) {
         res.json({
           templates: templates.rows.map(categoryTemplate),
           manifest: templateManifest(manifest),
-          canEdit: canEdit(reviewer(req)),
+          canEdit: await can(req, 'rules.edit'),
           history: history.rows.map(settingsEvent),
         });
       } catch (error) {
@@ -143,14 +144,10 @@ export async function setupCategoryTemplateRoutes(appkit: AppKitWithLakebase) {
       }
     });
 
-    app.put('/api/category-templates/:id', async (req, res) => {
+    app.put('/api/category-templates/:id', mayEditRules, async (req, res) => {
       const user = reviewer(req);
       if (!user) {
         sendError(res, 401, 'UNIDENTIFIED_USER');
-        return;
-      }
-      if (!canEdit(user)) {
-        sendError(res, 403, 'SETTINGS_FORBIDDEN');
         return;
       }
       const id = TemplateId.safeParse(req.params.id);
@@ -167,11 +164,21 @@ export async function setupCategoryTemplateRoutes(appkit: AppKitWithLakebase) {
       }
       const next = body.data;
       try {
+        const tree = await loadTree();
         const row = await withLock(appkit.lakebase.pool, lockKey, async (client) => {
           const current = (await client.query(`SELECT * FROM ${S}.category_template WHERE id = $1`, [id.data])).rows[0];
           if (!current && next.expectedRevision !== 0) throw new VersionConflict();
           if (current && next.expectedRevision === 0) throw new TemplateExists();
           if (current && Number(current.revision) !== next.expectedRevision) throw new VersionConflict();
+          // a key an override of a category it matches also sets would be decided twice: refuse (design 4.3)
+          await assertTemplateFree(client, S, tree, {
+            id: id.data,
+            name: next.name,
+            revision: current ? Number(current.revision) : 0,
+            active: next.active,
+            match: next.match,
+            overrides: next.overrides,
+          });
           const saved = await client.query(
             `INSERT INTO ${S}.category_template
                (id, name, match, overrides, active, revision, updated_by, updated_by_id, updated_at)
@@ -207,6 +214,10 @@ export async function setupCategoryTemplateRoutes(appkit: AppKitWithLakebase) {
         });
         res.json(categoryTemplate(row));
       } catch (error) {
+        if (error instanceof RuleConflictError) {
+          replyRuleConflict(res, error);
+          return;
+        }
         if (error instanceof VersionConflict) {
           sendError(res, 409, 'TEMPLATE_VERSION_CONFLICT');
           return;

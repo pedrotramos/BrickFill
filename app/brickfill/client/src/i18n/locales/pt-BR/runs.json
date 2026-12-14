@@ -1,1 +1,165 @@
-{}
+{
+  "title": "Execuções",
+  "subtitle": "O que o BrickFill está enriquecendo agora e o que aconteceu nos últimos lotes.",
+  "refresh": "Atualizar",
+  "loading": "Carregando as execuções…",
+  "loadFailed": "Não foi possível carregar as execuções.",
+  "retry": "Tentar de novo",
+  "empty": {
+    "title": "Nenhuma execução ainda",
+    "description": "Selecione produtos no catálogo e escolha Enriquecer.",
+    "action": "Abrir o catálogo"
+  },
+  "inProgress": "Em andamento",
+  "history": "Histórico (últimas 24 horas)",
+  "none": "Nenhuma execução concluída nas últimas 24 horas.",
+  "loadOlder": "Carregar execuções mais antigas",
+  "olderTitle": "Execuções mais antigas",
+  "run": "Execução {{id}}",
+  "requestedBy": "Solicitada por {{who}}",
+  "at": "às {{time}}",
+  "products_one": "{{count}} produto",
+  "products_other": "{{count}} produtos",
+  "source": {
+    "USER": "Solicitada no app",
+    "DAILY_BATCH": "Lote diário"
+  },
+  "phase": {
+    "QUEUED": "Aguardando para iniciar",
+    "RUNNING": "Em andamento",
+    "DONE": "Concluída",
+    "DONE_WITH_FAILURES": "Concluída, {{count}} com falha",
+    "FAILED": "Falhou",
+    "CANCELLED": "Cancelada",
+    "UNKNOWN": "Desconhecido"
+  },
+  "table": {
+    "label": "Histórico de execuções",
+    "run": "Execução",
+    "requestedBy": "Solicitada por",
+    "source": "Origem",
+    "products": "Produtos",
+    "state": "Situação",
+    "credits": "Créditos est. / real",
+    "duration": "Duração",
+    "start": "Início"
+  },
+  "stage": {
+    "SEARCH": "Pesquisa",
+    "CAPTURE": "Captura",
+    "WRITE": "Redação",
+    "VERIFY": "Verificação"
+  },
+  "tracker": {
+    "label": "Andamento da execução",
+    "step": "Etapa {{current}} de {{total}}: {{name}}",
+    "waiting": "Aguardando para iniciar",
+    "stageDone": "concluída",
+    "stageCurrent": "em andamento",
+    "stageUpcoming": "não iniciada",
+    "images_one": "Coletando imagens de {{count}} produto",
+    "images_other": "Coletando imagens de {{count}} produtos",
+    "credits": "Créditos {{actual}} de cerca de {{estimated}} estimados",
+    "creditsUnknown": "Cerca de {{estimated}} créditos estimados",
+    "counts": "{{done}} de {{total}} produtos concluídos",
+    "since": "Iniciada {{time}}"
+  },
+  "cancel": {
+    "button": "Cancelar execução",
+    "title": "Cancelar esta execução?",
+    "body": "Os produtos que ainda não começaram são descartados. Os créditos já gastos não são devolvidos.",
+    "keep": "Continuar a execução",
+    "confirm": "Cancelar execução",
+    "working": "Cancelando…",
+    "done": "{{cancelled}} cancelados, {{stopping}} parando.",
+    "failed": "Não foi possível cancelar a execução."
+  },
+  "receipt": {
+    "title": "Recibo",
+    "estimated": "Estimado",
+    "actual": "Real",
+    "difference": "Diferença",
+    "cheaper": "{{count}} créditos a menos que o estimado",
+    "dearer": "{{count}} créditos a mais que o estimado",
+    "same": "Como estimado",
+    "pending": "O custo real ainda não é conhecido.",
+    "showProducts": "Ver por produto",
+    "hideProducts": "Ocultar por produto",
+    "product": "Produto",
+    "stage": "Etapa",
+    "state": "Situação",
+    "duration": "Tempo",
+    "attempt": "Tentativa"
+  },
+  "item": {
+    "state": {
+      "QUEUED": "Aguardando",
+      "CLAIMED": "Iniciando",
+      "RUNNING": "Em andamento",
+      "SUCCEEDED": "Concluído",
+      "FAILED": "Falhou",
+      "CANCELLED": "Cancelado",
+      "SKIPPED": "Ignorado"
+    },
+    "stalled": "Sem novidades há um tempo. Pode estar só lento; não tente de novo ainda.",
+    "openJob": "Abrir no Jobs"
+  },
+  "exceptions": {
+    "title": "Exceções por motivo",
+    "none": "Nada falhou.",
+    "products_one": "{{count}} produto",
+    "products_other": "{{count}} produtos",
+    "retry": "Tentar {{count}} de novo · {{credits}}",
+    "retryNoCost": "Tentar {{count}} de novo",
+    "attach": "Anexar evidência",
+    "admin": "Falar com um admin",
+    "noAction": "Nada a fazer aqui.",
+    "retryHint": "Antes de tentar de novo, você vê o custo. Nada é gasto até você confirmar.",
+    "show": "Ver os produtos",
+    "hide": "Ocultar os produtos"
+  },
+  "code": {
+    "BLANK_SCREENSHOT": "A página abriu em branco",
+    "NO_REFERENCE": "Não há página de referência para comparar",
+    "SOURCE_BLOCKED": "O site da fonte bloqueou a visita",
+    "NO_SOURCES_FOUND": "Nenhuma fonte foi encontrada para este produto",
+    "PAGE_TIMEOUT": "A página demorou demais para carregar",
+    "EDITORIAL_RULE_FAILED": "O texto quebrou uma regra editorial",
+    "CREDITS_EXHAUSTED": "Os créditos de pesquisa acabaram",
+    "BUDGET_EXHAUSTED": "O orçamento mensal acabou",
+    "MODEL_UNAVAILABLE": "O modelo de linguagem não estava disponível",
+    "MODEL_INCOMPATIBLE": "O modelo de linguagem não é compatível com esta execução",
+    "RUN_CANCELLED": "A execução foi cancelada",
+    "JOB_FAILED": "O job parou antes de terminar",
+    "IMG_FETCH_BLOCKED": "Não foi possível baixar uma imagem: o site bloqueou",
+    "IMG_FETCH_FAILED": "Não foi possível baixar uma imagem",
+    "IMG_TOO_LARGE": "Uma imagem era grande demais",
+    "IMG_NOT_IMAGE": "Um link não era uma imagem",
+    "IMG_DECODE_FAILED": "Não foi possível ler uma imagem",
+    "IMG_TOO_SMALL": "Uma imagem era pequena demais",
+    "IMG_DUPLICATE": "Uma imagem era duplicada",
+    "IMG_WATERMARK": "Uma imagem tinha marca d'água",
+    "IMG_WRONG_PRODUCT": "Uma imagem mostrava outro produto",
+    "IMG_ROLE_EXCLUDED": "Uma imagem ficou de fora pelas regras de imagem",
+    "IMG_BG_NOT_NORMALIZABLE": "Não foi possível limpar o fundo de uma imagem",
+    "IMG_VISION_FAILED": "Não foi possível verificar uma imagem",
+    "IMG_NO_CANDIDATES": "Nenhuma imagem candidata foi encontrada",
+    "UNKNOWN": "O produto falhou por um motivo que o app não conhece"
+  },
+  "planner": {
+    "hidden": "O planejador de lotes não está disponível nesta implantação."
+  },
+  "notice": {
+    "finished": "A execução {{id}} terminou.",
+    "finishedFailures": "A execução {{id}} terminou com {{count}} com falha.",
+    "failed": "A execução {{id}} falhou.",
+    "cancelled": "A execução {{id}} foi cancelada."
+  },
+  "detail": {
+    "back": "Todas as execuções",
+    "notFound": "Esta execução não foi encontrada.",
+    "products": "Produtos"
+  },
+  "credits_one": "{{count}} crédito",
+  "credits_other": "{{count}} créditos"
+}

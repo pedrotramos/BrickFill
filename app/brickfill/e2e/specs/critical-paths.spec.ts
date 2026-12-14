@@ -1,0 +1,157 @@
+import { expect, test, type Browser } from '@playwright/test';
+import { PRODUCTS, USERS } from '../support/fixture';
+import { EDIT_EVIDENCE as EVIDENCE, editStorage, openProduct, selectAttribute, startEdit } from '../support/review';
+
+/**
+ * The review's critical paths as a reviewer walks them (QA-2): a CRITICAL value cannot be edited without its own
+ * evidence, and two tabs on one product never lose what the second person typed (the refused edit of a value is in
+ * workstation-edit.spec.ts, on the workstation server's own read budget). Approve, reject with a reason and
+ * evidence for a whole review are in smoke.spec.ts and workstation.spec.ts; each spec here has its own product.
+ */
+
+test.use({ extraHTTPHeaders: { 'X-Dev-User': USERS.admin } });
+
+test.describe('a CRITICAL value', () => {
+  test('is marked, cannot be saved without a source and an excerpt, and is saved with both', async ({
+    page,
+    request,
+  }) => {
+    const { ean } = PRODUCTS.critical;
+    await openProduct(page, ean);
+    const bundle = (await (await request.get(`/api/products/${ean}/review`)).json()) as {
+      attributes: { code: string; criticality: string }[];
+    };
+    expect(bundle.attributes.find((attribute) => attribute.code === 'storage')?.criticality).toBe('CRITICAL');
+
+    const panel = await startEdit(page, 'storage');
+    await expect(panel.locator('[data-criticality=CRITICAL]')).toBeVisible();
+    // the value and the reason alone are not enough: the button stays off and says what is missing
+    // the editor's last button: its label says what is missing until the edit can be saved
+    const save = panel.locator('[data-criticality]').getByRole('button').last();
+    await panel.getByRole('textbox', { name: 'New value' }).fill('256 GB');
+    await panel.getByRole('textbox', { name: 'Reason' }).fill('The retailer page lists 256 GB.');
+    await expect(save).toBeDisabled();
+    await panel.getByRole('textbox', { name: 'Source URL' }).fill(EVIDENCE.sourceUrl);
+    await expect(save).toBeDisabled();
+    await panel.getByRole('textbox', { name: 'Excerpt that proves the value' }).fill(EVIDENCE.excerpt);
+    await expect(save).toBeEnabled();
+    await expect(save).toHaveText('Save edit');
+
+    const saved = page.waitForResponse(
+      (response) => response.url().includes('/attribute-overrides') && response.request().method() === 'POST'
+    );
+    await save.click();
+    const response = await saved;
+    expect(response.status()).toBe(201);
+    // what was typed is what is sent...
+    expect(response.request().postDataJSON()).toMatchObject({
+      attributeCode: 'storage',
+      value: '256 GB',
+      evidence: { sourceUrl: EVIDENCE.sourceUrl, excerpt: EVIDENCE.excerpt },
+    });
+    // ...and what the server kept is that evidence, tied to the edit it supports
+    const state = (await (await request.get(`/api/products/${ean}/review-state`)).json()) as {
+      overrides: { id: string; attribute_code: string; value: string }[];
+      evidence: { override_id: string; attribute_code: string; source_url: string | null; excerpt: string | null }[];
+    };
+    const override = state.overrides.find((item) => item.attribute_code === 'storage');
+    expect(override?.value).toBe('256 GB');
+    const kept = state.evidence.filter((item) => item.override_id === override?.id);
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatchObject({
+      attribute_code: 'storage',
+      source_url: EVIDENCE.sourceUrl,
+      excerpt: EVIDENCE.excerpt,
+    });
+    // the value moves to "Checked" once the page has read the edit back
+    await expect(page.getByTestId('group-toggle-checked')).toBeVisible();
+    await selectAttribute(page, 'storage');
+    await expect(page.getByTestId('attribute-value-storage')).toHaveText('256 GB');
+    const after = (await (await request.get(`/api/products/${ean}/review`)).json()) as {
+      attributes: { code: string; edited: boolean }[];
+    };
+    expect(after.attributes.find((attribute) => attribute.code === 'storage')?.edited).toBe(true);
+  });
+});
+
+test.describe('two tabs on one product', () => {
+  /** Two tabs on a product; the second starts a rejection and types why; the first then moves the product on. */
+  async function staleRejection(browser: Browser, ean: string, note: string) {
+    const context = await browser.newContext({ extraHTTPHeaders: { 'X-Dev-User': USERS.admin } });
+    const first = await context.newPage();
+    const second = await context.newPage();
+    await openProduct(first, ean);
+    await openProduct(second, ean);
+    await second.getByTestId('decision-reject').click();
+    await second.getByRole('radio', { name: 'Other' }).click();
+    await second.getByTestId('reject-note').fill(note);
+    await editStorage(first, '128 GB');
+
+    const refused = second.waitForResponse(
+      (response) => /\/review$/.test(response.url()) && response.request().method() === 'PUT'
+    );
+    await second.getByTestId('reject-confirm').click();
+    expect((await refused).status()).toBe(409);
+    await expect(second.getByTestId('conflict-dialog')).toBeVisible();
+    await expect(second.getByTestId('conflict-dialog')).toContainText(/storage/i);
+    const stored = () =>
+      second.evaluate((key) => window.sessionStorage.getItem(key), `brickfill.draft.review:${ean}:reject`);
+    return { context, second, stored };
+  }
+
+  test('a refused rejection (409) keeps what the second tab typed: through Cancel and through a reload', async ({
+    browser,
+  }) => {
+    const note = 'This is a case, not the phone';
+    const { context, second, stored } = await staleRejection(browser, PRODUCTS.draft.ean, note);
+    try {
+      // Cancel changes nothing, and the typed text is in the browser's draft for this product
+      await second.getByTestId('conflict-cancel').click();
+      await expect(second.getByTestId('conflict-dialog')).toBeHidden();
+      expect(await stored()).toContain(note);
+
+      // a reload reads the new state and the popover comes back with the text
+      await second.reload();
+      await expect(second.getByTestId('workstation')).toBeVisible();
+      await second.getByTestId('decision-reject').click();
+      await expect(second.getByTestId('reject-note')).toHaveValue(note);
+
+      // on the new state the same words are accepted, and the draft is gone once saved
+      await second.getByRole('radio', { name: 'Other' }).click();
+      const saved = second.waitForResponse(
+        (response) => /\/review$/.test(response.url()) && response.request().method() === 'PUT'
+      );
+      await second.getByTestId('reject-confirm').click();
+      const response = await saved;
+      expect(response.status()).toBe(200);
+      expect(response.request().postDataJSON()).toMatchObject({ status: 'REJECTED', notes: note });
+      await expect.poll(stored).toBeNull();
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('"Keep mine" brings the typed rejection back in its popover, and saving it sends the same words', async ({
+    browser,
+  }) => {
+    const note = 'Wrong product: this is a charger';
+    const { context, second, stored } = await staleRejection(browser, PRODUCTS.keepMine.ean, note);
+    try {
+      await second.getByTestId('conflict-keep-mine').click();
+      await expect(second.getByTestId('conflict-dialog')).toBeHidden();
+      // the popover is open with the text, on the page as it is now
+      await expect(second.getByTestId('reject-note')).toHaveValue(note);
+      expect(await stored()).toContain(note);
+      const saved = second.waitForResponse(
+        (response) => /\/review$/.test(response.url()) && response.request().method() === 'PUT'
+      );
+      await second.getByTestId('reject-confirm').click();
+      const response = await saved;
+      expect(response.status()).toBe(200);
+      expect(response.request().postDataJSON()).toMatchObject({ status: 'REJECTED', notes: note });
+      await expect.poll(stored).toBeNull();
+    } finally {
+      await context.close();
+    }
+  });
+});

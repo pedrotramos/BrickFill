@@ -94,8 +94,14 @@ variables:
     description: Optional market pack (BR, ES, MX, US); none = no market-specific rules
     default: none
   settings_editors:
-    description: Comma-separated e-mails allowed to change Settings; none = every app user (changes are always audited)
+    description: Comma-separated e-mails that become Rules editors (who may change Settings) on the first start; none = nobody, and nobody can edit rules until an administrator is configured (app_admins). Changes are always audited
     default: none
+  app_admins:
+    description: Comma-separated e-mails that become administrators (team, limits, budget, audit export) on the first start; none = nobody. Needed to edit rules in a new deployment; afterwards manage the team in the app
+    default: none
+  timezone_id:
+    description: Time zone (IANA name) of the app's "today" and month for the daily product limit and the monthly credit budget
+    default: UTC
   agent_instructions_editors:
     description: Comma-separated e-mails allowed to change the agent instructions; none = settings_editors (and nobody when both are none)
     default: none
@@ -110,6 +116,18 @@ variables:
   enrichment_max_products:
     description: Most products one request from the app may enrich (each spends model tokens and Firecrawl credits)
     default: "50"
+  images_job_id:
+    description: Job id of "BrickFill · Product images (uploads)" in the platform bundle (databricks bundle summary -t <target>); none = picture uploads are off. The grant_access script gives the app CAN_MANAGE_RUN on it
+    default: none
+  enrichment_dispatch:
+    description: on = the app starts the queue run for the requests it accepts; off = requests are accepted and stay queued (an operator pause). none counts as on
+    default: "on"
+  enrichment_concurrency:
+    description: Products the enrichment job works at the same time (its concurrency parameter); only used to estimate minutes in the plan. none = 2
+    default: "2"
+  enrichment_stale_after_minutes:
+    description: Minutes without a stage change after which an item of an open run is flagged Stalled in Runs (never failed automatically). none = 45
+    default: "45"
 
   # --- UI and co-branding ---
   ui_default_language:
@@ -168,6 +186,10 @@ resources:
             value: ${var.market}
           - name: SETTINGS_EDITORS
             value: ${var.settings_editors}
+          - name: APP_ADMINS
+            value: ${var.app_admins}
+          - name: TIMEZONE_ID
+            value: ${var.timezone_id}
           - name: AGENT_INSTRUCTIONS_EDITORS
             value: ${var.agent_instructions_editors}
           - name: CATEGORY_TEMPLATES_SEED
@@ -176,6 +198,14 @@ resources:
             value: ${var.enrichment_job_id}
           - name: ENRICHMENT_MAX_PRODUCTS
             value: ${var.enrichment_max_products}
+          - name: IMAGES_JOB_ID
+            value: ${var.images_job_id}
+          - name: ENRICHMENT_DISPATCH
+            value: ${var.enrichment_dispatch}
+          - name: ENRICHMENT_CONCURRENCY
+            value: ${var.enrichment_concurrency}
+          - name: ENRICHMENT_STALE_AFTER_MINUTES
+            value: ${var.enrichment_stale_after_minutes}
           - name: UI_DEFAULT_LANGUAGE
             value: ${var.ui_default_language}
           - name: BRAND_CUSTOMER_NAME
@@ -214,6 +244,7 @@ scripts:
       LAKEBASE_DATABASE: ${var.postgres_database_name}
       LAKEBASE_SCHEMAS: ${var.lakebase_results_schema},${var.serving_schema}
       ENRICHMENT_JOB_ID: ${var.enrichment_job_id}
+      IMAGES_JOB_ID: ${var.images_job_id}
     content: uv run --project ../.. python ../../scripts/grant_app_access.py
 
 targets:
@@ -252,4 +283,5 @@ targets:
       # content_language: en
       # market: US
       # settings_editors: catalog-lead@example.com
+      # app_admins: catalog-admin@example.com
       # brand_customer_name: <customer>

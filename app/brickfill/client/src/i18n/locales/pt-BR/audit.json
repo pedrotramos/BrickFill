@@ -1,1 +1,121 @@
-{}
+{
+  "title": "Auditoria",
+  "subtitle": "Toda mudança no BrickFill: quem fez, quando, o que mudou e por quê. Nada aqui pode ser editado.",
+  "refresh": "Atualizar auditoria",
+  "actor": {
+    "label": "Quem",
+    "ALL": "Todos",
+    "PERSON": "Pessoas",
+    "AI": "IA",
+    "SYSTEM": "Sistema",
+    "system": "Sistema",
+    "ai": "IA"
+  },
+  "search": {
+    "label": "Buscar eventos",
+    "placeholder": "Produto, pessoa ou id do evento",
+    "clear": "Limpar busca"
+  },
+  "from": "De",
+  "to": "Até",
+  "action": "Tipo de evento",
+  "allActions": "Todos os eventos",
+  "clearFilters": "Limpar filtros",
+  "filters": "Filtros",
+  "count_one": "{{count}} evento carregado",
+  "count_other": "{{count}} eventos carregados",
+  "actions": {
+    "REVIEW_UPDATED": "Conferência atualizada",
+    "ATTRIBUTE_CHECKED": "Atributo conferido",
+    "ATTRIBUTE_OVERRIDDEN": "Atributo editado",
+    "ATTRIBUTE_OVERRIDE_REMOVED": "Edição removida",
+    "TEAM_MEMBER_CHANGED": "Pessoa alterada",
+    "TEAM_LIMITS_CHANGED": "Limites alterados",
+    "BUDGET_ALERT": "Alerta de orçamento",
+    "SETTING_CHANGED": "Regra alterada",
+    "ENRICHMENT_REQUESTED": "Enriquecimento solicitado",
+    "IMAGE_ORDER_CHANGED": "Fotos reordenadas",
+    "BATCH_APPROVED": "Lote aprovado"
+  },
+  "event": {
+    "REVIEW_UPDATED": "{{actor}} atualizou a conferência de {{product}}",
+    "ATTRIBUTE_CHECKED": "{{actor}} marcou {{attribute}} de {{product}} como {{state}}",
+    "ATTRIBUTE_OVERRIDDEN": "{{actor}} editou {{attribute}} de {{product}}",
+    "ATTRIBUTE_OVERRIDE_REMOVED": "{{actor}} removeu a edição de {{attribute}} de {{product}}",
+    "TEAM_MEMBER_CHANGED": "{{actor}} alterou o acesso de {{object}}",
+    "TEAM_LIMITS_CHANGED": "{{actor}} alterou os limites do workspace",
+    "BUDGET_ALERT": "O orçamento mensal de créditos chegou ao nível de alerta",
+    "SETTING_CHANGED": "{{actor}} alterou {{field}} nas regras",
+    "ENRICHMENT_REQUESTED": "{{actor}} pediu um enriquecimento",
+    "ENRICHMENT_END": "Um enriquecimento terminou: {{state}}",
+    "IMAGE_ORDER_CHANGED": "{{actor}} reordenou as fotos de {{product}}",
+    "BATCH_APPROVED": "{{actor}} aprovou um lote de produtos",
+    "UNKNOWN": "{{actor}}: {{action}}"
+  },
+  "enrichmentState": {
+    "SUCCEEDED": "concluído",
+    "FAILED": "falhou",
+    "CANCELLED": "cancelado",
+    "SKIPPED": "ignorado",
+    "PARTIAL": "concluído em parte"
+  },
+  "checkState": {
+    "ACCEPTED": "aceito",
+    "EDITED": "editado",
+    "CLEARED": "limpo",
+    "TO_CHECK": "a conferir",
+    "VERIFIED_BY_RULE": "verificado por regra"
+  },
+  "row": {
+    "copyId": "Copiar id do evento {{id}}",
+    "copied": "Copiado",
+    "exact": "Horário exato"
+  },
+  "details": {
+    "changes": "O que mudou",
+    "before": "Antes",
+    "after": "Depois",
+    "reason": "Motivo",
+    "run": "Execução",
+    "rule": "Regra",
+    "sample": "Amostra conferida",
+    "none": "Este evento não registra mudança de valor.",
+    "empty": "vazio",
+    "photosBefore": "Ordem das fotos antes",
+    "photosAfter": "Ordem das fotos depois",
+    "photoNoPreview": "Foto {{id}}",
+    "position": "{{position}}",
+    "batch": "Decisão em lote",
+    "request": "Solicitação"
+  },
+  "fields": {
+    "alertPercent": "Alerta em",
+    "monthlyCreditBudget": "Orçamento mensal de créditos",
+    "defaultDailyProductLimit": "Limite diário padrão",
+    "defaultRoles": "Perfis padrão",
+    "roles": "Perfis",
+    "dailyProductLimit": "Limite diário",
+    "active": "Ativa"
+  },
+  "export": {
+    "csv": "Exportar CSV",
+    "busy": "Exportando…",
+    "adminOnly": "Só administradores podem exportar a auditoria.",
+    "truncated": "A exportação traz os primeiros {{limit}} eventos deste filtro. Reduza o período para obter o restante.",
+    "done": "Exportado com os filtros atuais."
+  },
+  "loadMore": "Mostrar eventos mais antigos",
+  "loadingMore": "Carregando…",
+  "end": "Estes são todos os eventos destes filtros.",
+  "loadError": "Não foi possível carregar a auditoria",
+  "retry": "Tentar de novo",
+  "moreError": "Não foi possível carregar os próximos eventos.",
+  "empty": {
+    "title": "Nenhum evento encontrado",
+    "description": "Tente outras datas, outro tipo de evento ou uma busca mais curta.",
+    "clear": "Limpar filtros",
+    "none": "Nada foi registrado ainda",
+    "noneDescription": "Mudanças em produtos, regras, pessoas e execuções aparecem aqui conforme acontecem."
+  },
+  "footer": "Os eventos só são acrescentados e ficam guardados enquanto o app for usado; ninguém pode editá-los ou apagá-los. Os horários seguem o seu fuso."
+}

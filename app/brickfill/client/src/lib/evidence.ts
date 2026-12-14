@@ -1,3 +1,5 @@
+import { safeUrl } from './safe-url';
+
 export function evidenceFileUrl(path: string): string {
   return `/api/files/evidence/raw?${new URLSearchParams({ path })}`;
 }
@@ -168,4 +170,113 @@ export function captureReasonKey(source: {
 export function attributeCodeOf(field: string | null | undefined): string | null {
   const match = /^attributes?\.(.+)$/.exec(field ?? '');
   return match ? match[1] : null;
+}
+
+/** A source as the ladder and the crop viewer need it. */
+export interface LadderSource {
+  url: string;
+  source_tier?: string | null;
+  capture_status?: string | null;
+  capture_error?: string | null;
+  capture_code?: string | null;
+  crop_path?: string | null;
+  screenshot_path?: string | null;
+}
+
+export type CropMode = 'crop' | 'page';
+
+/** Which views of the reference capture exist (Crop, Full page) and the one to open on: the crop when it exists. */
+export function cropViewOptions(reference: LadderSource | null): { modes: CropMode[]; initial: CropMode | null } {
+  const modes: CropMode[] = [];
+  if (reference?.crop_path) modes.push('crop');
+  if (reference?.screenshot_path) modes.push('page');
+  return { modes, initial: modes[0] ?? null };
+}
+
+/**
+ * Evidence markup over the capture: the crop is the matched value, so it gets the outline and the "Matched value" tag;
+ * the full page has no box for the value, so nothing is drawn on it rather than a guess.
+ */
+export function highlightFor(mode: CropMode): { outline: boolean; labelKey: string | null } {
+  return mode === 'crop'
+    ? { outline: true, labelKey: 'attributes:evidencePanel.matchedValue' }
+    : { outline: false, labelKey: null };
+}
+
+export interface LadderStep<T extends LadderSource = LadderSource> {
+  source: T;
+  /** 1 = the most reputable source. */
+  rank: number;
+  /** used: its crop is the reference; skipped: a better source tried first and failed; spare: kept as backing. */
+  state: 'used' | 'skipped' | 'spare';
+  /** Why a skipped source has no crop (key under product:audit.reason), else null. */
+  reasonKey: string | null;
+  /** The link to the page, only when it is a safe https URL. */
+  href: string | null;
+}
+
+/**
+ * The sources in the order the job tried them, in plain terms: which one shows the value, which better ones failed and
+ * why, which are only backing. When the reviewer's own capture stands for the value no source is "used".
+ */
+export function buildSourceLadder<T extends LadderSource>(
+  references: readonly T[],
+  reference: T | null,
+  { captureExpected, manualReference }: { captureExpected: boolean; manualReference: boolean }
+): LadderStep<T>[] {
+  const referenceIndex = reference ? references.indexOf(reference) : -1;
+  return references.map((source, index) => {
+    const isUsed = !manualReference && index === referenceIndex;
+    const skipped = !isUsed && captureExpected && (referenceIndex < 0 || index < referenceIndex);
+    return {
+      source,
+      rank: index + 1,
+      state: isUsed ? 'used' : skipped ? 'skipped' : 'spare',
+      reasonKey: skipped ? captureReasonKey(source) : null,
+      href: safeUrl(source.url),
+    };
+  });
+}
+
+export interface EditorialRules {
+  minLength?: number;
+  maxLength?: number;
+  bannedTerms?: readonly string[];
+  vocabulary?: readonly string[];
+}
+
+export interface EditorialCheck {
+  id: 'length' | 'banned' | 'vocabulary';
+  ok: boolean;
+  params: Record<string, string | number>;
+}
+
+const fold = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+/** Deterministic checks of an editorial text while it is typed: length, banned terms (accent-insensitive), vocabulary. */
+export function editorialChecks(text: string, rules: EditorialRules): EditorialCheck[] {
+  const count = text.trim().length;
+  const min = rules.minLength ?? 0;
+  const max = rules.maxLength ?? Number.POSITIVE_INFINITY;
+  const checks: EditorialCheck[] = [
+    {
+      id: 'length',
+      ok: count >= min && count <= max && (min === 0 || count > 0),
+      params: { count, min, max: Number.isFinite(max) ? max : 0 },
+    },
+  ];
+  if (rules.bannedTerms?.length) {
+    const folded = fold(text);
+    const found = rules.bannedTerms.filter((term) => term.trim() && folded.includes(fold(term)));
+    checks.push({ id: 'banned', ok: found.length === 0, params: { terms: found.join(', ') } });
+  }
+  if (rules.vocabulary?.length) {
+    const allowed = new Set(rules.vocabulary.map(fold));
+    checks.push({ id: 'vocabulary', ok: allowed.has(fold(text.trim())), params: {} });
+  }
+  return checks;
 }
