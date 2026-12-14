@@ -10,6 +10,7 @@ import importlib.util
 import io
 import json
 import re
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
@@ -712,3 +713,44 @@ def test_error_never_raises_and_falls_back_to_a_fixed_message(monkeypatch: pytes
     monkeypatch.setattr(probe, "_status", explode)
     assert probe._error(ValueError("x")) == probe.UNDESCRIBABLE_ERROR
     assert probe._category(ValueError("x")) == "UNKNOWN"
+
+
+# --- QA round 5: BaseException while describing, the CLI entry point ----------------------------------------------
+
+
+def test_a_ctrl_c_during_a_model_call_is_not_swallowed_and_exits_130_silently(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    calls: list[int] = []
+
+    def handler(kwargs: dict[str, Any], seen: list[dict[str, Any]]) -> Any:
+        calls.append(1)
+        raise KeyboardInterrupt(f"Authorization: Bearer {SECRET}")
+
+    original = probe.main
+    monkeypatch.setattr(probe, "main", lambda: original(["--profile", "p"], lambda _: StubClient(handler)))
+    assert probe._run_cli() == 130
+    assert calls == [1], "the interrupt stops the run at the first call"
+    captured = capsys.readouterr()
+    assert captured.err == "" and SECRET not in captured.out
+
+
+def test_another_baseexception_prints_a_fixed_line_and_exits_1(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    class Hostile(BaseException):
+        pass
+
+    def boom() -> int:
+        raise Hostile(f"token={SECRET}")
+
+    monkeypatch.setattr(probe, "main", boom)
+    assert probe._run_cli() == 1
+    assert capsys.readouterr().err == "Probe stopped: Exception\n"
+
+
+def test_usage_errors_keep_their_own_exit_code(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "argv", ["probe_vision.py"])
+    with pytest.raises(SystemExit) as stopped:
+        probe._run_cli()
+    assert stopped.value.code == 2

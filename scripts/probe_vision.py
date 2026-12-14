@@ -210,7 +210,7 @@ def _safe_name(exc: BaseException) -> str:
         name = type(exc).__name__
         if type(name) is str and name in KNOWN_EXCEPTION_NAMES:
             return name
-    except Exception:  # noqa: BLE001 - a hostile class may raise anywhere
+    except BaseException:  # noqa: BLE001 - a hostile class may raise anywhere
         return "Exception"
     return "Exception"
 
@@ -219,7 +219,7 @@ def _safe(read: Callable[[], Any], default: Any = None) -> Any:
     """Reads an attribute of a hostile exception: a property that raises yields ``default``."""
     try:
         return read()
-    except Exception:  # noqa: BLE001
+    except BaseException:  # noqa: BLE001
         return default
 
 
@@ -247,7 +247,7 @@ def _category(exc: BaseException) -> str:
     """Classifies a failed call from its type, status and text (never printed); ``UNKNOWN`` if that fails."""
     try:
         return _classify(_status(exc), _text(exc), _safe_name(exc))
-    except Exception:  # noqa: BLE001 - classification of a hostile exception never escapes
+    except BaseException:  # noqa: BLE001 - classification of a hostile exception never escapes
         return "UNKNOWN"
 
 
@@ -283,7 +283,7 @@ def _error(exc: BaseException) -> str:
     try:
         status = _status(exc)
         return _safe_name(exc) + (f" (HTTP {status})" if status else "") + f": {ERROR_MESSAGES[_category(exc)]}"
-    except Exception:  # noqa: BLE001
+    except BaseException:  # noqa: BLE001
         return UNDESCRIBABLE_ERROR
 
 
@@ -509,7 +509,7 @@ def main(argv: Sequence[str] | None = None, client_factory: Callable[[str], Any]
     except Exception as exc:  # noqa: BLE001 - e.g. an expired login: fixed message, no traceback (it may hold headers)
         try:
             message = redact(f"Probe failed before any result: {_error(exc)}")
-        except Exception:  # noqa: BLE001 - describing the failure must never fall through to a traceback
+        except BaseException:  # noqa: BLE001 - describing the failure must never fall through to a traceback
             message = "Probe failed before any result: " + UNDESCRIBABLE_ERROR
         print(message, file=sys.stderr)
         return 2
@@ -525,5 +525,22 @@ def main(argv: Sequence[str] | None = None, client_factory: Callable[[str], Any]
     return EXIT_CODES[results["decision"]]
 
 
+def _run_cli() -> int:
+    """The command-line entry point: no traceback ever reaches the terminal (it could carry an exception's text).
+
+    ``SystemExit`` (argparse usage errors, ``--help``) passes through unchanged. A Ctrl-C (``KeyboardInterrupt``)
+    exits 130 silently; any other ``BaseException`` prints a fixed line with the allowlisted class name and exits 1.
+    """
+    try:
+        return main()
+    except SystemExit:
+        raise
+    except KeyboardInterrupt:
+        return 130
+    except BaseException as exc:  # noqa: BLE001 - last line of defense, fixed text only
+        print(f"Probe stopped: {_safe_name(exc)}", file=sys.stderr)
+        return 1
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(_run_cli())

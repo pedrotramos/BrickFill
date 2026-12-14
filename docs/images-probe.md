@@ -43,6 +43,12 @@ Describing an error never raises: if reading the class name, status or text of a
 hostile object behind them), the probe prints the fixed `Exception: the error could not be described` instead of a
 traceback.
 
+**Limits.** These guarantees cover any exception raised by the project's client libraries (`openai`, `httpx`,
+`databricks-sdk`) or by the endpoint's responses: their class names, messages, attributes and causes never reach the
+output, and no traceback is printed (a Ctrl-C exits 130 silently; any other unexpected stop prints
+`Probe stopped: <known class name or Exception>` and exits 1). The script does not claim to defend against
+attacker-controlled code already running in the same Python process; such code can read the credentials directly.
+
 Only two failures are findings: a 4xx naming image input as unsupported on the image call (`NO_VISION`), and a 4xx
 naming `response_format` as unsupported on the structured call (`TOLERANT`). Any other failed call, on any of the five
 calls, makes the run `INCONCLUSIVE`.
@@ -56,7 +62,8 @@ Exit codes: `0` the probe ran and the endpoint takes images (`STRUCTURED` or `TO
 image input with a 4xx that names image input as unsupported (`NO_VISION`); `2` `INCONCLUSIVE` (an auth failure such as
 an expired login, 401/403, 429, 5xx, a network error or timeout, an unexplained 4xx on any call, or any other
 error; `inconclusive_calls` names the calls), the probe could not start, or `--output` could not be written (the
-results were printed to stdout first). On `2`, fix the cause and re-run; the result says nothing about the endpoint.
+results were printed to stdout first). On `2`, fix the cause and re-run; the result says nothing about the endpoint. `1` is also used for an unexpected stop
+(`Probe stopped: ...`, see Limits) and `130` for a Ctrl-C; neither prints results.
 
 ## Decision for IMG-3
 
