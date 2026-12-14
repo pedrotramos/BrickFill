@@ -5,8 +5,9 @@ of 4), each re-encoded as a JPEG of at most 1024 px on the long edge. The call c
 ``response_format`` can be used and no tool cache is lost; the byte-stable rubric (``rubric.md``) is the system block
 and the only part that is cached (``cache_control`` on Claude endpoints, as ``agent.py`` does).
 
-Two parse paths sit behind one setting, ``VisionSettings.parse_mode``; IMG-0 (the vision probe) decides the default
-later and until then it is the tolerant one:
+Two parse paths sit behind one setting, ``VisionSettings.parse_mode``. The default is the tolerant one, as IMG-0 (the
+vision probe, ``docs/images-probe.md``) decided for ``databricks-claude-sonnet-5-5``: that endpoint refuses
+``response_format`` together with images:
 
 * ``tolerant`` (default): no ``response_format``; the first JSON object of the answer is extracted (fences and notes
   around it are fine, like ``agent._extract_json``), validated item by item, and one repair turn is made when nothing
@@ -187,7 +188,7 @@ def load_rubric() -> str:
 @dataclass(frozen=True)
 class VisionSettings:
     endpoint: str
-    parse_mode: str = PARSE_TOLERANT  # IMG-0's result may flip this default; until then the tolerant path
+    parse_mode: str = PARSE_TOLERANT  # the vision probe's decision (TOLERANT): response_format with images is refused
     batch_limit: int = BATCH_LIMIT
     batch_size: int = BATCH_SIZE
     long_edge: int = IMAGE_LONG_EDGE

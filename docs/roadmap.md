@@ -49,8 +49,9 @@ Items the 1.0 design planned or deferred, so nobody has to rediscover them:
   `databricks_superuser`; first verify that bundles can create a narrower role and its grants.
 - **Tamper-evident audit.** A hash chain per stream with a verify endpoint (the append-only trigger ships in 1.0; the table
   owner can still drop it).
-- **Vision probe result.** Whether the endpoints accept images with a strict `response_format` and read the prompt cache
-  ([Images](images.md#open-items)); the scoring call uses the tolerant parse path until then.
+- **Vision probe of other endpoints.** It ran on `databricks-claude-sonnet-5-5` (decision `TOLERANT`,
+  [images-probe.md](images-probe.md)); a cheaper vision endpoint for `images_model_endpoint` needs its own run, and a
+  `STRUCTURED` result would allow switching `parse_mode` to `strict`.
 - **Image retention and rights policy**, with legal input; no deletion code exists.
 - **Impact metric as a setting.** The metric of the percentile is the first informed column; a setting to choose it is not
   read yet.

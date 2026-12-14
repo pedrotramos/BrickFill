@@ -126,20 +126,28 @@ The images task spends model tokens only: one vision call per product (up to 8 i
 pixels, plus the byte-stable rubric and a short closed answer). It never calls Firecrawl, so credits are not affected. The
 enrichment confirmation shows the credits and minutes of the request and lets the requester choose, for that request,
 whether images are collected (the default comes from the setting `images_enabled`); `collect_images=false` on the job skips
-the task entirely. The plan does not estimate image tokens in 1.0; no measured figure for them exists yet, so
-[FinOps](finops.md) does not list one.
+the task entirely.
+
+**Measured by the vision probe** (`databricks-claude-sonnet-5-5`, one run, [images-probe.md](images-probe.md)): about
+**1.4k prompt tokens per 1024 px image** (1,372), and a rubric of about 7k tokens that is written to the prompt cache on
+the first call and read from it afterwards. A product with 8 candidates therefore costs about 11k image tokens plus a short
+answer, and the rubric is paid in full once per cache lifetime instead of once per product. The plan of the enrichment
+confirmation does not show image tokens in 1.0; these are per-call figures from the probe, not a measured enrichment run.
 
 ## Open items
 
-- **Vision probe: result pending.** Whether the chosen Foundation Model endpoints accept images, accept a strict
-  `response_format` together with images, and read the prompt cache on the second call is checked by a model-only probe
-  (`scripts/probe_vision.py`, in review as pull request #42, no Firecrawl call). Its result is not part of 1.0 yet, and
-  `docs/images-probe.md` does not exist until it is. Until then the scoring call uses the tolerant parse path (no
-  `response_format`; the first JSON object of the answer is extracted and validated item by item, with one repair turn).
-  `check_vision_model` makes one tiny request before any paid one, so an endpoint without vision fails before spending.
+- **Vision probe: done for `databricks-claude-sonnet-5-5`, decision `TOLERANT`** (2026-12-14, dev workspace; the full
+  result is in [images-probe.md](images-probe.md)). The endpoint accepts images and reads the prompt cache on the second
+  call, but refuses `response_format` (strict `json_schema`) together with images (`400`, `FORMAT_UNSUPPORTED`). The
+  scorer therefore ships with `parse_mode` `tolerant`, its default: no `response_format`; the first JSON object of the
+  answer is extracted and validated item by item, with one repair turn, and the closed pydantic schema still decides what
+  is kept. Another `images_model_endpoint` needs its own probe run (`scripts/probe_vision.py`, model tokens only, no
+  Firecrawl); `check_vision_model` makes one tiny request before any paid one, so an endpoint without vision fails before
+  spending.
 - **Retention.** Evidence screenshots, downloaded PDFs and scraped photos are kept; 1.0 has no deletion code and no
   retention setting. The right period depends on the retailer's legal advice.
 - **Rights.** Whether `cleared` must be required before approval depends on the retailer; the code supports both
-  (the rule and the publish job parameter `images_require_rights_cleared`, both off by default). The sample catalog holds no images on purpose.
+  (the rule and the publish job parameter `images_require_rights_cleared`, both off by default). The sample catalog holds
+  no images on purpose.
 - **Thresholds.** The consistency penalties and the verdict thresholds are starting values tuned on synthetic fixtures; tune
   them on real products of the retailer.

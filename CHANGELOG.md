@@ -184,6 +184,9 @@ stay and are harmless to 0.4.1. Take a Lakebase branch or backup before the firs
   flat background, square canvas, JPEG) without any generative step. The reviewer sees the proposed set with a consistency
   score, reorders it by keyboard, rejects with a reason, uploads a picture, flags usage rights and confirms the set;
   only a confirmed, non-flagged set is published. See `docs/images.md`.
+- **The image scorer ships with `parse_mode` `tolerant`** (the default of `VisionSettings`), confirmed by the vision probe on
+  `databricks-claude-sonnet-5-5`: images and prompt caching work, `response_format` with images is refused, so the answer
+  is parsed tolerantly and validated against the closed schema (`docs/images-probe.md`).
 - **Guarded batch approval screen** (see item 10): eligibility with the reasons for every product left out, the seeded sample,
   a verdict per sample product, and a locked release that revalidates the batch.
 - **Team and Audit screens.** The team, roles and limits; a global audit log that merges product, settings, request and run

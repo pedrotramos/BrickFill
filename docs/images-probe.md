@@ -79,26 +79,30 @@ cost estimate (design §4.10 "Cost control") with the measured `tokens_per_image
 
 ## Results
 
-_Not run yet. Fill in one block per endpoint probed._
+One block per endpoint probed.
 
-### `<endpoint>` — `<YYYY-MM-DD>`, workspace `<profile>`, run by `<who>`
+### `databricks-claude-sonnet-5-5` — `2026-12-14`, workspace `fe-vm-lojinha-do-tio-pedro` (dev), run by the orchestrator with the owner's authorization
 
 | Field (JSON path) | Value |
 |-------------------|-------|
-| Image input accepted (`image_input.accepted`) | |
-| Error, if refused (`image_input.error_category`, `.status_code`) | |
-| Tokens per 1024 px image (`tokens_per_image`) | |
-| Text baseline prompt tokens (`text_baseline.usage.prompt_tokens`) | |
-| `response_format` with images accepted (`structured_with_images.accepted`) | |
-| Answer valid JSON (`structured_with_images.valid_json`) | |
-| Entries returned / images sent (`entries_returned` / `images_sent`) | |
-| Error, if refused (`structured_with_images.error_category`, `.status_code`) | |
-| `cache_control` sent (`cache.cache_control`) | |
-| Cache calls with `response_format` (`cache.with_response_format`) | |
-| Cache write, 1st call (`cache.first.cache_write_tokens`) | |
-| Cache read, 2nd call (`cache.second.cache_read_tokens`) | |
-| Cache hit (`cache.hit`) | |
-| Inconclusive calls (`inconclusive_calls`) | |
-| **Decision** (`decision`) | |
+| Image input accepted (`image_input.accepted`) | `true` |
+| Error, if refused (`image_input.error_category`, `.status_code`) | none |
+| Tokens per 1024 px image (`tokens_per_image`) | 1372 (the image call took 1391 prompt tokens against the text baseline's 19; two JPEG q80 images of 28088 and 21492 bytes) |
+| Text baseline prompt tokens (`text_baseline.usage.prompt_tokens`) | 19 |
+| `response_format` with images accepted (`structured_with_images.accepted`) | `false` |
+| Answer valid JSON (`structured_with_images.valid_json`) | n/a (the call was refused) |
+| Entries returned / images sent (`entries_returned` / `images_sent`) | n/a / 2 |
+| Error, if refused (`structured_with_images.error_category`, `.status_code`) | `FORMAT_UNSUPPORTED`, 400 (`BadRequestError`: the endpoint rejects `response_format` / `json_schema` for this request) |
+| `cache_control` sent (`cache.cache_control`) | `true` |
+| Cache calls with `response_format` (`cache.with_response_format`) | `false` (the structured call was refused, so the cache calls ran without it) |
+| Cache write, 1st call (`cache.first.cache_write_tokens`) | 7076 (prompt tokens 8452, cache read 0; rubric of 20377 characters) |
+| Cache read, 2nd call (`cache.second.cache_read_tokens`) | 7076 (prompt tokens 8452, cache write 0) |
+| Cache hit (`cache.hit`) | `true` |
+| Inconclusive calls (`inconclusive_calls`) | none (skipped calls: none) |
+| **Decision** (`decision`) | **`TOLERANT`** |
 
-Notes (anything unexpected, e.g. a temperature or `max_tokens` refusal):
+Notes: image input and prompt caching work; structured output cannot be combined with images on this endpoint, so IMG-3
+uses the tolerant path (no `response_format`; extract the first JSON object, keep the valid items, one repair turn). That
+is already the default of `VisionSettings.parse_mode`, so nothing changes in code. Cost sizing: about 1.4k prompt tokens
+per 1024 px image; the rubric, about 7k tokens, is read from the cache after the first call. The probe itself cost about
+15k input tokens.
