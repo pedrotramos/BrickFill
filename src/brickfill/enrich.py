@@ -429,6 +429,7 @@ def begin_run(
     capacity: int = 0,
     job_max_products: int = DEFAULT_JOB_MAX_PRODUCTS,
     job_run_id: int = 0,
+    task_attempt: int = 1,
     run_id: str = "",
     lakebase_endpoint: str = "",
     lakebase_database: str = "databricks_postgres",
@@ -441,7 +442,8 @@ def begin_run(
 
     ``source="queue"``: claim the queued items of the app (highest priority first, at most ``max_products``); the ``ean``
     parameter must be empty. ``source="scheduled"``: the daily batch as before; with ``ean`` filled, exactly those
-    products (at most ``job_max_products``). Both insert their own items (``DAILY_BATCH`` / ``OPERATOR``) so Runs and the
+    products (at most ``job_max_products``). ``task_attempt`` orders the attempts of a retried task: a later one adopts
+    the queue items an earlier attempt claimed (``RunStore.adopt``). Both insert their own items (``DAILY_BATCH`` / ``OPERATOR``) so Runs and the
     workflow state cover them. In every mode the monthly budget is checked first: when it is spent the batch is empty and
     ``tracker.exhausted`` says so, before any paid call. Without a Lakebase endpoint, or before the app created the queue
     tables, a scheduled run is not tracked (as before this release); a queue run cannot exist without them.
@@ -478,7 +480,14 @@ def begin_run(
             raise RuntimeError(
                 "source=queue needs lakebase_endpoint and the app's work_item table (the app creates it when it starts)"
             )
-        tracker = start_run(store, source="queue", job_run_id=job_run_id, run_id=run_id, max_products=max_products)
+        tracker = start_run(
+            store,
+            source="queue",
+            job_run_id=job_run_id,
+            run_id=run_id,
+            max_products=max_products,
+            task_attempt=task_attempt,
+        )
         settings = store.run(lambda connection: read_settings(connection, lakebase_schema))
         return Batch(_queue_seeds(namespace, tracker), settings=settings, queued=True), tracker
     if store is None:

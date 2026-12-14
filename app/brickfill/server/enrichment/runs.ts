@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Access } from '../authz';
-import type { JobRunner } from '../enrichment-job';
+import { isActive, type JobRunner } from '../enrichment-job';
 import { withLock, type LockingPool, type Queryable } from '../lakebase-lock';
 import { EnrichmentError } from './errors';
 import type { Schemas } from './facts';
+import { closeJobRun } from './reconciler';
 import { derivedState, ITEM_COUNTS_SQL } from './states';
 
 /**
@@ -234,6 +235,18 @@ export function createRuns(deps: RunsDeps) {
         [jobRunId]
       );
       if (Number(left.rows[0]?.n) !== 0 || !deps.runner) continue;
+      // Read the Jobs run first (getRun, read-only). One that is already over has nothing live to stop, so the cancel
+      // endpoint is not called, and its task will never close the items: close them here, so a cancel always ends the
+      // run instead of waiting for the next sweep. A read error falls through to the cancel call, as before.
+      try {
+        const over = await deps.runner.run(jobRunId);
+        if (!isActive(over.state)) {
+          await closeJobRun(db, S, jobRunId, over.state, over.message, at);
+          continue;
+        }
+      } catch (error) {
+        console.error('[enrichment] could not read the Jobs run', jobRunId, (error as Error).message);
+      }
       try {
         await deps.runner.cancel(jobRunId);
         stopped.push(jobRunId);

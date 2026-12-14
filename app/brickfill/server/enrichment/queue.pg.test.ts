@@ -50,8 +50,11 @@ class FakeRunner implements JobRunner {
   activeRuns: number[] = [];
   runs = new Map<number, EnrichmentRun>();
   failRun = new Set<number>();
+  /** Every Jobs API call, in order: `start`, `run:<id>` (the read-only getRun), `active`, `cancel:<id>`. */
+  calls: string[] = [];
   next = 7000;
   async start(jobId: number, parameters: Record<string, string>) {
+    this.calls.push('start');
     if (this.failStart) throw this.failStart;
     this.started.push({ jobId, parameters });
     const id = this.next++;
@@ -59,15 +62,18 @@ class FakeRunner implements JobRunner {
     return id;
   }
   async run(runId: number) {
+    this.calls.push(`run:${runId}`);
     if (this.failRun.has(runId)) throw new Error('Jobs API down');
     const known = this.runs.get(runId);
     if (!known) throw new Error(`no run ${runId}`);
     return known;
   }
   async active() {
+    this.calls.push('active');
     return this.activeRuns;
   }
   async cancel(runId: number) {
+    this.calls.push(`cancel:${runId}`);
     this.cancelled.push(runId);
   }
 }
@@ -838,24 +844,46 @@ describe.skipIf(!enabled)('enrichment plan, queue API, dispatcher, reconciler an
       await item(r, E(23), 'SUCCEEDED', { job_run_id: 6001 });
       await item(r, E(24), 'QUEUED');
       await item(r, E(25), 'RUNNING', { job_run_id: 6002 }); // its run is fine
-      await item(r, E(26), 'RUNNING', { job_run_id: 6003 }); // succeeded: the job closes its items itself
+      await item(r, E(26), 'RUNNING', { job_run_id: 6003 }); // succeeded yet never closed it: nothing else will
       runner.runs.set(6001, run('FAILED'));
       runner.runs.set(6002, run('RUNNING'));
       runner.runs.set(6003, run('SUCCEEDED'));
       const report = await module_.reconciler.reconcile();
-      expect(report).toMatchObject({ failedItems: 2 });
+      expect(report).toMatchObject({ failedItems: 3 });
       expect(await states(...bulk(21, 6))).toEqual({
         [E(21)]: 'FAILED:JOB_FAILED',
         [E(22)]: 'FAILED:JOB_FAILED',
         [E(23)]: 'SUCCEEDED',
         [E(24)]: 'QUEUED',
         [E(25)]: 'RUNNING',
-        [E(26)]: 'RUNNING',
+        [E(26)]: 'FAILED:JOB_ENDED_OPEN',
       });
+      const ended = (await rows(`SELECT error_params FROM ${A}.work_item WHERE ean = $1`, [E(26)]))[0]!;
+      expect(ended.error_params).toMatchObject({ jobRunId: 6003, jobResult: 'SUCCEEDED' });
+      expect(String(ended.error_params.message)).toMatch(/without finishing/);
       const failed = (await rows(`SELECT error_params, finished_at FROM ${A}.work_item WHERE ean = $1`, [E(21)]))[0]!;
       expect(failed.error_params).toMatchObject({ jobRunId: 6001 });
       expect(failed.finished_at).not.toBeNull();
       expect(await module_.reconciler.reconcile()).toMatchObject({ failedItems: 0 }); // idempotent
+    });
+
+    it('a succeeded Jobs run that left an item claimed (its task died before any paid call) is closed, not left open for ever', async () => {
+      const r = await request();
+      await item(r, E(21), 'CLAIMED', { job_run_id: 6001, run_id: 'attempt-0', attempt: 1 });
+      runner.runs.set(6001, run('SUCCEEDED'));
+      await module_.reconciler.reconcile();
+      expect(await states(E(21))).toEqual({ [E(21)]: 'FAILED:JOB_ENDED_OPEN' });
+      const request_ = (await rows(`SELECT state, finished_at FROM ${A}.enrichment_request WHERE id = $1`, [r]))[0]!;
+      expect(request_).toMatchObject({ state: 'FAILED' });
+      expect(request_.finished_at).not.toBeNull();
+    });
+
+    it('a cancellation asked for on a succeeded Jobs run ends as CANCELLED(RUN_CANCELLED)', async () => {
+      const r = await request();
+      await item(r, E(21), 'CLAIMED', { job_run_id: 6001, cancel_requested: true });
+      runner.runs.set(6001, run('SUCCEEDED'));
+      await module_.reconciler.reconcile();
+      expect(await states(E(21))).toEqual({ [E(21)]: 'CANCELLED:RUN_CANCELLED' });
     });
 
     it('a Jobs API error for one run does not stop the others and leaves its items as they are', async () => {
@@ -1086,6 +1114,26 @@ describe.skipIf(!enabled)('enrichment plan, queue API, dispatcher, reconciler an
       expect(again.body).toMatchObject({ code: 'RUN_NOT_CANCELLABLE' });
       expect((await callWith('post', '/api/runs/:id/cancel', { id: '424242' }, RUI)).status).toBe(404);
     });
+
+    it.each(['SUCCEEDED', 'FAILED'] as const)(
+      'cancel: a run whose Jobs run already ended (%s) is closed at once; it only reads the run (getRun), never the cancel endpoint',
+      async (ended) => {
+        const r = await request('rui@x.com');
+        await item(r, E(21), 'CLAIMED', { job_run_id: 6001, reserved_credits: 8 });
+        await item(r, E(22), 'RUNNING', { job_run_id: 6001, credits_actual: 2 });
+        runner.runs.set(6001, run(ended));
+        const reply = await callWith('post', '/api/runs/:id/cancel', { id: String(r) }, RUI);
+        expect(reply.status).toBe(200);
+        expect(await states(E(21), E(22))).toEqual({
+          [E(21)]: 'CANCELLED:RUN_CANCELLED',
+          [E(22)]: 'CANCELLED:RUN_CANCELLED',
+        });
+        // the read-only getRun is how the app knows the run is over; nothing live to stop, so no cancel call
+        expect(runner.calls).toEqual(['run:6001']);
+        const detail = await callWith('get', '/api/runs/:id', { id: String(r) }, RUI);
+        expect(detail.body).toMatchObject({ state: 'CANCELLED' });
+      }
+    );
 
     it('a failed Jobs cancellation keeps the cancel flags (the job honours them) and still answers 200', async () => {
       const r = await request('rui@x.com');

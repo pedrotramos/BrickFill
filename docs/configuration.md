@@ -315,7 +315,7 @@ Environment variables of the app tighten it (not bundle variables: add them to `
 
 Requests to enrich products from the app are queued first and started later: a dispatcher in the app starts the one
 `source=queue` run of **BrickFill · Enrichment** every 30 seconds when items are waiting and no run is open, and a
-reconciler closes the runs that ended badly. Three optional app bundle variables tune it (`none` counts as the default):
+reconciler closes the open items of every Jobs run that is over (failed, cancelled, or succeeded without finishing them). Three optional app bundle variables tune it (`none` counts as the default):
 
 | Variable | Env | Default | Effect |
 | --- | --- | --- | --- |
