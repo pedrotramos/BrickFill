@@ -7,6 +7,12 @@ versions the canonical data contract separately.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-14
+
+BrickFill 1.0.1 is a patch release on 1.0.0. It has no breaking changes and **no new database migration**. Redeploy
+both bundles, the platform/jobs bundle first and the app bundle second. The app restart makes the reconciler close the
+runs left open, so a queue run that 1.0.0 left stuck clears itself within a minute.
+
 ### Changed
 
 - The keyboard shortcut pairing is swapped: `J` is previous and `K` is next (the value walk of the workstation and the
@@ -497,7 +503,8 @@ First public release.
 - `scripts/replay_capture.py`: replays the evidence crops of a past run from its archived text maps, without credits.
 - CI on GitHub Actions (Python, app, bundles, secret scanning) and a tag-driven release workflow.
 
-[Unreleased]: https://github.com/pedrotramos/BrickFill/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/pedrotramos/BrickFill/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/pedrotramos/BrickFill/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/pedrotramos/BrickFill/compare/v0.4.1...v1.0.0
 [0.4.1]: https://github.com/pedrotramos/BrickFill/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/pedrotramos/BrickFill/compare/v0.3.1...v0.4.0
