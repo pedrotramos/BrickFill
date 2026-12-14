@@ -133,7 +133,7 @@ def test_claim_without_a_cap_has_no_limit():
 
 def test_a_checkpoint_writes_the_stage_and_heartbeat_and_reads_the_cancel_flag():
     connection = FakeConnection({"cancel_requested": [(False,)]})
-    cancelled = store_with(connection).checkpoint(7, "CAPTURE")
+    cancelled = store_with(connection).checkpoint(7, "CAPTURE", run_id="r")
     assert cancelled is False
     statement = next(sql for sql in connection.sql() if "stage_at" in sql)
     assert (
@@ -145,7 +145,7 @@ def test_a_checkpoint_writes_the_stage_and_heartbeat_and_reads_the_cancel_flag()
 def test_a_checkpoint_with_an_unknown_stage_is_refused_before_any_statement():
     connection = FakeConnection()
     with pytest.raises(ValueError, match="stage"):
-        store_with(connection).checkpoint(7, "SCRAPE")
+        store_with(connection).checkpoint(7, "SCRAPE", run_id="r")
     assert connection.calls == []
 
 
@@ -159,6 +159,7 @@ def test_finish_writes_the_outcome_columns_of_the_item_only():
     store_with(connection).finish(
         7,
         "FAILED",
+        run_id="r",
         failure=Failure(FailureCode.BLANK_SCREENSHOT, {"status": 200}),
         credits_actual=3,
         tokens_in=100,
@@ -185,7 +186,7 @@ def test_finish_writes_the_outcome_columns_of_the_item_only():
 
 def test_finish_refuses_a_state_outside_the_machine():
     with pytest.raises(ValueError, match="state"):
-        store_with(FakeConnection()).finish(7, "DONE")
+        store_with(FakeConnection()).finish(7, "DONE", run_id="r")
 
 
 # --- the budget (fake connection) ------------------------------------------------------------------------------
@@ -424,11 +425,11 @@ def test_checkpoint_moves_the_stage_and_reports_a_cancel_request(db):
     item_id, _ = item(connection, schemas, rid)
     store = make_store(connection, schemas)
     store.claim(job_run_id=1, run_id="r", max_products=0)
-    assert store.checkpoint(item_id, "SEARCH") is False
+    assert store.checkpoint(item_id, "SEARCH", run_id="r") is False
     before = work(connection, schemas, item_id)
     assert (before["state"], before["stage"]) == ("RUNNING", "SEARCH")
     connection.execute(f'UPDATE "{schemas.app}".work_item SET cancel_requested = TRUE WHERE id = %s', (item_id,))
-    assert store.checkpoint(item_id, "CAPTURE") is True
+    assert store.checkpoint(item_id, "CAPTURE", run_id="r") is True
     after = work(connection, schemas, item_id)
     assert after["stage"] == "CAPTURE" and after["stage_at"] >= before["stage_at"]
 
@@ -555,7 +556,7 @@ def test_a_superseded_attempt_can_no_longer_write_the_item(db):
     row = work(connection, schemas, item_id)
     assert (row["state"], row["stage"], row["credits_actual"], row["error_code"], row["run_id"]) == (
         "CLAIMED",
-        None,
+        "QUEUED",  # the column default: the old attempt's WRITE was rejected
         None,
         None,
         "attempt-1",

@@ -235,8 +235,9 @@ export function createRuns(deps: RunsDeps) {
         [jobRunId]
       );
       if (Number(left.rows[0]?.n) !== 0 || !deps.runner) continue;
-      // a Jobs run that is already over has nothing live to stop, and its task will never close the items: close them
-      // here, so a cancel always ends the run instead of waiting for the next sweep
+      // Read the Jobs run first (getRun, read-only). One that is already over has nothing live to stop, so the cancel
+      // endpoint is not called, and its task will never close the items: close them here, so a cancel always ends the
+      // run instead of waiting for the next sweep. A read error falls through to the cancel call, as before.
       try {
         const over = await deps.runner.run(jobRunId);
         if (!isActive(over.state)) {

@@ -33,6 +33,10 @@ OPEN_STATES = ("CLAIMED", "RUNNING")
 DEFAULT_JOB_MAX_PRODUCTS = 500
 # credits a product costs when nothing finished yet to measure (docs/finops.md: 5-10)
 DEFAULT_RESERVATION = 8
+# An attempt adopts an open item of its Jobs run only when the item's heartbeat (stage_at) has not moved for this long:
+# a live attempt moves it at the claim, at every stage and at the adoption, so two overlapping attempts never both take
+# it. A retry that starts sooner adopts nothing and the app's reconciler closes the items once the Jobs run is over.
+ADOPT_LEASE_SECONDS = 30
 # job mode -> enrichment_request.source of the items the job inserts itself
 REQUEST_SOURCES = {"scheduled": "DAILY_BATCH", "ean": "OPERATOR"}
 
@@ -199,14 +203,26 @@ class RunStore:
     def adopt(self, *, job_run_id: int, run_id: str) -> list[Item]:
         """Take over the items an earlier attempt of the same Jobs run claimed and never finished (``CLAIMED`` or
         ``RUNNING`` under another ``run_id``): a retried task works on them instead of finding an empty queue and
-        leaving them open for ever. An item whose cancellation was asked for is left to the app, which closes it."""
+        leaving them open for ever. An item whose cancellation was asked for is left to the app, which closes it.
+
+        Exclusive: a row another attempt is adopting is skipped (``FOR UPDATE SKIP LOCKED``), and an item whose
+        heartbeat moved within ``ADOPT_LEASE_SECONDS`` belongs to a live attempt and is left to it. The new ``run_id``
+        makes the attempt the owner: every later write of the item checks it, so a superseded attempt cannot write."""
         statement = f"""
-            UPDATE {self.app}.work_item
-            SET state = 'CLAIMED', run_id = %s, attempt = attempt + 1, stage_at = now()
-            WHERE job_run_id = %s AND state IN ('CLAIMED', 'RUNNING') AND NOT cancel_requested
-              AND run_id IS DISTINCT FROM %s
-            RETURNING id, ean, request_id"""
-        rows = self.run(lambda c: c.execute(statement, (run_id, job_run_id, run_id)).fetchall())
+            WITH picked AS (
+              SELECT id FROM {self.app}.work_item
+              WHERE job_run_id = %s AND state IN ('CLAIMED', 'RUNNING') AND NOT cancel_requested
+                AND run_id IS DISTINCT FROM %s
+                AND (stage_at IS NULL OR stage_at < now() - make_interval(secs => %s))
+              ORDER BY id
+              FOR UPDATE SKIP LOCKED
+            )
+            UPDATE {self.app}.work_item w
+            SET state = 'CLAIMED', run_id = %s, attempt = w.attempt + 1, stage_at = now()
+            FROM picked WHERE w.id = picked.id
+            RETURNING w.id, w.ean, w.request_id"""
+        params = (job_run_id, run_id, ADOPT_LEASE_SECONDS, run_id)
+        rows = self.run(lambda c: c.execute(statement, params).fetchall())
         return [Item(int(row[0]), str(row[1]), int(row[2])) for row in rows]
 
     def insert_claimed(
@@ -263,44 +279,48 @@ class RunStore:
 
     # -- progress -----------------------------------------------------------------------------------------------
 
-    def checkpoint(self, item_id: int, stage: str) -> bool:
+    def checkpoint(self, item_id: int, stage: str, *, run_id: str) -> bool:
         """Move the item to ``stage`` (and refresh ``stage_at``, the heartbeat). True when the app asked to cancel it,
-        or when it is no longer open: either way the caller must stop spending on this product."""
+        when it is no longer open, or when another attempt (``run_id``) adopted it: in every case the caller must stop
+        spending on this product."""
         if stage not in STAGES:
             raise ValueError(f"unknown stage {stage!r}; stages are {', '.join(STAGES)}")
         statement = (
             f"UPDATE {self.app}.work_item SET stage = %s, stage_at = now(), "
             "state = CASE WHEN state = 'CLAIMED' THEN 'RUNNING' ELSE state END "
-            "WHERE id = %s AND state IN ('CLAIMED', 'RUNNING') RETURNING cancel_requested"
+            "WHERE id = %s AND run_id = %s AND state IN ('CLAIMED', 'RUNNING') RETURNING cancel_requested"
         )
-        row = self.run(lambda c: c.execute(statement, (stage, item_id)).fetchone())
+        row = self.run(lambda c: c.execute(statement, (stage, item_id, run_id)).fetchone())
         return True if row is None else bool(row[0])
 
-    def record_usage(self, item_id: int, *, credits: float, tokens_in: int, tokens_out: int) -> None:
+    def record_usage(self, item_id: int, *, run_id: str, credits: float, tokens_in: int, tokens_out: int) -> None:
+        """The spend of the owning attempt (``run_id``); a superseded attempt's write matches no row."""
         statement = (
-            f"UPDATE {self.app}.work_item SET credits_actual = %s, tokens_in = %s, tokens_out = %s WHERE id = %s"
+            f"UPDATE {self.app}.work_item SET credits_actual = %s, tokens_in = %s, tokens_out = %s "
+            "WHERE id = %s AND run_id = %s"
         )
-        self.run(lambda c: c.execute(statement, (credits, tokens_in, tokens_out, item_id)))
+        self.run(lambda c: c.execute(statement, (credits, tokens_in, tokens_out, item_id, run_id)))
 
     def finish(
         self,
         item_id: int,
         state: str,
         *,
+        run_id: str,
         failure: Failure | None = None,
         credits_actual: float | None = None,
         tokens_in: int | None = None,
         tokens_out: int | None = None,
     ) -> None:
-        """End one open item. Credits already spent stay in ``credits_actual`` (a cancelled product keeps them). A
-        finished item is never rewritten."""
+        """End one open item of the owning attempt (``run_id``). Credits already spent stay in ``credits_actual`` (a
+        cancelled product keeps them). A finished item, or one another attempt adopted, is never rewritten."""
         if state not in FINAL_STATES:
             raise ValueError(f"unknown final state {state!r}; states are {', '.join(FINAL_STATES)}")
         statement = (
             f"UPDATE {self.app}.work_item SET state = %s, stage = CASE WHEN %s = 'SUCCEEDED' THEN 'DONE' ELSE stage END, "
             "stage_at = now(), finished_at = now(), credits_actual = COALESCE(%s, credits_actual), "
             "tokens_in = COALESCE(%s, tokens_in), tokens_out = COALESCE(%s, tokens_out), "
-            "error_code = %s, error_params = %s::jsonb WHERE id = %s AND state IN ('CLAIMED', 'RUNNING')"
+            "error_code = %s, error_params = %s::jsonb WHERE id = %s AND run_id = %s AND state IN ('CLAIMED', 'RUNNING')"
         )
         params = (
             state,
@@ -311,6 +331,7 @@ class RunStore:
             failure.code.code if failure else None,
             json.dumps(failure.params) if failure and failure.params else None,
             item_id,
+            run_id,
         )
         self.run(lambda c: c.execute(statement, params))
 
@@ -376,7 +397,7 @@ class RunTracker:
 
     def stage(self, ean: str, stage: str) -> None:
         item = self.items.get(ean)
-        if item is not None and self.store.checkpoint(item.id, stage):
+        if item is not None and self.store.checkpoint(item.id, stage, run_id=self.run_id):
             raise RunCancelled(f"cancel requested for {ean} before {stage}")
 
     def usage(self, ean: str, *, credits: float = 0, input_tokens: int = 0, output_tokens: int = 0) -> None:
@@ -384,7 +405,9 @@ class RunTracker:
         if item is None:
             return
         self._usage[ean] = {"credits": credits, "input_tokens": input_tokens, "output_tokens": output_tokens}
-        self.store.record_usage(item.id, credits=credits, tokens_in=input_tokens, tokens_out=output_tokens)
+        self.store.record_usage(
+            item.id, run_id=self.run_id, credits=credits, tokens_in=input_tokens, tokens_out=output_tokens
+        )
 
     def _finish(self, ean: str, state: str, failure: Failure | None) -> None:
         item = self.items.get(ean)
@@ -394,6 +417,7 @@ class RunTracker:
         self.store.finish(
             item.id,
             state,
+            run_id=self.run_id,
             failure=failure,
             credits_actual=spent.get("credits"),
             tokens_in=spent.get("input_tokens"),
