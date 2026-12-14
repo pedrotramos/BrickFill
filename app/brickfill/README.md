@@ -45,7 +45,10 @@ to deploy. The full walkthrough is in the [setup guide](../../docs/setup-guide.m
 | `serving_schema`                        | `LAKEBASE_SYNC_SCHEMA`                      | Postgres schema of the synced products table (`brickfill_serving`) |
 | `lakebase_app_schema`                   | `LAKEBASE_APP_SCHEMA`                       | Postgres schema the app owns (`brickfill_app`)                   |
 | `content_language`, `catalog_language`, `content_profile`, `market` | `CONTENT_LANGUAGE_DEFAULT`, `CATALOG_LANGUAGE_DEFAULT`, `CONTENT_PROFILE_DEFAULT`, `MARKET_DEFAULT` | Defaults shown in Settings until app-level settings are saved |
-| `settings_editors`                      | `SETTINGS_EDITORS`                          | E-mails allowed to change Settings; `none` = every app user      |
+| `app_admins`                            | `APP_ADMINS`                                | E-mails that become administrators (added at each start if not in the team yet); needed to edit rules in a new deployment |
+| `settings_editors`, `agent_instructions_editors` | `SETTINGS_EDITORS`, `AGENT_INSTRUCTIONS_EDITORS` | E-mails that become Rules editors (added at each start if not in the team yet); `none` = nobody, and nobody can edit rules until an administrator exists |
+| `timezone_id`                           | `TIMEZONE_ID`                               | Time zone of the app's "today" for the daily product limit (`UTC` by default) |
+| `images_job_id`                         | `IMAGES_JOB_ID`                             | Job id of the picture-uploads job; `none` = uploads off          |
 | `ui_default_language`                   | `UI_DEFAULT_LANGUAGE`                       | UI language when the browser's is not supported (`en`, `pt-BR`, `es`) |
 | `brand_customer_name`, `brand_customer_logo_url`, `brand_accent_color` | `BRAND_CUSTOMER_NAME`, `BRAND_CUSTOMER_LOGO_URL`, `BRAND_ACCENT_COLOR` | Optional co-branding ("BrickFill · for <customer>") |
 

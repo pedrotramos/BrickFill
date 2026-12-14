@@ -10,7 +10,7 @@ Everything that changes from one retailer to another is configuration, not code.
 | Language-specific vocabulary | Locale packs (`src/brickfill/content/locales/`) | Solution team |
 | Country-specific rules | Market packs (`src/brickfill/content/markets/`) | Solution team |
 | UI language, co-branding | App bundle variables | Whoever deploys the app |
-| Who may do what in the app | `app_admins`, `settings_editors`, `agent_instructions_editors` seed the team on the first start; the **Team** screen after that | Administrators |
+| Who may do what in the app | `app_admins`, `settings_editors`, `agent_instructions_editors` seed the team (they add people at each start and never change a member); the **Team** screen manages it | Administrators |
 | Daily product limits, monthly credit budget | **Team** screen | Administrators |
 | Guarded batch approval | Global setting `batch_enabled` and `BATCH_*` environment variables | Catalog lead / administrators |
 | Picture uploads in the app | App bundle variable `images_job_id` (job id of "BrickFill · Product images (uploads)"; `none` = uploads off; `grant_access` gives the app CAN_MANAGE_RUN on it) | Whoever deploys the app |
@@ -189,7 +189,7 @@ mention the warranty", "avoid the term X"), up to 4,000 characters:
 - each result records `instructions_version` (and `prompt_version`) in `product_enrichment`, and the instruction hash
   is part of the rules identity, so the prompt cache follows the version;
 - the same people who edit rules may edit them (the *Rules editor* and *Administrator* roles). `agent_instructions_editors`
-  only seeds the Rules editor role on the first start (`none` falls back to `settings_editors`).
+  only seeds the Rules editor role (`none` falls back to `settings_editors`).
 
 ## Bundle variables
 
@@ -204,9 +204,9 @@ optional values use `none` for "not set":
 | Variable | Env | Default | Effect |
 | --- | --- | --- | --- |
 | `content_language`, `catalog_language`, `content_profile`, `market` | `CONTENT_LANGUAGE_DEFAULT`, `CATALOG_LANGUAGE_DEFAULT`, `CONTENT_PROFILE_DEFAULT`, `MARKET_DEFAULT` | same as the platform bundle (`none` where the platform bundle is empty) | Seed the global settings on the app's first start; later changes are made on Settings |
-| `app_admins` | `APP_ADMINS` | `none` | E-mails that become administrators on the first start. Needed to edit rules in a new deployment |
-| `settings_editors` | `SETTINGS_EDITORS` | `none` | E-mails that become Rules editors on the first start (settings, category templates, attribute requirements) |
-| `agent_instructions_editors` | `AGENT_INSTRUCTIONS_EDITORS` | `none` | E-mails that become Rules editors on the first start (`none`: the `settings_editors` list) |
+| `app_admins` | `APP_ADMINS` | `none` | E-mails that become administrators (added at each start if not yet in the team). Needed to edit rules in a new deployment |
+| `settings_editors` | `SETTINGS_EDITORS` | `none` | E-mails that become Rules editors, added at each start if not yet in the team (settings, category templates, attribute requirements) |
+| `agent_instructions_editors` | `AGENT_INSTRUCTIONS_EDITORS` | `none` | E-mails that become Rules editors, added at each start if not yet in the team (`none`: the `settings_editors` list) |
 | `timezone_id` | `TIMEZONE_ID` | `UTC` | Time zone of the app's "today" (the daily product limit) and of the monthly credit budget |
 | `images_job_id` | `IMAGES_JOB_ID` | `none` | Job id of "BrickFill · Product images (uploads)"; `none` turns picture uploads off |
 | `category_templates_seed` | `CATEGORY_TEMPLATES_SEED` | `none` | JSON file in `config/` with templates inserted once at start (initial load) |
@@ -230,9 +230,9 @@ the reads that expose people or money (a missing role is `403 FORBIDDEN`).
 | Edit rules: settings, templates, requirements, instructions, criticality, image rules | | | ✓ | ✓ |
 | Manage the team, the limits and the budget, export the audit, cancel any request | | | | ✓ |
 
-- **First start.** `app_admins`, `settings_editors` and `agent_instructions_editors` create the team members (source
-  `ENV_SEED`) once; changing the variables later does not rewrite a team that already exists. Manage the team on the
-  **Team** screen afterwards.
+- **Seeding.** At every start, `app_admins`, `settings_editors` and `agent_instructions_editors` add the people they name
+  who are not in the team yet (source `ENV_SEED`). They never change or remove an existing member, so removing an
+  e-mail from a variable removes nobody. Manage the team on the **Team** screen.
 - **People not in the team** get the workspace *default roles*, reviewer and requester at first, so an upgrade does not
   lock reviewers out. An administrator can narrow them (even to none) for a closed team.
 - **Identity.** Every request must carry the e-mail Databricks Apps forwards (`X-Forwarded-Email`); it is lower-cased and an
@@ -301,7 +301,8 @@ Approving many products at once is off until a rules editor or administrator set
 included. The server picks the products that qualify (untouched since their result, no validation issue, evidence on every
 required attribute, every critical attribute verified by rule, no image problem, no blocker a single approval would
 raise), draws a sample for a person to judge, and releases the batch only when the sample has no more defects than allowed.
-Environment variables of the app tighten it; each is clamped to a safe range, so a typo never widens it:
+Environment variables of the app tighten it (not bundle variables: add them to `resources.apps.*.config.env` in
+`app/brickfill/databricks.yml`); each is clamped to a safe range, so a typo never widens it:
 
 | Env | Range | Default | Effect |
 | --- | --- | --- | --- |
@@ -330,7 +331,7 @@ The app sets a Content-Security-Policy, `X-Content-Type-Options: nosniff`, a ref
 every response; refuses writes from another site (a foreign `Origin` or `Sec-Fetch-Site: cross-site` gets
 `403 CROSS_ORIGIN_FORBIDDEN`); and limits each signed-in user per minute to 300 reads, 60 writes, 10 enrichment requests
 and 20 screenshot uploads (`429 RATE_LIMITED` with `Retry-After`). Two environment variables of the app (not bundle
-variables; set them in `app.yaml` only when needed) adjust this:
+variables; add them to `resources.apps.*.config.env` in `app/brickfill/databricks.yml` only when needed) adjust this:
 
 | Env | Default | Effect |
 | --- | --- | --- |
