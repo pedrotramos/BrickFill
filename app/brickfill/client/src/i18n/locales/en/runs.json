@@ -131,6 +131,7 @@
     "MODEL_INCOMPATIBLE": "The language model is not compatible with this run",
     "RUN_CANCELLED": "The run was cancelled",
     "JOB_FAILED": "The job stopped before it finished",
+    "JOB_ENDED_OPEN": "The job ended without finishing this product",
     "IMG_FETCH_BLOCKED": "An image could not be downloaded: the site blocked it",
     "IMG_FETCH_FAILED": "An image could not be downloaded",
     "IMG_TOO_LARGE": "An image was too large",

@@ -26,6 +26,7 @@ export const FAILURE_CODES: Readonly<Record<string, FailureInfo>> = {
   MODEL_INCOMPATIBLE: { scope: 'RUN', retryable: false, retryCredits: 0, action: 'NOTIFY_ADMIN' },
   RUN_CANCELLED: { scope: 'RUN', retryable: true, retryCredits: null, action: 'RETRY' },
   JOB_FAILED: { scope: 'RUN', retryable: true, retryCredits: null, action: 'RETRY' },
+  JOB_ENDED_OPEN: { scope: 'RUN', retryable: true, retryCredits: null, action: 'RETRY' },
   IMG_FETCH_BLOCKED: { scope: 'IMAGE', retryable: false, retryCredits: 0, action: 'NONE' },
   IMG_FETCH_FAILED: { scope: 'IMAGE', retryable: true, retryCredits: 0, action: 'RETRY' },
   IMG_TOO_LARGE: { scope: 'IMAGE', retryable: false, retryCredits: 0, action: 'NONE' },

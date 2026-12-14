@@ -854,6 +854,7 @@ What it costs and how to check it is in [docs/finops.md](finops.md). Suggested r
 | Slow run, logs with Firecrawl `429` | `firecrawl_concurrency` above the plan limit | Use the plan limit (2 on free); the job retries the 429 but waits every time |
 | `enrich` fails in seconds with the model's `BadRequestError`, no products written | The `model_endpoint` endpoint rejects the call format. The initial check stops the run before spending Firecrawl credits | Go back to the default `model_endpoint` or open a ticket with the error |
 | `AGENT_FAILURE`: `Model response was truncated` | The answer exceeded `max_output_tokens` (32,000) twice; the agent already asked once for a shorter answer | Reprocess the GTIN; if it repeats, open a ticket with the GTIN |
+| A run stays *in progress* in the app although its Jobs run ended | The task died after claiming the products and nothing closed them | Nothing to do: the app closes them within a minute as `JOB_ENDED_OPEN` (or `JOB_FAILED` for a failed run); then retry from the Runs screen. **Cancel** on such a run closes it at once |
 | The source contract job can't read the retailer's tables | The jobs SP lacks `SELECT` on `adapter_source_schema` | Step 1.3 |
 | The job can't read the secret | The secret is not in `secret_catalog`.`secret_schema`, has another name than `firecrawl_secret_key`, or the jobs SP lacks `READ SECRET` | Step 5 |
 | Many `SCREENSHOT_ONLY` | The page changes during capture (carousels, banners) | Human review on the screenshot, manual evidence or recapture (9.2) |

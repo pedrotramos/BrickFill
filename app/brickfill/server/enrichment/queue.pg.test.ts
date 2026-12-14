@@ -850,7 +850,7 @@ describe.skipIf(!enabled)('enrichment plan, queue API, dispatcher, reconciler an
         [E(23)]: 'SUCCEEDED',
         [E(24)]: 'QUEUED',
         [E(25)]: 'RUNNING',
-        [E(26)]: 'FAILED:JOB_FAILED',
+        [E(26)]: 'FAILED:JOB_ENDED_OPEN',
       });
       const ended = (await rows(`SELECT error_params FROM ${A}.work_item WHERE ean = $1`, [E(26)]))[0]!;
       expect(ended.error_params).toMatchObject({ jobRunId: 6003, jobResult: 'SUCCEEDED' });
@@ -866,7 +866,7 @@ describe.skipIf(!enabled)('enrichment plan, queue API, dispatcher, reconciler an
       await item(r, E(21), 'CLAIMED', { job_run_id: 6001, run_id: 'attempt-0', attempt: 1 });
       runner.runs.set(6001, run('SUCCEEDED'));
       await module_.reconciler.reconcile();
-      expect(await states(E(21))).toEqual({ [E(21)]: 'FAILED:JOB_FAILED' });
+      expect(await states(E(21))).toEqual({ [E(21)]: 'FAILED:JOB_ENDED_OPEN' });
       const request_ = (await rows(`SELECT state, finished_at FROM ${A}.enrichment_request WHERE id = $1`, [r]))[0]!;
       expect(request_).toMatchObject({ state: 'FAILED' });
       expect(request_.finished_at).not.toBeNull();

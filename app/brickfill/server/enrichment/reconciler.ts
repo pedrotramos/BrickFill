@@ -17,8 +17,8 @@ export interface ReconcilerDeps {
 }
 
 /**
- * Ends the items of a Jobs run that is over and left some open: FAILED(JOB_FAILED), or CANCELLED(RUN_CANCELLED) when
- * their cancellation had been asked for. `jobResult` (FAILED or SUCCEEDED) goes in the params: a run that succeeded yet
+ * Ends the items of a Jobs run that is over and left some open: FAILED(JOB_FAILED, or JOB_ENDED_OPEN when the run
+ * succeeded), or CANCELLED(RUN_CANCELLED) when their cancellation had been asked for. `jobResult` (FAILED or SUCCEEDED) goes in the params: a run that succeeded yet
  * left items open never finished them (its task died or found nothing to claim), and nothing else will close them.
  * Returns the final state of each item it closed.
  */
@@ -33,7 +33,8 @@ export async function closeJobRun(
   const closed = await client.query(
     `UPDATE ${schema}.work_item
      SET state = CASE WHEN cancel_requested THEN 'CANCELLED' ELSE 'FAILED' END,
-         error_code = CASE WHEN cancel_requested THEN 'RUN_CANCELLED' ELSE 'JOB_FAILED' END,
+         error_code = CASE WHEN cancel_requested THEN 'RUN_CANCELLED'
+                          WHEN $4::text = 'SUCCEEDED' THEN 'JOB_ENDED_OPEN' ELSE 'JOB_FAILED' END,
          error_params = COALESCE(error_params, '{}'::jsonb) ||
            jsonb_strip_nulls(jsonb_build_object('jobRunId', job_run_id, 'jobResult', $4::text, 'message', $3::text)),
          finished_at = $2::timestamptz, stage_at = $2::timestamptz
@@ -51,7 +52,7 @@ export async function closeJobRun(
 
 /**
  * Closes what the job could not (design 4.5), every minute and on one instance at a time:
- * - the open items of a Jobs run that is over, whatever its result, become FAILED(JOB_FAILED) (CANCELLED(RUN_CANCELLED)
+ * - the open items of a Jobs run that is over, whatever its result, become FAILED(JOB_FAILED, or JOB_ENDED_OPEN after a success) (CANCELLED(RUN_CANCELLED)
  *   when their cancellation had been asked for), so a crashed run, or a task that failed after claiming and a retry
  *   that found nothing, never leaves a product "enriching" for ever. A run that is still going is left to the job. A
  *   finished run cannot be racing the load: the load task closes its items before the run ends.

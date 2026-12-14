@@ -96,6 +96,14 @@
     "action": "RETRY"
   },
   {
+    "code": "JOB_ENDED_OPEN",
+    "scope": "RUN",
+    "severity": "ERROR",
+    "retryable": true,
+    "retryCredits": null,
+    "action": "RETRY"
+  },
+  {
     "code": "IMG_FETCH_BLOCKED",
     "scope": "IMAGE",
     "severity": "WARNING",

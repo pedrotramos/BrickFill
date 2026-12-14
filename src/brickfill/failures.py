@@ -55,6 +55,7 @@ class FailureCode(Enum):
     MODEL_INCOMPATIBLE = "MODEL_INCOMPATIBLE"
     RUN_CANCELLED = "RUN_CANCELLED"
     JOB_FAILED = "JOB_FAILED"
+    JOB_ENDED_OPEN = "JOB_ENDED_OPEN"
     # image scope (design 4.10); an image failure never fails the product's text enrichment
     IMG_FETCH_BLOCKED = "IMG_FETCH_BLOCKED"
     IMG_FETCH_FAILED = "IMG_FETCH_FAILED"
@@ -110,6 +111,8 @@ _TABLE: dict[str, tuple[Scope, str, bool, int | None, Action]] = {
     "MODEL_INCOMPATIBLE": (_R, "ERROR", False, 0, Action.NOTIFY_ADMIN),  # a check_model / check_search failure
     "RUN_CANCELLED": (_R, "INFO", True, None, Action.RETRY),
     "JOB_FAILED": (_R, "ERROR", True, None, Action.RETRY),  # unknown
+    # set by the app's reconciler: the Jobs run is over and the item was never closed by the job
+    "JOB_ENDED_OPEN": (_R, "ERROR", True, None, Action.RETRY),
     "IMG_FETCH_BLOCKED": (_I, "WARNING", False, 0, Action.NONE),  # the guard refused the address
     "IMG_FETCH_FAILED": (_I, "WARNING", True, 0, Action.RETRY),
     "IMG_TOO_LARGE": (_I, "WARNING", False, 0, Action.NONE),
