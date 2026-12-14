@@ -212,7 +212,7 @@ stay and are harmless to 0.4.1. Take a Lakebase branch or backup before the firs
 
 - **Enrichment from the app queues work** (item 9) and the daily batch records its items.
 - **Images are not required by default** (item 8).
-- **The Playwright job** may take up to 30 minutes (about 21 on the runner) and caches its Chromium build. Its specs run on
+- **The Playwright job** may take up to 30 minutes (15 to 21 on the runner) and caches its Chromium build. Its specs run on
   eight fixture servers instead of five, so no group of specs shares one person's read budget with another.
 - **Dependencies.** `@databricks/appkit` and `appkit-ui` 0.38.1 to 0.112.1, `react-router` 7.18.7, `typescript-eslint` 8.75.0,
   `orjson` 3.13.0, `pyasn1` 0.6.5 and the pending Python minor and patch updates; the npm and Python audits report no known

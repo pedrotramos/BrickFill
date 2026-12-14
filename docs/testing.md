@@ -58,10 +58,10 @@ reads against each new group, the tightest (`gallery`) still had about 140 of it
 of its own; specs use disjoint products (`e2e/support/fixture.ts`) so none depends on another's writes. A new spec takes
 a product no one else uses, or only reads.
 
-A full run (410 tests) takes about 13 minutes on a laptop and about 21 on the CI runner, the eight servers starting
-together being about 1.5 minutes of it (each may take up to 3 minutes before the run gives up). Eight resident dev
-servers make every spec somewhat slower than five did (about 10% on a laptop for a project whose specs did not move;
-more on the 4-core runner). The CI job's timeout is 30 minutes, and it caches Chromium by the e2e lock file.
+A full run (410 tests) takes about 13 minutes on a laptop and 15 to 21 on the CI runner (two runs: 15 and 21 minutes;
+the runner's speed varies), the eight servers starting together being about 1.5 minutes of it (each may take up to 3
+minutes before the run gives up). Eight resident dev servers make each spec a little slower than five did: about 10% on
+a laptop for a project whose specs did not move. The CI job's timeout is 30 minutes, and it caches Chromium by the e2e lock file.
 
 ## What is covered
 
