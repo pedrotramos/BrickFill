@@ -59,3 +59,21 @@ def test_the_app_readme_and_the_setup_guide_document_app_admins():
     for relative in ("app/brickfill/README.md", "docs/setup-guide.md", "docs/configuration.md"):
         text = (ROOT / relative).read_text()
         assert "app_admins" in text, f"{relative} does not mention app_admins"
+
+
+def test_no_tracked_file_names_a_personal_workspace_or_profile():
+    """The repository is public: the owner's workspace profile and project names stay out of every tracked text file."""
+    # The words are built from pieces so that this file does not contain them.
+    words = ("loj" + "inha", "fe-" + "vm-", "tio-" + "pedro")
+    offenders = []
+    for path in _tracked("*"):
+        if not path.is_file():
+            continue
+        try:
+            text = path.read_text()
+        except (UnicodeDecodeError, OSError):
+            continue  # a binary file (images, fonts)
+        for number, line in enumerate(text.splitlines(), start=1):
+            if any(word in line.lower() for word in words):
+                offenders.append(f"{path.relative_to(ROOT)}:{number}")
+    assert not offenders, "a personal workspace or profile name is in tracked files:\n" + "\n".join(offenders)

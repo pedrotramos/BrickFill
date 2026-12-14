@@ -23,8 +23,8 @@ The orchestrator or the human runs it once, against the dev workspace, with thei
 Databricks SDK with the named profile; it never reads or prints a token):
 
 ```bash
-databricks auth login --profile fe-vm-lojinha-do-tio-pedro   # only if the login expired
-uv run python scripts/probe_vision.py --profile fe-vm-lojinha-do-tio-pedro \
+databricks auth login --profile <your-profile>   # only if the login expired
+uv run python scripts/probe_vision.py --profile <your-profile> \
   --endpoint databricks-claude-sonnet-5-5 --output "$TMPDIR/probe-vision.json"
 ```
 
@@ -81,7 +81,7 @@ cost estimate (design §4.10 "Cost control") with the measured `tokens_per_image
 
 One block per endpoint probed.
 
-### `databricks-claude-sonnet-5-5` — `2026-12-14`, workspace `fe-vm-lojinha-do-tio-pedro` (dev), run by the orchestrator with the owner's authorization
+### `databricks-claude-sonnet-5-5` — `2026-12-14`, dev workspace, run by the orchestrator with the owner's authorization
 
 | Field (JSON path) | Value |
 |-------------------|-------|
