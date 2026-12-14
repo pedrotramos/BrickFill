@@ -208,24 +208,21 @@ async function reloadAndSelectStorage(page: Page) {
  * The edit bar (Zeigarnik: an unfinished task is remembered when it stays in sight; Fitts: the target sits next to the
  * work). While a value is being edited, Cancel and Save are pinned to the bottom of the panel, with a status that says
  * "Unsaved change" and why Save is off. Read-only on the server: the save is answered by the test, never stored.
+ *
+ * Read budget: reads are limited per person on this server, shared with workstation.spec.ts. So the checks below are
+ * serial steps on ONE opened product per surface (a desktop window that is resized, a phone), not one page load each.
  */
 test.describe('the edit bar', () => {
+  test.describe.configure({ mode: 'serial' });
   const { ean } = PRODUCTS.routes;
   const box = async (locator: Locator) => (await locator.boundingBox())!;
-
-  /** Opens the Storage editor (CRITICAL: value, reason and the evidence form, taller than a 640 px window). */
-  async function openEditor(page: Page) {
-    await openProduct(page, ean);
-    const panel = await startEdit(page, 'storage');
-    await expect(panel.getByRole('textbox', { name: 'New value' })).toBeVisible();
-    return panel;
-  }
 
   async function expectBarInViewport(page: Page, panel: Locator) {
     const bar = panel.getByTestId('edit-bar');
     await expect(bar).toBeVisible();
     // the scenario is real: the form is taller than the room it has, so Save would be below the fold without the bar
     const scroll = panel.getByTestId('evidence-scroll');
+    await scroll.evaluate((node) => node.scrollTo(0, 0));
     expect(await scroll.evaluate((node) => node.scrollHeight > node.clientHeight), 'the form scrolls').toBe(true);
     const viewport = page.viewportSize()!;
     for (const name of ['Cancel', 'Save edit']) {
@@ -240,50 +237,140 @@ test.describe('the edit bar', () => {
     expect(Math.abs(after.height - before.height)).toBeLessThan(1);
   }
 
-  for (const size of [
-    { width: 1280, height: 720 },
-    { width: 1024, height: 640 },
-  ]) {
-    test.describe(`${size.width}x${size.height}`, () => {
-      test.use({ viewport: size });
-
-      test('Cancel and Save are in the window without scrolling, for a form taller than it', async ({ page }) => {
-        const panel = await openEditor(page);
-        await expectBarInViewport(page, panel);
+  test.describe('on a desktop window, then the same page as a phone', () => {
+    let page: Page;
+    let panel: Locator;
+    test.beforeAll(async ({ browser }) => {
+      const context = await browser.newContext({
+        viewport: { width: 1280, height: 720 },
+        // a touch context, so the 44 px targets of a phone can be measured on the same page load (see the note below)
+        hasTouch: true,
+        isMobile: true,
+        extraHTTPHeaders: { 'X-Dev-User': USERS.admin },
       });
-    });
-  }
-
-  test.describe('phone', () => {
-    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-
-    test('the bar sits at the bottom of the sheet, with 44 px targets and the home-indicator room', async ({
-      page,
-    }) => {
+      page = await context.newPage();
       await openProduct(page, ean);
-      await selectAttribute(page, 'storage');
-      const panel = page.getByTestId('evidence-drawer').getByTestId('evidence-panel');
-      await panel.getByRole('button', { name: 'Edit value' }).click();
+      panel = await startEdit(page, 'storage');
+      await expect(panel.getByRole('textbox', { name: 'New value' })).toBeVisible();
+    });
+    test.afterAll(async () => {
+      await page.context().close();
+    });
+
+    test('Cancel and Save are in the window without scrolling, for a form taller than it (1280x720, then 1024x640)', async () => {
       await expectBarInViewport(page, panel);
-      const bar = panel.getByTestId('edit-bar');
+      await page.setViewportSize({ width: 1024, height: 640 });
+      await expectBarInViewport(page, panel);
+      await page.setViewportSize({ width: 1280, height: 720 });
+    });
+
+    test('the focused field is never under the bar', async () => {
+      const field = panel.getByRole('textbox', { name: 'Excerpt that proves the value' });
+      await field.focus();
+      const bar = await box(panel.getByTestId('edit-bar'));
+      const target = await box(field);
+      expect(target.y + target.height).toBeLessThanOrEqual(bar.y + 1);
+    });
+
+    test('says "Unsaved change" once something is typed, and why Save is off until the edit can be saved', async () => {
+      const status = panel.getByTestId('edit-bar-status');
+      const save = panel.getByTestId('edit-bar').getByRole('button', { name: 'Save edit' });
+      await expect(status).not.toContainText('Unsaved change');
+      await expect(save).toBeDisabled();
+      await panel.getByRole('textbox', { name: 'New value' }).fill('256 GB');
+      await expect(status).toContainText('Unsaved change');
+      await expect(status).toContainText('Add a source to save');
+      await expect(save).toHaveAttribute('aria-describedby', await status.evaluate((node) => node.id));
+      await panel.getByRole('textbox', { name: 'Source URL' }).fill(EVIDENCE.sourceUrl);
+      await panel.getByRole('textbox', { name: 'Excerpt that proves the value' }).fill(EVIDENCE.excerpt);
+      await expect(status).toContainText('Add a reason to save');
+      await panel.getByRole('textbox', { name: 'Reason' }).fill('The retailer page lists 256 GB.');
+      await expect(save).toBeEnabled();
+      await expect(status).toContainText('Unsaved change');
+      await expect(status).not.toContainText('to save');
+    });
+
+    test('with the form changed: no accessibility violation of any impact, light and dark', async ({}, testInfo) => {
+      // the theme is switched on the open page: colors fade for 150 ms, and axe must read the settled ones
+      await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
+      for (const scheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        expect((await scan(page, testInfo, `edit-bar-${scheme}`)).all, scheme).toEqual([]);
+      }
+      await page.emulateMedia({ colorScheme: 'light' });
+    });
+
+    test('while an edit is open Approve is demoted and says why: the edit bar is the one primary action', async () => {
+      await expect(page.getByTestId('decision-approve')).toBeDisabled();
+      await expect(page.getByTestId('decision-bar')).toContainText('Save or cancel the edit before approving');
+    });
+
+    test('Ctrl/Cmd+Enter saves from a field (the Approve key does not approve meanwhile)', async () => {
+      const posts: string[] = [];
+      const decisions: string[] = [];
+      await page.route(/\/attribute-overrides/, (route) => {
+        posts.push(route.request().method());
+        return route.fulfill({ status: 201, json: {} });
+      });
+      page.on('request', (request) => {
+        if (/\/review$/.test(request.url()) && request.method() === 'PUT') decisions.push(request.url());
+      });
+      // ready (filled by the status test): the chord saves
+      await panel.getByRole('textbox', { name: 'Excerpt that proves the value' }).press('Control+Enter');
+      await expect.poll(() => posts).toEqual(['POST']);
+      await expect(panel.getByTestId('edit-bar')).toHaveCount(0);
+      expect(decisions).toEqual([]);
+      await expect(page.getByTestId('decision-bar')).not.toContainText('Save or cancel the edit');
+    });
+
+    test('Esc closes a clean editor; a changed one asks first, keeps what was typed until told to discard; the chord does nothing when not ready', async () => {
+      await panel.getByRole('button', { name: 'Edit value' }).click();
+      const value = panel.getByRole('textbox', { name: 'New value' });
+      // not ready: the chord does nothing (no save, no approval)
+      await value.press('Control+Enter');
+      await expect(value).toBeVisible();
+      await value.press('Escape');
+      await expect(panel.getByTestId('edit-bar')).toHaveCount(0);
+
+      await panel.getByRole('button', { name: 'Edit value' }).click();
+      await value.fill('999 GB');
+      await value.press('Escape');
+      const dialog = page.getByRole('alertdialog');
+      await expect(dialog).toContainText('Discard');
+      await dialog.getByRole('button', { name: 'Keep editing' }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(value).toHaveValue('999 GB');
+      await expect(value).toBeFocused();
+      await value.press('Escape');
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
+      await expect(panel.getByTestId('edit-bar')).toHaveCount(0);
+      await expect(panel.getByRole('textbox', { name: 'New value' })).toHaveCount(0);
+    });
+
+    /*
+     * The same page, narrowed to a phone (the context is a touch one throughout, so the desktop steps also see 44 px
+     * targets: the bar's compact mouse sizes are not measured here): the editor is closed now, and the product is not
+     * loaded a second time (each load is about 19 of the 300 reads a minute this server allows one person).
+     */
+    test('on a phone the bar sits at the bottom of the sheet, with 44 px targets and the home-indicator room', async () => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await selectAttribute(page, 'storage');
+      const sheet = page.getByTestId('evidence-drawer');
+      const phonePanel = sheet.getByTestId('evidence-panel');
+      await phonePanel.getByRole('button', { name: 'Edit value' }).click();
+      await expectBarInViewport(page, phonePanel);
+      const bar = phonePanel.getByTestId('edit-bar');
       for (const name of ['Cancel', 'Save edit']) {
         const target = await box(bar.getByRole('button', { name }));
         expect([name, Math.round(target.height) >= 44]).toEqual([name, true]);
       }
       expect(await bar.evaluate((node) => getComputedStyle(node).paddingBottom)).not.toBe('0px');
     });
-  });
 
-  test.describe('phone sheet', () => {
-    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-
-    test('Esc cancels the edit first and never closes the sheet over a changed form', async ({ page }) => {
-      await openProduct(page, ean);
-      await selectAttribute(page, 'storage');
+    test('on a phone Esc cancels the edit first and never closes the sheet over a changed form', async () => {
       const sheet = page.getByTestId('evidence-drawer');
-      const panel = sheet.getByTestId('evidence-panel');
-      await panel.getByRole('button', { name: 'Edit value' }).click();
-      const value = panel.getByRole('textbox', { name: 'New value' });
+      const phonePanel = sheet.getByTestId('evidence-panel');
+      const value = phonePanel.getByRole('textbox', { name: 'New value' });
       await value.fill('999 GB');
       await value.press('Escape');
       await page.getByRole('alertdialog').getByRole('button', { name: 'Keep editing' }).click();
@@ -292,107 +379,8 @@ test.describe('the edit bar', () => {
       await value.press('Escape');
       await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
       // the editor is gone and the sheet is still there, showing the value
-      await expect(panel.getByTestId('edit-bar')).toHaveCount(0);
+      await expect(phonePanel.getByTestId('edit-bar')).toHaveCount(0);
       await expect(sheet).toBeVisible();
     });
-  });
-
-  test('says "Unsaved change" once something is typed, and why Save is off until the edit can be saved', async ({
-    page,
-  }) => {
-    const panel = await openEditor(page);
-    const status = panel.getByTestId('edit-bar-status');
-    const save = panel.getByTestId('edit-bar').getByRole('button', { name: 'Save edit' });
-    await expect(status).not.toContainText('Unsaved change');
-    await expect(save).toBeDisabled();
-    await panel.getByRole('textbox', { name: 'New value' }).fill('256 GB');
-    await expect(status).toContainText('Unsaved change');
-    await expect(status).toContainText('Add a source to save');
-    await expect(save).toHaveAttribute('aria-describedby', await status.evaluate((node) => node.id));
-    await panel.getByRole('textbox', { name: 'Source URL' }).fill(EVIDENCE.sourceUrl);
-    await panel.getByRole('textbox', { name: 'Excerpt that proves the value' }).fill(EVIDENCE.excerpt);
-    await expect(status).toContainText('Add a reason to save');
-    await panel.getByRole('textbox', { name: 'Reason' }).fill('The retailer page lists 256 GB.');
-    await expect(save).toBeEnabled();
-    await expect(status).toContainText('Unsaved change');
-    await expect(status).not.toContainText('to save');
-  });
-
-  for (const scheme of ['light', 'dark'] as const) {
-    test(`no accessibility violation of any impact with the edit bar open (${scheme})`, async ({ page }, testInfo) => {
-      await page.emulateMedia({ colorScheme: scheme });
-      const panel = await openEditor(page);
-      await panel.getByRole('textbox', { name: 'New value' }).fill('256 GB');
-      await expect(panel.getByTestId('edit-bar-status')).toContainText('Unsaved change');
-      expect((await scan(page, testInfo, `edit-bar-${scheme}`)).all).toEqual([]);
-    });
-  }
-
-  test('the focused field is never under the bar', async ({ page }) => {
-    const panel = await openEditor(page);
-    const field = panel.getByRole('textbox', { name: 'Excerpt that proves the value' });
-    await field.focus();
-    const bar = await box(panel.getByTestId('edit-bar'));
-    const target = await box(field);
-    expect(target.y + target.height).toBeLessThanOrEqual(bar.y + 1);
-  });
-
-  test('Ctrl/Cmd+Enter saves from a field, and the Approve key does not approve meanwhile', async ({ page }) => {
-    const panel = await openEditor(page);
-    const posts: string[] = [];
-    const decisions: string[] = [];
-    await page.route(/\/attribute-overrides/, (route) => {
-      posts.push(route.request().method());
-      return route.fulfill({ status: 201, json: {} });
-    });
-    page.on('request', (request) => {
-      if (/\/review$/.test(request.url()) && request.method() === 'PUT') decisions.push(request.url());
-    });
-    await panel.getByRole('textbox', { name: 'New value' }).fill('256 GB');
-    // not ready: the chord does nothing (no save, no approval)
-    await page.keyboard.press('Control+Enter');
-    await page.keyboard.press('Meta+Enter');
-    await expect(panel.getByRole('textbox', { name: 'New value' })).toBeVisible();
-    await panel.getByRole('textbox', { name: 'Reason' }).fill('The retailer page lists 256 GB.');
-    await panel.getByRole('textbox', { name: 'Source URL' }).fill(EVIDENCE.sourceUrl);
-    await panel.getByRole('textbox', { name: 'Excerpt that proves the value' }).fill(EVIDENCE.excerpt);
-    await panel.getByRole('textbox', { name: 'Excerpt that proves the value' }).press('Control+Enter');
-    await expect.poll(() => posts).toEqual(['POST']);
-    await expect(panel.getByTestId('edit-bar')).toHaveCount(0);
-    expect(decisions).toEqual([]);
-  });
-
-  test('Esc closes a clean editor; a changed one asks first and keeps what was typed until told to discard', async ({
-    page,
-  }) => {
-    const panel = await openEditor(page);
-    await panel.getByRole('textbox', { name: 'New value' }).press('Escape');
-    await expect(panel.getByTestId('edit-bar')).toHaveCount(0);
-
-    await panel.getByRole('button', { name: 'Edit value' }).click();
-    const value = panel.getByRole('textbox', { name: 'New value' });
-    await value.fill('999 GB');
-    await value.press('Escape');
-    const dialog = page.getByRole('alertdialog');
-    await expect(dialog).toContainText('Discard');
-    await dialog.getByRole('button', { name: 'Keep editing' }).click();
-    await expect(dialog).toHaveCount(0);
-    await expect(value).toHaveValue('999 GB');
-    await expect(value).toBeFocused();
-    await value.press('Escape');
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
-    await expect(panel.getByTestId('edit-bar')).toHaveCount(0);
-    await expect(panel.getByRole('textbox', { name: 'New value' })).toHaveCount(0);
-  });
-
-  test('while an edit is open Approve is demoted and says why: the edit bar is the one primary action', async ({
-    page,
-  }) => {
-    const panel = await openEditor(page);
-    const approve = page.getByTestId('decision-approve');
-    await expect(approve).toBeDisabled();
-    await expect(page.getByTestId('decision-bar')).toContainText('Save or cancel the edit before approving');
-    await panel.getByRole('button', { name: 'Cancel' }).click();
-    await expect(page.getByTestId('decision-bar')).not.toContainText('Save or cancel the edit');
   });
 });

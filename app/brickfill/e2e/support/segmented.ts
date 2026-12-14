@@ -82,3 +82,63 @@ export async function expectArrowKeys(page: Page, options: Locator) {
   await page.keyboard.press('ArrowLeft');
   await expect(first).toBeFocused();
 }
+
+/**
+ * The lowest text contrast inside the selected option, nested text (a count in a smaller span) included, against the
+ * option's own painted fill, in the current theme. axe reported the count of a selected Catalog chip at 4.46:1; this
+ * measures every text-bearing element so a nested color cannot slip under 4.5 again.
+ */
+export async function selectedTextContrast(group: Locator): Promise<{ min: number; worst: string }> {
+  // colors fade in 150 ms: measure the settled ones, not a frame of the fade
+  await group.page().addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
+  return group.evaluate((root) => {
+    type Rgba = [number, number, number, number];
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext('2d', { willReadFrequently: true })!;
+    const parse = (css: string): Rgba => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = css;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+      return [r!, g!, b!, a! / 255];
+    };
+    const over = (top: Rgba, under: Rgba): Rgba => [
+      top[0] * top[3] + under[0] * (1 - top[3]),
+      top[1] * top[3] + under[1] * (1 - top[3]),
+      top[2] * top[3] + under[2] * (1 - top[3]),
+      1,
+    ];
+    const lum = ([r, g, b]: Rgba) => {
+      const [x, y, z] = [r, g, b].map((v) => {
+        const c = v / 255;
+        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+      }) as [number, number, number];
+      return 0.2126 * x + 0.7152 * y + 0.0722 * z;
+    };
+    const ratio = (a: Rgba, b: Rgba) => {
+      const [hi, lo] = [lum(a), lum(b)].sort((m, n) => n - m) as [number, number];
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    const chain: Element[] = [];
+    for (let node: Element | null = root; node; node = node.parentElement) chain.unshift(node);
+    const surface = chain.reduce<Rgba>(
+      (under, node) => over(parse(getComputedStyle(node).backgroundColor), under),
+      [255, 255, 255, 1]
+    );
+    const selected = root.querySelector<HTMLElement>('[data-state=on]')!;
+    const fill = over(parse(getComputedStyle(selected).backgroundColor), surface);
+    let min = Infinity;
+    let worst = '';
+    for (const node of [selected, ...selected.querySelectorAll<HTMLElement>('*')]) {
+      const own = [...node.childNodes].some((child) => child.nodeType === 3 && child.textContent?.trim());
+      if (!own) continue;
+      const value = ratio(over(parse(getComputedStyle(node).color), fill), fill);
+      if (value < min) {
+        min = value;
+        worst = node.textContent?.trim() ?? '';
+      }
+    }
+    return { min, worst };
+  });
+}

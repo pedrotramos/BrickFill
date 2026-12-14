@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { USERS } from '../support/fixture';
 import { waitForScreen } from '../support/review';
-import { expectSegmented } from '../support/segmented';
+import { expectSegmented, selectedTextContrast } from '../support/segmented';
 
 /**
  * The catalog view is its URL (ui-spec §4.3): the tab, the chip, the search and the order are in the query string, so
@@ -157,4 +157,12 @@ test('the "Needs review" chips are one segmented control: joined, one selected',
   const options = group.locator('[data-slot=toggle-group-item]');
   await expect(options.first()).toBeVisible();
   await expectSegmented(group, options);
+  // the selected chip's text, its count included, reads at 4.5:1 on the selected fill (light and dark)
+  await options.nth(1).click();
+  await expect(options.nth(1)).toHaveAttribute('data-state', 'on');
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    const { min, worst } = await selectedTextContrast(group);
+    expect(min, `${scheme}: "${worst}"`).toBeGreaterThanOrEqual(4.5);
+  }
 });
