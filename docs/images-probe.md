@@ -39,6 +39,9 @@ by its shape), the HTTP status when known, a category (`error_category`) and a
 fixed message for that category; the exception's own text is never printed or written (it can echo request headers or
 the base64 image body). As a second line of defense, everything printed is scrubbed of header/key/token patterns
 (quoted dict forms included), `data:...;base64,` URIs and long base64-like runs, startup and `--output` errors included.
+Describing an error never raises: if reading the class name, status or text of an exception fails in any way (even a
+hostile object behind them), the probe prints the fixed `Exception: the error could not be described` instead of a
+traceback.
 
 Only two failures are findings: a 4xx naming image input as unsupported on the image call (`NO_VISION`), and a 4xx
 naming `response_format` as unsupported on the structured call (`TOLERANT`). Any other failed call, on any of the five

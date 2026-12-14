@@ -633,3 +633,82 @@ def test_no_run_ever_makes_more_than_five_calls() -> None:
         client = StubClient(handler)
         probe.run_probe(client, ENDPOINT)
         assert len(client.calls) <= 5
+
+
+# --- QA round 4: hostile objects behind the class name, status and text ---------------------------------------------
+
+
+def _hostile_class(name: Any) -> type[Exception]:
+    class HostileMeta(type):
+        def __getattribute__(cls, attribute: str) -> Any:
+            if attribute == "__name__":
+                return name
+            return super().__getattribute__(attribute)
+
+    class Hostile(Exception, metaclass=HostileMeta):
+        pass
+
+    return Hostile
+
+
+class _RaisingStr(str):
+    def __hash__(self) -> int:
+        raise RuntimeError(f"Authorization: Bearer {SECRET}")
+
+    def __eq__(self, other: object) -> bool:
+        raise RuntimeError(f"Authorization: Bearer {SECRET}")
+
+
+def test_a_str_subclass_name_is_refused_without_running_its_methods() -> None:
+    hostile = _hostile_class(_RaisingStr("AuthenticationError"))("x")
+    assert probe._safe_name(hostile) == "Exception"
+    assert probe._error(hostile).startswith("Exception")
+
+
+def test_a_hostile_name_on_a_request_time_error_is_recorded_safely(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    hostile = _hostile_class(_RaisingStr("RateLimitError"))
+
+    def handler(kwargs: dict[str, Any], seen: list[dict[str, Any]]) -> Any:
+        if len(seen) == 3:
+            raise hostile("429 slow down")
+        return default_handler(kwargs, seen)
+
+    output = tmp_path / "probe.json"
+    assert probe.main(["--profile", "p", "--output", str(output)], lambda _: StubClient(handler)) == 2
+    captured = capsys.readouterr()
+    combined = captured.out + captured.err + output.read_text()
+    assert SECRET not in combined and "Authorization" not in combined and "Traceback" not in captured.err
+    assert json.loads(output.read_text())["structured_with_images"]["error_type"] == "Exception"
+
+
+def test_an_int_subclass_status_is_ignored_without_running_its_comparisons() -> None:
+    class RaisingInt(int):
+        def __le__(self, other: object) -> bool:
+            raise RuntimeError(SECRET)
+
+        __ge__ = __lt__ = __gt__ = __le__
+
+    error = StatusError(400, "x")
+    error.status_code = RaisingInt(400)
+    assert probe._status(error) is None
+    assert SECRET not in probe._error(error)
+
+
+def test_a_str_subclass_returned_by_str_is_not_classified() -> None:
+    class Sneaky(Exception):
+        def __str__(self) -> str:
+            return _RaisingStr("400 image_url is not supported")
+
+    assert probe._text(Sneaky()) == ""
+    assert probe._category(Sneaky()) == "UNKNOWN"
+
+
+def test_error_never_raises_and_falls_back_to_a_fixed_message(monkeypatch: pytest.MonkeyPatch) -> None:
+    def explode(exc: BaseException) -> int | None:
+        raise RuntimeError(SECRET)
+
+    monkeypatch.setattr(probe, "_status", explode)
+    assert probe._error(ValueError("x")) == probe.UNDESCRIBABLE_ERROR
+    assert probe._category(ValueError("x")) == "UNKNOWN"

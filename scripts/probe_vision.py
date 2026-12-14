@@ -200,12 +200,19 @@ KNOWN_EXCEPTION_NAMES = frozenset(
 
 
 def _safe_name(exc: BaseException) -> str:
-    """The exception's class name if it is in ``KNOWN_EXCEPTION_NAMES``, else ``Exception``."""
+    """The exception's class name if it is in ``KNOWN_EXCEPTION_NAMES``, else ``Exception``. Never raises.
+
+    Only an exact ``str`` is looked up: a ``str`` subclass (which a metaclass can return as ``__name__``) could run its
+    own ``__hash__``/``__eq__`` during the membership test, so it is refused before it is touched. The read and the
+    lookup share one guard.
+    """
     try:
         name = type(exc).__name__
+        if type(name) is str and name in KNOWN_EXCEPTION_NAMES:
+            return name
     except Exception:  # noqa: BLE001 - a hostile class may raise anywhere
         return "Exception"
-    return name if isinstance(name, str) and name in KNOWN_EXCEPTION_NAMES else "Exception"
+    return "Exception"
 
 
 def _safe(read: Callable[[], Any], default: Any = None) -> Any:
@@ -217,8 +224,9 @@ def _safe(read: Callable[[], Any], default: Any = None) -> Any:
 
 
 def _text(exc: BaseException) -> str:
+    """The exception's text for classification only (never printed); an exact ``str`` or nothing."""
     text = _safe(lambda: str(exc), "")
-    return text if isinstance(text, str) else ""
+    return text if type(text) is str else ""
 
 
 def _status(exc: BaseException) -> int | None:
@@ -228,15 +236,22 @@ def _status(exc: BaseException) -> int | None:
         _safe(lambda: getattr(getattr(exc, "response", None), "status_code", None)),
     )
     for value in candidates:
-        if isinstance(value, int) and not isinstance(value, bool) and 100 <= value <= 599:
+        # exact int only: a subclass could run its own comparisons; bool is not a status
+        if type(value) is int and 100 <= value <= 599:
             return value
     found = re.match(r"\s*(?:error code:\s*)?([1-5]\d\d)\b", _text(exc), re.IGNORECASE)
     return int(found.group(1)) if found else None
 
 
 def _category(exc: BaseException) -> str:
-    """Classifies a failed call from its type, status and text; the text is read here and never printed."""
-    status, text, kind = _status(exc), _text(exc), _safe_name(exc)
+    """Classifies a failed call from its type, status and text (never printed); ``UNKNOWN`` if that fails."""
+    try:
+        return _classify(_status(exc), _text(exc), _safe_name(exc))
+    except Exception:  # noqa: BLE001 - classification of a hostile exception never escapes
+        return "UNKNOWN"
+
+
+def _classify(status: int | None, text: str, kind: str) -> str:
     if status is None and "badrequest" in kind.casefold():
         status = 400
     if status in (401, 403) or (status is None and _AUTH.search(text)):
@@ -257,10 +272,19 @@ def _category(exc: BaseException) -> str:
     return "UNKNOWN"
 
 
+UNDESCRIBABLE_ERROR = "Exception: the error could not be described"
+
+
 def _error(exc: BaseException) -> str:
-    """Allowlist: the safe class name, the HTTP status when known and a fixed message, never the exception's text."""
-    status = _status(exc)
-    return _safe_name(exc) + (f" (HTTP {status})" if status else "") + f": {ERROR_MESSAGES[_category(exc)]}"
+    """Allowlist: the safe class name, the HTTP status when known and a fixed message, never the exception's text.
+
+    Never raises: if describing the error fails in any way, the result is the fixed ``UNDESCRIBABLE_ERROR``.
+    """
+    try:
+        status = _status(exc)
+        return _safe_name(exc) + (f" (HTTP {status})" if status else "") + f": {ERROR_MESSAGES[_category(exc)]}"
+    except Exception:  # noqa: BLE001
+        return UNDESCRIBABLE_ERROR
 
 
 def _field(value: Any, path: str) -> int | None:
@@ -483,7 +507,11 @@ def main(argv: Sequence[str] | None = None, client_factory: Callable[[str], Any]
     try:
         results = run_probe(client_factory(args.profile), args.endpoint)
     except Exception as exc:  # noqa: BLE001 - e.g. an expired login: fixed message, no traceback (it may hold headers)
-        print(redact(f"Probe failed before any result: {_error(exc)}"), file=sys.stderr)
+        try:
+            message = redact(f"Probe failed before any result: {_error(exc)}")
+        except Exception:  # noqa: BLE001 - describing the failure must never fall through to a traceback
+            message = "Probe failed before any result: " + UNDESCRIBABLE_ERROR
+        print(message, file=sys.stderr)
         return 2
     text = redact(json.dumps(results, indent=2, sort_keys=True))
     print(redact(_summary(results)))
@@ -492,8 +520,7 @@ def main(argv: Sequence[str] | None = None, client_factory: Callable[[str], Any]
         try:
             args.output.write_text(text + "\n", encoding="utf-8")
         except OSError as exc:  # a directory, a missing parent, no permission: the results are on stdout already
-            message = f"Could not write --output ({_safe_name(exc)}); the results above were not saved"
-            print(redact(message), file=sys.stderr)
+            print(f"Could not write --output ({_safe_name(exc)}); the results above were not saved", file=sys.stderr)
             return 2
     return EXIT_CODES[results["decision"]]
 
