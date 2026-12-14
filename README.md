@@ -112,7 +112,7 @@ uv sync && uv run ruff check . && uv run ruff format --check . && uv run pytest
 cd app/brickfill && npm ci && npm run typecheck && npm run lint && npm run format && npm test && npm run build
 ```
 
-The browser and accessibility suite (Playwright and axe, about 10 minutes on a laptop) needs a local Postgres and no
+The browser and accessibility suite (Playwright and axe, about 13 minutes on a laptop) needs a local Postgres and no
 workspace; see [Testing](docs/testing.md).
 
 [CONTRIBUTING.md](CONTRIBUTING.md) has the project rules, the files to regenerate after common changes and how
