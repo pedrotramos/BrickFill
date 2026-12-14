@@ -103,6 +103,14 @@ drawn anywhere (`--chart-3` is 1.9:1 on a card and would fail); `contrast-table.
 has a pair here. To rewrite the table after a token change:
 `UPDATE_UI_DOC=1 npx vitest run client/src/contrast-table.test.ts` (from `app/brickfill`).
 
+**Checkbox, radio and switch** are measured in the browser, not only from tokens: `e2e/specs/surfaces.spec.ts` ("the
+shared form controls") reads the computed colors of the real controls in unchecked, checked, indeterminate, hover, focus
+and disabled, in light and dark, and fails when the mark is under 4.5:1 against its fill (3:1 for the thumb of a switch
+that is off) or the edge is under 3:1 against what is behind it. axe does not see this: a dark tick on a dark fill passes
+it. A disabled control is not half-transparent (that would drop its edge under 3:1): it is drawn quiet with `--muted`,
+a dashed `--input` edge and a `--muted-foreground` mark. The table rows named "Checkbox, radio and switch", "Radio dot"
+and "Disabled" are the token pairs behind it.
+
 <!-- contrast-table:start -->
 
 | Use | Foreground | Background | Min | Light | Dark |
@@ -143,6 +151,12 @@ has a pair here. To rewrite the table after a token change:
 | Destructive button label (AppKit: white on destructive, 60% over the dialog in dark) | `--destructive-foreground` | `--destructive` | 4.5:1 | 5.34:1 | 5.18:1 |
 | Field outline on the page | `--input` | `--background` | 3:1 | 3.47:1 | 4.24:1 |
 | Field outline on an inset panel | `--input` | `--muted` | 3:1 | 3.24:1 | 3.52:1 |
+| Checkbox, radio and switch edge on a card | `--input` | `--card` | 3:1 | 3.47:1 | 3.79:1 |
+| Checkbox, radio and switch edge on a popover or dialog | `--input` | `--popover` | 3:1 | 3.47:1 | 3.52:1 |
+| Radio dot on a card | `--primary` | `--card` | 4.5:1 | 5.08:1 | 5.27:1 |
+| Radio dot on a popover or dialog | `--primary` | `--popover` | 4.5:1 | 5.08:1 | 4.89:1 |
+| Disabled checkbox or radio: mark on its quiet fill | `--muted-foreground` | `--muted` | 4.5:1 | 4.65:1 | 5.83:1 |
+| Disabled switch: thumb on its track | `--background` | `--muted-foreground` | 4.5:1 | 4.99:1 | 7.04:1 |
 | Focus ring on the page | `--ring` | `--background` | 3:1 | 5.08:1 | 5.90:1 |
 | Focus ring on a card | `--ring` | `--card` | 3:1 | 5.08:1 | 5.27:1 |
 | Focus ring on the sidebar | `--sidebar-ring` | `--sidebar` | 3:1 | 4.74:1 | 5.57:1 |
