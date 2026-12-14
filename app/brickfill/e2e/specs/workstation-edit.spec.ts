@@ -290,7 +290,8 @@ test.describe('the edit bar', () => {
       await expect(status).not.toContainText('to save');
     });
 
-    test('with the form changed: no accessibility violation of any impact, light and dark', async ({}, testInfo) => {
+    test('with the form changed: no accessibility violation of any impact, light and dark', async () => {
+      const testInfo = test.info();
       // the theme is switched on the open page: colors fade for 150 ms, and axe must read the settled ones
       await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
       for (const scheme of ['light', 'dark'] as const) {
