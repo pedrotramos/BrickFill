@@ -9,7 +9,9 @@ partial unique index, the budget, the event log. Nothing here calls Firecrawl or
 from __future__ import annotations
 
 import sys
+import threading
 import types
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -502,6 +504,65 @@ def test_the_cap_of_a_retry_counts_the_adopted_items(db):
     )
     assert len(tracker.items) == 1
     assert work(connection, schemas, queued)["state"] == "QUEUED"  # the cap was already used by the adopted item
+
+
+def test_two_overlapping_attempts_never_both_adopt_the_same_item(db):
+    connection, schemas = db
+    rid = request(connection, schemas)
+    _claimed_by_an_earlier_attempt(connection, schemas, rid)
+    barrier = threading.Barrier(2)
+    connections = [pg_support.connect(), pg_support.connect()]
+    try:
+
+        def attempt(index: int) -> list[Item]:
+            store = make_store(connections[index], schemas)
+            barrier.wait()
+            return store.adopt(job_run_id=900, run_id=f"attempt-{index + 1}")
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(attempt, range(2)))
+    finally:
+        for other in connections:
+            other.close()
+    assert sorted(len(items) for items in results) == [0, 1]
+
+
+def test_an_attempt_does_not_adopt_an_item_whose_owner_moved_it_within_the_lease(db):
+    connection, schemas = db
+    rid = request(connection, schemas)
+    item_id, _ = _claimed_by_an_earlier_attempt(connection, schemas, rid)
+    connection.execute(f'UPDATE "{schemas.app}".work_item SET stage_at = now() WHERE id = %s', (item_id,))
+    assert make_store(connection, schemas).adopt(job_run_id=900, run_id="attempt-1") == []
+    connection.execute(
+        f"UPDATE \"{schemas.app}\".work_item SET stage_at = now() - interval '10 minutes' WHERE id = %s", (item_id,)
+    )
+    assert [entry.id for entry in make_store(connection, schemas).adopt(job_run_id=900, run_id="attempt-1")] == [
+        item_id
+    ]
+
+
+def test_a_superseded_attempt_can_no_longer_write_the_item(db):
+    connection, schemas = db
+    rid = request(connection, schemas)
+    item_id, ean = _claimed_by_an_earlier_attempt(connection, schemas, rid)
+    store = make_store(connection, schemas)
+    old = RunTracker(store, {ean: Item(item_id, ean, rid)}, "attempt-0", 900)
+    assert [entry.id for entry in store.adopt(job_run_id=900, run_id="attempt-1")] == [item_id]
+    with pytest.raises(RunCancelled):  # the old attempt is told to stop spending on the product
+        old.stage(ean, "WRITE")
+    old.usage(ean, credits=5, input_tokens=10, output_tokens=2)
+    old.failed(ean, RuntimeError("late failure of the old attempt"))
+    row = work(connection, schemas, item_id)
+    assert (row["state"], row["stage"], row["credits_actual"], row["error_code"], row["run_id"]) == (
+        "CLAIMED",
+        None,
+        None,
+        None,
+        "attempt-1",
+    )
+    new = RunTracker(store, {ean: Item(item_id, ean, rid)}, "attempt-1", 900)
+    new.stage(ean, "SEARCH")  # the owner still writes
+    assert work(connection, schemas, item_id)["stage"] == "SEARCH"
 
 
 def test_a_first_attempt_still_claims_the_queue_and_adopts_nothing(db):

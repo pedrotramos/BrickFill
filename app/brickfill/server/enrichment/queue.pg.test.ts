@@ -50,8 +50,11 @@ class FakeRunner implements JobRunner {
   activeRuns: number[] = [];
   runs = new Map<number, EnrichmentRun>();
   failRun = new Set<number>();
+  /** Every Jobs API call, in order: `start`, `run:<id>` (the read-only getRun), `active`, `cancel:<id>`. */
+  calls: string[] = [];
   next = 7000;
   async start(jobId: number, parameters: Record<string, string>) {
+    this.calls.push('start');
     if (this.failStart) throw this.failStart;
     this.started.push({ jobId, parameters });
     const id = this.next++;
@@ -59,15 +62,18 @@ class FakeRunner implements JobRunner {
     return id;
   }
   async run(runId: number) {
+    this.calls.push(`run:${runId}`);
     if (this.failRun.has(runId)) throw new Error('Jobs API down');
     const known = this.runs.get(runId);
     if (!known) throw new Error(`no run ${runId}`);
     return known;
   }
   async active() {
+    this.calls.push('active');
     return this.activeRuns;
   }
   async cancel(runId: number) {
+    this.calls.push(`cancel:${runId}`);
     this.cancelled.push(runId);
   }
 }
@@ -1110,7 +1116,7 @@ describe.skipIf(!enabled)('enrichment plan, queue API, dispatcher, reconciler an
     });
 
     it.each(['SUCCEEDED', 'FAILED'] as const)(
-      'cancel: a run whose Jobs run already ended (%s) is closed at once, without calling the Jobs API',
+      'cancel: a run whose Jobs run already ended (%s) is closed at once; it only reads the run (getRun), never the cancel endpoint',
       async (ended) => {
         const r = await request('rui@x.com');
         await item(r, E(21), 'CLAIMED', { job_run_id: 6001, reserved_credits: 8 });
@@ -1122,7 +1128,8 @@ describe.skipIf(!enabled)('enrichment plan, queue API, dispatcher, reconciler an
           [E(21)]: 'CANCELLED:RUN_CANCELLED',
           [E(22)]: 'CANCELLED:RUN_CANCELLED',
         });
-        expect(runner.cancelled).toEqual([]); // nothing live to stop
+        // the read-only getRun is how the app knows the run is over; nothing live to stop, so no cancel call
+        expect(runner.calls).toEqual(['run:6001']);
         const detail = await callWith('get', '/api/runs/:id', { id: String(r) }, RUI);
         expect(detail.body).toMatchObject({ state: 'CANCELLED' });
       }
