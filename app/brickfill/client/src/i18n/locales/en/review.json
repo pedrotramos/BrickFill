@@ -76,7 +76,8 @@
     "skip": "Skip",
     "skipHint": "Move this product to the end of your queue. Nothing changes on it.",
     "reject": "Reject",
-    "approve": "Approve"
+    "approve": "Approve",
+    "editing": "Save or cancel the edit before approving."
   },
   "blockers": {
     "NO_CONTENT": "The enrichment has no content to approve",

@@ -1,7 +1,7 @@
 import { useEffect, useState, type Ref } from 'react';
 import { Link } from 'react-router';
 import { Button, Kbd } from '@databricks/appkit-ui/react';
-import { ArrowRight, CircleCheck, CircleX, ListChecks, SkipForward, TriangleAlert, Undo2 } from 'lucide-react';
+import { ArrowRight, CircleCheck, CircleX, ListChecks, Pencil, SkipForward, TriangleAlert, Undo2 } from 'lucide-react';
 import { useTranslation } from '../../i18n/react';
 import { UNDO_SECONDS, undoSecondsLeft, type BlockerView, type GateReason, type RejectDraft } from '../../lib/decision';
 import { detectPlatform } from '../../lib/shortcuts';
@@ -132,6 +132,7 @@ export function DecisionBar({
   onUndo,
   approveRef,
   decidedNotice,
+  editing = false,
 }: {
   blockers: BlockerView[];
   blockerText: (blocker: BlockerView) => string;
@@ -158,6 +159,12 @@ export function DecisionBar({
   approveRef?: Ref<HTMLButtonElement>;
   /** Someone else decided this product meanwhile: say so, offer Next, and edit nothing. */
   decidedNotice?: { text: string; hasNext: boolean };
+  /**
+   * A value is being edited: its Cancel / Save bar is the one primary action, so Approve is demoted (outline, off, with
+   * the reason in the status) instead of hidden, which would move the bar. Approving now would also leave the unsaved
+   * edit out of what is approved.
+   */
+  editing?: boolean;
 }) {
   const { t } = useTranslation();
   const mac = detectPlatform() === 'mac';
@@ -201,10 +208,15 @@ export function DecisionBar({
       aria-label={t('review:decision.region')}
     >
       <div
-        className={`min-w-0 flex-1 basis-72 ${blocked || gate.reason || error ? '' : 'hidden sm:block'}`}
+        className={`min-w-0 flex-1 basis-72 ${blocked || gate.reason || error || editing ? '' : 'hidden sm:block'}`}
         id={statusId}
       >
-        {blocked ? (
+        {editing ? (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="decision-editing">
+            <Pencil aria-hidden className="h-4 w-4 shrink-0" />
+            {t('review:decision.editing')}
+          </p>
+        ) : blocked ? (
           <div
             className="flex items-start gap-2.5 rounded-md bg-warning-soft px-3 py-2 text-sm text-warning"
             data-testid="decision-blockers"
@@ -284,11 +296,16 @@ export function DecisionBar({
           aria-keyshortcuts={mac ? 'Meta+Enter' : 'Control+Enter'}
           className="touch-min min-w-0 flex-1 sm:min-w-36 sm:flex-none"
           data-testid="decision-approve"
-          disabled={gate.disabled}
+          disabled={gate.disabled || editing}
+          variant={editing ? 'outline' : 'default'}
           onClick={onApprove}
         >
           {busy === 'approve' ? t('common:actions.saving') : t('review:decision.approve')}
-          <Kbd className="ml-2 hidden bg-transparent text-primary-foreground ring-1 ring-inset ring-primary-foreground/40 sm:inline-flex">
+          <Kbd
+            className={`ml-2 hidden bg-transparent ring-1 ring-inset sm:inline-flex ${
+              editing ? 'text-muted-foreground ring-border' : 'text-primary-foreground ring-primary-foreground/40'
+            }`}
+          >
             {mac ? '⌘↵' : 'Ctrl ↵'}
           </Kbd>
         </Button>

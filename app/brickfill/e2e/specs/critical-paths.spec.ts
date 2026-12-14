@@ -26,8 +26,8 @@ test.describe('a CRITICAL value', () => {
     const panel = await startEdit(page, 'storage');
     await expect(panel.locator('[data-criticality=CRITICAL]')).toBeVisible();
     // the value and the reason alone are not enough: the button stays off and says what is missing
-    // the editor's last button: its label says what is missing until the edit can be saved
-    const save = panel.locator('[data-criticality]').getByRole('button').last();
+    // the pinned bar's Save: off, with the reason in the bar's status, until the edit can be saved
+    const save = panel.getByTestId('edit-save');
     await panel.getByRole('textbox', { name: 'New value' }).fill('256 GB');
     await panel.getByRole('textbox', { name: 'Reason' }).fill('The retailer page lists 256 GB.');
     await expect(save).toBeDisabled();
@@ -35,7 +35,7 @@ test.describe('a CRITICAL value', () => {
     await expect(save).toBeDisabled();
     await panel.getByRole('textbox', { name: 'Excerpt that proves the value' }).fill(EVIDENCE.excerpt);
     await expect(save).toBeEnabled();
-    await expect(save).toHaveText('Save edit');
+    await expect(save).toContainText('Save edit');
 
     const saved = page.waitForResponse(
       (response) => response.url().includes('/attribute-overrides') && response.request().method() === 'POST'

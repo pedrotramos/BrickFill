@@ -13,6 +13,9 @@ versions the canonical data contract separately.
   lists). Help, hints and `docs/ui.md` follow; no other key changed.
 - The Audit actor filter and the Catalog "Needs review" stage chips are one joined segmented control (shared border, one
   selected option, 44 px options on touch, fits 390 px) instead of separate buttons with gaps.
+- Editing a value keeps **Cancel and Save pinned at the bottom of the panel** (side pane, drawer and phone sheet), with
+  "Unsaved change" and the reason Save is off. Ctrl/Cmd+Enter saves, Esc cancels (a changed form asks first), and
+  Approve is demoted while an edit is open. Previously the buttons were below the fold of a tall form.
 
 ### Fixed
 

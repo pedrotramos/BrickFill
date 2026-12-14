@@ -61,7 +61,8 @@ Keys are not translated. `Mod` is ⌘ on macOS and Ctrl elsewhere.
 | Everywhere | `G` then `O` `R` `C` `U` `L` `A` | Go to Overview, Review, Catalog, Runs, Rules, Audit |
 | Lists | `/` · `J` `K` · `Enter` | Search · previous, next · open (`J` is previous, `K` is next) |
 | Workstation, values | `J` `K` · `A` · `E` · `R` · `C` | Previous, next value (`J` up, `K` down) · accept · edit · clear (asks why) · compare with the published version |
-| Workstation, product | `I` `V` · `[` `]` · `Mod Enter` · `Shift R` | Images, Content · previous, next product · approve · reject |
+| Workstation, product | `I` `V` · `[` `]` · `Mod Enter` · `Shift R` | Images, Content · previous, next product · approve (saves the edit instead while one is open) · reject |
+| Editing a value | `Mod Enter` · `Esc` | Save (when it can be saved) · cancel; a changed form asks before it is discarded |
 | Workstation, list | `↑` `↓` | Move between values (focus follows) |
 | Images | `Space` · `P` · `Alt ←` `Alt →` · `X` · `O` · `A` | Pick · make cover · earlier, later · reject · original · confirm the set |
 | Guarded batch | `A` · `R` | Sample item passes · has a defect |
@@ -164,6 +165,40 @@ and "Disabled" are the token pairs behind it.
 | Published tag fill against the page | `--state-published-bg` | `--background` | 3:1 | 5.18:1 | 10.17:1 |
 
 <!-- contrast-table:end -->
+
+## The edit bar
+
+While a value is being edited (and only then) **Cancel and Save are pinned to the bottom of the evidence panel**: the
+side pane, the bottom sheet of a phone (with the home-indicator inset) and the drawer all hold it. The form above
+scrolls; the bar does not, so the confirmation is in the window however tall the form is (a Critical value has the
+value, the reason and the whole evidence form) and the person remembers to finish. `EvidencePanel` renders an empty slot
+below its scrolling body only while an edit is open, and `ValueEditor` (which owns the typed state) draws the bar into
+it, so the form's state and its bar never separate and the bar comes after the form in the focus order.
+
+- **Status** (`role=status`, polite): "Unsaved change" with a dot (not color alone) once anything differs from the
+  published value, and, while Save is off, the reason in words ("Add a source to save", "Add a reason to save", "Fix the
+  checks to save"). Save keeps one label and points to the status with `aria-describedby`, so it is never a silently
+  disabled button.
+- **Keys:** `Mod Enter` saves from any field or button of the editor when it can be saved; when it cannot, nothing
+  happens (it never reaches the Approve key while the editor is open). `Esc` closes an untouched editor; a changed one
+  opens "Discard this edit?" with "Keep editing" focused first, and Keep gives focus back to the field it left.
+  The Cancel button is the explicit, labelled way out and closes at once, as before. The bottom sheet does not close by
+  Esc, swipe or a tap outside while an edit is open, so none of them can lose the edit.
+- **Never covers the field:** the bar is a layout row under the scrolling body, not an overlay, so a focused control is
+  always scrolled into the body above it (WCAG 2.4.11); the body also has a `scroll-py` margin. While an edit is open the
+  panel's header takes less height.
+- **Approve is demoted, not hidden:** with the edit bar on screen the decision bar shows "Save or cancel the edit before
+  approving", Approve is outline and off, Skip and Reject keep working. Hiding the bar would move the page when an edit
+  opens; leaving Approve primary would put two primary buttons side by side, and an approval then would leave the unsaved
+  edit out of what is approved.
+- **Targets and motion:** 44 px on coarse pointers, no animation (so nothing to turn off for reduced motion), no layout
+  shift: the bar appears in the same commit as the form it belongs to.
+- **Laws of UX:** Zeigarnik (an unfinished task is remembered when it stays in sight), Fitts (the target sits next to the
+  work and is large on touch), Hick and Doherty are not harmed (two actions, no delay added; the confirmation question
+  appears only when something would be lost).
+
+`e2e/specs/workstation-edit.spec.ts` ("the edit bar") checks the bar is in the window at 1280x720, 1024x640 and 390x844
+for a form taller than the window, the status, the keys, the demoted Approve and that the focused field is above the bar.
 
 ## Segmented control
 

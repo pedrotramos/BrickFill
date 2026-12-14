@@ -76,7 +76,8 @@
     "skip": "Pular",
     "skipHint": "Leva este produto para o fim da sua fila. Nada muda nele.",
     "reject": "Rejeitar",
-    "approve": "Aprovar"
+    "approve": "Aprovar",
+    "editing": "Salve ou cancele a edição antes de aprovar."
   },
   "blockers": {
     "NO_CONTENT": "O enriquecimento não tem conteúdo para aprovar",

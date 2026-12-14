@@ -39,7 +39,8 @@ export function EvidenceDrawer({
   const returnFocus = useReturnFocus(shown);
   // autoFocus: vaul leaves focus on the opener by default, so Tab would walk the rows hidden behind the sheet
   return (
-    <Drawer autoFocus open={shown} onOpenChange={onOpenChange}>
+    // while an edit is open the sheet does not close by Esc, swipe or tap outside: Cancel (with its confirmation) does
+    <Drawer autoFocus dismissible={!editing} open={shown} onOpenChange={onOpenChange}>
       <DrawerContent className="h-[85dvh] max-h-[85dvh]" data-testid="evidence-drawer" onCloseAutoFocus={returnFocus}>
         <DrawerHeader className="sr-only p-0">
           {/* the dialog's label only: the panel carries the attribute's one h2 (a second heading would be read twice) */}

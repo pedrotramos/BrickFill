@@ -139,6 +139,8 @@ function PanelBody({
   const [evidenceError, setEvidenceError] = useState<string | null>(null);
   const [restoreOpen, setRestoreOpen] = useState(false);
   const [restoreError, setRestoreError] = useState<string | null>(null);
+  /** The pinned footer the editor draws its Cancel / Save bar into (only while an edit is open). */
+  const [barSlot, setBarSlot] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
     onEditingChange?.(editing);
@@ -211,7 +213,7 @@ function PanelBody({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="evidence-panel">
-      <div className="space-y-3 border-b border-l-2 border-l-primary p-6">
+      <div className={`space-y-3 border-b border-l-2 border-l-primary px-6 ${editing && onSaveEdit ? 'py-3' : 'py-6'}`}>
         {header}
         <h2 className="text-xl leading-7 font-semibold break-words">{attribute.name}</h2>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -230,7 +232,7 @@ function PanelBody({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 scroll-py-4 overflow-y-auto" data-testid="evidence-scroll">
         <div className="space-y-8 p-6">
           {attribute.issues.length ? (
             <ul aria-label={t('product:audit.checks')} className="divide-y rounded-lg border">
@@ -375,7 +377,9 @@ function PanelBody({
             {editing && onSaveEdit ? (
               <ValueEditor
                 criticality={criticality}
+                barSlot={barSlot}
                 initialValue={keptEdit?.value ?? attribute.effectiveValue ?? attribute.aiValue ?? ''}
+                pristineValue={attribute.effectiveValue ?? attribute.aiValue ?? ''}
                 initialReason={keptEdit?.reason}
                 editorialWithoutEvidence={editorialWithoutEvidence}
                 justificationOnly={justificationOnly}
@@ -650,6 +654,8 @@ function PanelBody({
           ) : null}
         </div>
       </div>
+      {/* the edit's Cancel / Save, outside the scrolling body so they stay in sight; empty (zero height) until an edit opens */}
+      {editing && onSaveEdit ? <div className="shrink-0" ref={setBarSlot} /> : null}
     </div>
   );
 }

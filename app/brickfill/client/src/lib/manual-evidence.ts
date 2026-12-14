@@ -51,7 +51,7 @@ export interface EditRequirement {
 
 const MIN_REASON = 3;
 const MIN_JUSTIFICATION = 10;
-const draftStarted = (draft: ManualEvidenceDraft) =>
+export const draftStarted = (draft: ManualEvidenceDraft) =>
   Boolean(draft.file || draft.sourceUrl.trim() || draft.excerpt.trim());
 
 /**
