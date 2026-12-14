@@ -9,114 +9,157 @@ versions the canonical data contract separately.
 
 ## [1.0.0] - 2026-12-13
 
-BrickFill 1.0 turns the review app into a workstation for a team and adds product images. Read **Breaking changes and
-migration** below before upgrading an existing deployment: two of them (rules editing, the destination table) need an
-action, the rest are additive.
+BrickFill 1.0 turns the review app into a workstation for a team and adds product images. It is **not** a drop-in
+upgrade. Read **Breaking changes and migration** below before upgrading an existing deployment:
+
+- **Needs action, or people and integrations stop working:** rules editing is closed until an administrator exists (1, 2);
+  every write needs a role (3); the destination table gains columns (4); an adapter that ships `product_images.sql` is
+  rejected (5); clients of the enrichment API must call the plan first (9); API clients can now get `429` (12).
+- **Needs a deployment step:** the new Volume and the images job (6, 7), and the app applies database migrations when it
+  starts (11).
+- **Changes a default, no action needed unless you want the old behavior:** images are not required (8); guarded batch
+  approval is off (10).
 
 ### Breaking changes and migration
 
-Rolling back is possible for every item: deploy the 0.4.1 app and bundles again. The database changes are expand-only
-(tables, columns and indexes are added, nothing is dropped or renamed), so 0.4.1 ignores them. Where an item needs more
-than that, it says so.
+**Rolling back.** What a switch can undo is said in each item. The safe path for everything else is to deploy the 0.4.1 app
+and platform bundles again: the database changes are expand-only (tables, columns, indexes and triggers are added, nothing is
+dropped or renamed), and 0.4.1 ignores them. Three things do **not** go back by redeploying: the columns added to the
+destination table (4), the published images Volume and its files (6), and the migration records and audit rows (11); they
+stay and are harmless to 0.4.1. Take a Lakebase branch or backup before the first start of 1.0 if your policy asks for one.
 
 1. **Rules editing is closed until an administrator exists** (fail closed, finding S3).
-   - *Who:* every deployment. Before, an empty `settings_editors` meant every app user could change Settings, templates,
-     required attributes and the agent instructions.
-   - *What to do:* set the new bundle variable `app_admins` (comma-separated e-mails) before the first start of 1.0. Set
-     `settings_editors` and `agent_instructions_editors` as before if you want Rules editors who are not administrators.
-     On the first start these variables seed the team (`team_member`, source `ENV_SEED`); afterwards manage the team on
-     the **Team** screen. With neither an administrator nor a Rules editor, the Rules screens are read-only and say how to
-     fix it. People who are not in the team keep the default roles (reviewer and requester), so nobody is locked out of
-     reviewing by the upgrade.
-   - *Rollback:* 0.4.1 reads `settings_editors` again and ignores the team.
-2. **`settings_editors` and `agent_instructions_editors` mean "Rules editors", not "everyone when empty".**
-   - *Who:* deployments that relied on the empty value. The variable now only seeds the Rules editor role on the first
-     start; changing it later does not change an existing team.
-   - *What to do:* review the team after the first start (**Team** screen, administrators only).
-   - *Rollback:* as item 1.
-3. **Roles and capabilities on every write.** Four roles (reviewer, requester, rules editor, administrator) decide who
-   may review, request enrichment, edit rules, manage the team, the daily limits, the monthly credit budget and export
-   the audit. Every non-read route and the reads that expose people or money check the capability on the server; an
-   API client that wrote with any signed-in identity now needs one of those roles (403 `FORBIDDEN`). A user with no
-   team row gets the workspace default roles (reviewer and requester), which an administrator can empty.
-   - *What to do:* list the integrations that call the app's API and give their users a role.
-4. **Destination columns and publish contract v2.** The publish job adds four columns to the approved-products table:
-   `images_json`, `image_count`, `primary_image_path` and `images_version`, and stamps the table with the property
-   `brickfill.publish_contract_version = 2`. It adds them with `ALTER TABLE` to an existing destination on its first run.
-   - *Who:* every consumer of the destination table (the retailer's integration). Existing columns keep their meaning.
-     Products without images publish with `image_count = 0`.
-   - *What to do:* let the consumer ignore the new columns, or read them (`images_json` is an ordered array with the
-     published path, hash, size, format, source and rights of each image). Grant the consumer `READ VOLUME` on
+   - *Who is affected:* every deployment. In 0.4.1 an empty `settings_editors` let every app user change Settings,
+     category templates, required attributes and the agent instructions.
+   - *Action:* set the new app-bundle variable `app_admins` (comma-separated e-mails) before you deploy 1.0, and deploy the
+     app. Set `settings_editors` and `agent_instructions_editors` as before if you want Rules editors who are not
+     administrators. At every start these variables add the people they name who are not in the team yet (`team_member`,
+     source `ENV_SEED`); they never change or remove a member. With neither an administrator nor a Rules editor the Rules
+     screens are read-only and say how to fix it. After that, manage the team on the **Team** screen.
+   - *Rollback:* a switch exists for the editors, not for the rule: add the person to `app_admins` or `settings_editors`
+     and redeploy, or give them a role on the **Team** screen (takes effect within 15 seconds). Deploying 0.4.1 reopens
+     editing to every user when its `settings_editors` is `none`.
+2. **`settings_editors` and `agent_instructions_editors` now mean "Rules editors", not "everyone when empty".**
+   - *Who is affected:* deployments that relied on the empty value, and anyone who removes an e-mail from a variable
+     expecting that to take the person's right away.
+   - *Action:* review the team after the first start (**Team** screen, administrators only). To take a right away, change
+     the member's roles there; removing the e-mail from the variable changes nobody.
+   - *Rollback:* none needed; 0.4.1 reads `settings_editors` again and ignores the team.
+3. **Roles and capabilities on every write.** Four roles (reviewer, requester, rules editor, administrator) decide who may
+   review and approve, request enrichment, edit rules, manage the team, the daily limits and the monthly credit budget, and
+   export the audit. The server checks the capability on every non-read route and on the reads that expose people or money.
+   - *Who is affected:* integrations, scripts and people that wrote through the app's API with any signed-in identity: they
+     now need a role (`403 FORBIDDEN`; `401` without an identity; `503 AUTHZ_UNAVAILABLE` when roles cannot be read, which
+     fails closed).
+   - *Action:* list who calls the API and give those users a role on the **Team** screen. A person not in the team gets the
+     workspace *default roles*, reviewer and requester, so reviewing and requesting keep working after the upgrade; an
+     administrator can narrow the default roles, even to none, for a closed team.
+   - *Rollback:* narrowing or widening roles is reversible at any time in the app; there is no switch that turns the checks
+     off. Deploy 0.4.1 to return to "any signed-in user may write".
+4. **Destination columns and publish contract v2.** The **Publish approved** job adds four columns to the approved-products
+   table with `ALTER TABLE` on its first run: `images_json`, `image_count`, `primary_image_path` and `images_version`, and
+   stamps the table property `brickfill.publish_contract_version = 2`. Existing columns keep their meaning; a product
+   without images publishes `image_count = 0`.
+   - *Who is affected:* every consumer of the destination table (the retailer's integration), and any `SELECT *` or fixed
+     schema on it. The table's owner needs `ALTER` for the job's principal, which it has when the job created the table.
+   - *Action:* let the consumer ignore the new columns or read them (`images_json` is an ordered array with the published
+     path, hash, size, format, source and rights of each image). Give the consumer `READ VOLUME` on
      `brickfill_published_images`, never on the evidence Volume.
-   - *Rollback:* the columns stay in the table and 0.4.1 does not write them (they hold the last values). Dropping them is
-     a manual decision of the table's owner.
-5. **Contract v2 and the optional view `v_product_signals`.** `CONTRACT_VERSION` is now `2`. The view is optional: an
-   adapter without `product_signals.sql` works as before and the catalog is simply not ordered by impact. An adapter
-   that wants impact ordering adds one row per product with `visits_30d`, `units_30d`, `revenue_30d`, `margin_30d` and
-   `signal_date` (`adapters/_template/product_signals.sql`). An adapter that still ships `product_images.sql` fails with an
-   explicit error: `v_product_images` is not part of contract v2.
-   - *What to do:* nothing, unless you want impact ordering. Run the **Source contract** job after upgrading.
-   - *Rollback:* the view and the `enrichment.product_signal` copy are ignored by 0.4.1.
-6. **A new Unity Catalog Volume, `brickfill_published_images`**, created by the platform bundle (`prevent_destroy`). It
+   - *Rollback:* **not reversible by redeploying.** The columns stay in the table and the 0.4.1 job keeps working on it (it
+     names its columns, so the new ones keep their values and are `NULL` for new rows). Dropping them is a decision of
+     the table's owner.
+5. **Contract v2 and the optional view `v_product_signals`.** `CONTRACT_VERSION` is now `2`; the Source contract job stamps
+   the views with it. The new view is optional: an adapter without `product_signals.sql` works as before and the catalog is
+   simply not ordered by impact. `v_product_images` is **not** part of contract v2.
+   - *Who is affected:* adapter authors. An adapter that still ships `product_images.sql` fails with an explicit error
+     (`v_product_images is not part of contract v2`). Adapters that want impact ordering add `product_signals.sql`
+     (one row per product with `visits_30d`, `units_30d`, `revenue_30d`, `margin_30d` and `signal_date`; start from
+     `adapters/_template/product_signals.sql`).
+   - *Action:* delete `product_images.sql` from your adapter; add `product_signals.sql` only if you want impact ordering;
+     run the **Source contract** job after upgrading. A view the adapter no longer defines is dropped by that job.
+   - *Rollback:* reversible: remove `product_signals.sql` and rerun the job. Redeploying 0.4.1 and rerunning its Source
+     contract job restamps the views with contract version 1; the `enrichment.product_signal` table stays and is unused.
+6. **A new Unity Catalog Volume, `brickfill_published_images`**, created by the platform bundle with `prevent_destroy`. It
    holds the images of approved products, content-named and never deleted.
-   - *Who:* whoever deploys the platform bundle (the principal needs `CREATE VOLUME` on the schema, as for the evidence
-     Volumes).
-   - *Rollback:* the CLI refuses a deploy that would destroy the Volume. Keep `resources/published_images.volume.yml` when
-     rolling the bundle back, or remove the Volume by hand once its files are no longer needed.
-7. **A new images job and a new task.** `BrickFill · Product images (uploads)` normalizes pictures that reviewers upload; its
-   id goes in the app-bundle variable `images_job_id` (`none` = uploads off), and `grant_access` gives the app
-   `CAN_MANAGE_RUN` on it. The enrichment job gains an `images` task between `enrich` and `load_lakebase`, and
-   `load_lakebase` now has `run_if: AT_LEAST_ONE_SUCCESS`, so a failure of the images task never keeps the text of a
+   - *Who is affected:* whoever deploys the platform bundle: the deploying principal needs `CREATE VOLUME` on the schema, as
+     for the evidence Volumes. Consumers need `READ VOLUME` on it (item 4).
+   - *Action:* deploy the platform bundle; grant the consumer.
+   - *Rollback:* **not reversible by redeploying.** Deploying a 0.4.1 bundle would remove the Volume from the plan, and the
+     CLI refuses because of `prevent_destroy`. Keep `resources/published_images.volume.yml` in the bundle, or drop the
+     Volume by hand once nothing reads its files.
+7. **A new images job and a new task in the enrichment job.** `BrickFill · Product images (uploads)` normalizes pictures
+   that reviewers upload. The enrichment job gains an `images` task between `enrich` and `load_lakebase`, and
+   `load_lakebase` now runs with `run_if: AT_LEAST_ONE_SUCCESS`, so a failure of the images task never keeps the text of a
    product from the app. The task spends model tokens (one vision call per product) and no Firecrawl credits. New job
    parameters: `collect_images` (default `true`) and `images_model_endpoint` (default: the enrichment model).
-   - *Who:* every deployment of the platform bundle.
-   - *What to do:* deploy the platform bundle, deploy the app bundle with `--var images_job_id=<id>` (`databricks bundle
-     summary -t <target>`), run `scripts/grant_app_access.py`. To keep image costs at zero, run the job with
-     `collect_images=false`.
-   - *Rollback:* the 0.4.1 enrichment job has no images task and spends nothing on images.
-8. **Images are not required by default** (`images_required` is off). Switch it on per category on the Rules screen to block
-   the approval of a product without images. `IMAGES_REQUIRE_RIGHTS_CLEARED` is gone from the app: the rule
-   `images_require_rights_cleared` per category (off by default) blocks approval until rights are *cleared*. The publish
-   job has its own parameter of the same name (default `false`) that holds back images whose rights are not cleared;
-   set both if you need the guarantee end to end. Legal decides; see `docs/images.md`.
+   - *Who is affected:* every deployment of the platform bundle; the model endpoint should accept images:
+     if it cannot, the task still downloads, measures and normalizes every picture but marks it `IMG_VISION_FAILED`, so
+     reviewers pick images by hand (the check runs before any paid scoring call).
+   - *Action:* deploy the platform bundle; read the images job's id (`databricks bundle summary -t <target>`); deploy the app
+     bundle with `--var images_job_id=<id>`; run `bundle run grant_access`. Uploads stay off while `images_job_id` is `none`.
+   - *Rollback:* reversible by configuration: set `images_job_id` to `none` (uploads off), run the job with
+     `collect_images=false` (no image tokens, the task ends at once). Redeploying
+     the 0.4.1 bundle removes the job and the task; images already stored stay in the app.
+8. **Images are not required by default.** In 0.4.1 the default profile had `images.required: true`, so a product without
+   images got the error `NO_IMAGE_CANDIDATE`; in 1.0 the default is `false`, and the rule `images_required` is set per
+   category on the Rules screen. `IMAGES_REQUIRE_RIGHTS_CLEARED` (never in a release) is replaced by the rule
+   `images_require_rights_cleared` per category, which blocks approval until usage rights are *cleared*; the **Publish
+   approved** job has its own parameter of the same name (default `false`) that holds back images that are not cleared.
+   - *Who is affected:* deployments whose approval relied on the old default to catch products without images, and anyone
+     who needs rights cleared before images publish.
+   - *Action:* switch `images_required` on for the categories that need it (and `images_require_rights_cleared`; set the
+     publish job's parameter too if you need the guarantee end to end). Custom profiles that set `images.required` keep it.
+   - *Rollback:* fully reversible, they are settings: change the rule on the Rules screen at any time; the next approval
+     applies it.
 9. **Enrichment from the app is a plan, then a confirmation.** The app asks for a plan first (`POST /api/enrichment/plan`:
-   what runs, what reopens an approval, what is skipped and why, the estimated credits and tokens, the limits left) and the
-   request carries that plan (`POST /api/enrichment/requests` with `planId`, `idempotencyKey` and `collectImages`). A
-   request no longer starts a run by itself: it queues work items, and a dispatcher in the app (every 30 s) starts the
-   one queue run of the enrichment job (`source=queue`); a reconciler (every 60 s) closes runs that died. The daily
-   batch and the `ean` list record their own items, so **Runs** shows all of them.
-   - *Who:* API clients that posted the 0.4 request body (a list of GTINs), and operators who paused the app to stop
-     spending.
-   - *What to do:* call the plan first. To pause spending, set `enrichment_dispatch=off`: requests are accepted and stay
-     queued. New app-bundle variables: `enrichment_dispatch`, `enrichment_concurrency` (only used for the minutes
-     estimate), `enrichment_stale_after_minutes` (default 45) and `timezone_id` (the app's "today" for the daily limit).
-   - *Rollback:* items still queued are not started by 0.4.1; cancel them first on **Runs**.
-10. **Guarded batch approval is off in every workspace until an administrator switches it on.** Approving many products
-    after a person judged a server-drawn sample is the only code path that approves a list. It needs `batch_enabled` in the
-    global settings; while that is off every batch route answers `403 BATCH_DISABLED`, administrators included. Once it is
-    on, reviewers and administrators may use it. Thresholds come from environment variables of the
+   what runs, what reopens an approval, what is skipped and why, the estimated credits and minutes, the limits left); the
+   request carries it (`POST /api/enrichment/requests` with `planId`, `idempotencyKey` and `collectImages`). A request no
+   longer starts a run by itself: it queues work items, a dispatcher in the app (every 30 seconds) starts the one queue run
+   of the enrichment job (`source=queue`), and a reconciler (every 60 seconds) closes runs that died. The daily batch and the
+   `ean` list record their own items, so **Runs** shows all of them.
+   - *Who is affected:* API clients that posted the 0.4 body (`{ "eans": [...] }`): they now get `400 INVALID_PLAN`; a plan
+     that expired (10 minutes) or is outdated gets `409 PLAN_STALE`. Also operators who relied on the run starting at once.
+   - *Action:* call the plan first, then confirm with its `planId`. New app-bundle variables: `enrichment_dispatch`,
+     `enrichment_concurrency` (only used for the minutes estimate), `enrichment_stale_after_minutes` (default 45) and
+     `timezone_id` (the app's "today" for the daily limit).
+   - *Rollback:* pausing is a switch: `enrichment_dispatch=off` keeps accepting requests and starts none (they wait as
+     `QUEUED`). Redeploying 0.4.1 does not start queued items: cancel them first on **Runs**.
+10. **Guarded batch approval exists and is off in every workspace.** It is the only code path that approves a list of
+    products, after a person judged a server-drawn sample. It needs the global setting `batch_enabled`; while that is off
+    every batch route answers `403 BATCH_DISABLED`, administrators included. Thresholds are environment variables of the
     app, each clamped to a safe range (a typo never widens the guard): `BATCH_SAMPLE_RATE` (0.05 to 0.10, default 0.10),
-    `BATCH_MAX_DEFECTS` (0 to 25, default 0), `BATCH_MAX_SIZE` (1 to 200, default 200) and
-    `BATCH_MIN_IMAGE_CONSISTENCY` (0 to 100, default 80; stored with each batch but not applied: a batch never takes a
-    product the single approval would block).
-    - *What to do:* nothing to keep today's behaviour.
-    - *Rollback:* products approved by a batch are ordinary approvals for 0.4.1.
+    `BATCH_MAX_DEFECTS` (0 to 25, default 0), `BATCH_MAX_SIZE` (1 to 200, default 200) and `BATCH_MIN_IMAGE_CONSISTENCY`
+    (0 to 100, default 80; stored with each batch but not applied, because a batch never takes a product its single
+    approval would block). They are not bundle variables: add them to `resources.apps.*.config.env` in
+    `app/brickfill/databricks.yml`.
+    - *Who is affected:* nobody, until a rules editor or administrator turns it on.
+    - *Action:* none to keep today's behavior. To use it, set `batch_enabled` on the Rules screen (*Guarded batch approval*).
+    - *Rollback:* a switch: turn `batch_enabled` off and every batch route closes at once (a reviewer's menu follows within a few
+      seconds). Products a batch already approved stay approved (each is an ordinary approval, marked `decided_via =
+      BATCH`); to undo one, reject it or edit it, which reopens it. The batch tables stay.
 11. **A migrations runner for the app's Postgres schema** (`server/migrations`, files `000` to `080`).
-    - *What it does on an existing deployment:* at start-up, before any route, it takes a Postgres advisory lock, applies
-      every file not yet recorded in `brickfill_app.schema_migration`, each in one transaction, and records its SHA-256.
-      `000_baseline` is the old per-route DDL, idempotent, so existing and new databases converge. Later files add the
-      workflow columns on `product_review`, the team and limits tables, the work queue, the event-log columns and
-      triggers, guarded batch tables, image decisions and review domain tables. Two instances starting together take
-      turns. An applied file that was edited makes the app refuse to start and name the file.
-    - *Who:* every deployment. The app's service principal must own the `brickfill_app` schema (it does when 0.4.1 created
-      it).
-    - *What to do:* deploy the app and read its log on the first start: it prints `[migrate] N applied, M already applied`.
-      Take a Lakebase branch or backup first if your policy asks for one.
-    - *Rollback:* deploy 0.4.1. There is no `down` migration; the old app ignores what was added. Note that `audit_event` and
-      `settings_event` now refuse `UPDATE`, `DELETE` and `TRUNCATE` (0.4.1 only inserts into them).
-12. **Per-user rate limits in development.** In fixture mode the limiter counts per `X-Dev-User` instead of per address, so
-    local and browser tests behave like production. No effect on a deployed app: it counts per signed-in user (300 reads,
-    60 writes, 10 enrichment requests and 20 uploads a minute; `429 RATE_LIMITED` with `Retry-After`).
+    - *What it does on an existing deployment:* at every start, before any route, it takes a Postgres advisory lock, applies
+      each file not yet recorded in `brickfill_app.schema_migration`, each in one transaction, and records its SHA-256.
+      `000_baseline` is the old per-route DDL, idempotent, so existing and new databases converge. Later files add workflow
+      columns on `product_review`, the team and limits tables, the work queue, the event-log columns and the append-only
+      triggers, the guarded-batch tables, image decisions and the review-domain tables. Two instances starting together
+      take turns. If an applied file was edited, the app refuses to start and names it. `audit_event` and `settings_event`
+      now refuse `UPDATE`, `DELETE` and `TRUNCATE`.
+    - *Who is affected:* every deployment. The app's service principal must own the `brickfill_app` schema (it does when
+      0.4.1 created it).
+    - *Action:* deploy the app and read its log on the first start: it prints `[migrate] N applied, M already applied`.
+    - *Rollback:* **not reversible**: there is no `down` migration, by design. Redeploy 0.4.1, which ignores what was added
+      (it only inserts into the audit tables, so the triggers do not hurt it). The safe path before an upgrade you may
+      want to undo is a Lakebase branch or backup.
+12. **Per-user rate limits, new for every deployment.** 0.4.1 had none. Each signed-in user (the forwarded e-mail; the
+    address when nobody is identified) gets, per minute: 300 reads, 60 writes, 10 enrichment requests and 20 evidence
+    screenshot uploads; over the limit the app answers `429 RATE_LIMITED` with `Retry-After`. Counters are in memory, per
+    app instance. In development (fixture mode) the limiter counts per `X-Dev-User`, so tests and local runs behave like
+    production.
+    - *Who is affected:* scripts and integrations that call the API in a loop, and contributors running the browser tests.
+    - *Action:* honor `Retry-After` and slow down; the limits are constants in `server/security/rate-limit.ts`, not
+      configuration.
+    - *Rollback:* there is no switch. Deploy 0.4.1 to remove the limits.
 
 ### Added
 

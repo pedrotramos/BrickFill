@@ -58,4 +58,3 @@ Nothing is ignored in `npm audit`. `pip-audit` ignores four advisories, with an 
 After that date the `pip-audit` job fails again until the ignore is renewed with a new reason or removed. The way out is a
 fixed `orjson` (bump it with the `Relock` workflow) or replacing `databricks-sdk[openai]` with `databricks-sdk` plus
 `openai`, which drops `langchain-openai`, `langsmith` and `orjson` from the production set.
-
