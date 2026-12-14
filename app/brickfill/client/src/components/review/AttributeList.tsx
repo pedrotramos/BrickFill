@@ -149,7 +149,7 @@ function CollapsibleHeading({
 
 /**
  * The attributes of the product, grouped by the work they need (ui-spec §4.5.2): "To check" first, what a person
- * already checked, and "Verified by rule" collapsed. Rows are buttons; Arrow keys move through them (J and K do the same
+ * already checked, and "Verified by rule" collapsed. Rows are buttons; Arrow keys move through them (K and J do the same
  * from anywhere on the page).
  */
 export function AttributeList({

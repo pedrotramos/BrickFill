@@ -91,6 +91,8 @@ export function WorkstationPage() {
   const [search, setSearch] = useState('');
   const [expanded, setExpanded] = useState<Record<CollapsibleGroup, boolean>>({ checked: false, verified: false });
   const [editRequested, setEditRequested] = useState(false);
+  /** A value is being edited: its bar owns Ctrl/Cmd+Enter, and Approve waits (DecisionBar). */
+  const [editing, setEditing] = useState(false);
   const nextRef = useRef<HTMLButtonElement>(null);
   const approveRef = useRef<HTMLButtonElement>(null);
 
@@ -160,7 +162,7 @@ export function WorkstationPage() {
     void work.accept(selected).then(() => following && select(following));
   };
   const approveOrExplain = () => {
-    if (decided) return;
+    if (decided || editing) return;
     if (!gate.disabled) void work.approve();
     else document.querySelector<HTMLElement>('[data-testid^="blocker-"]')?.focus();
   };
@@ -289,7 +291,10 @@ export function WorkstationPage() {
           : (draft: Parameters<typeof work.saveOverride>[4]) =>
               work.addEvidence(selectedView.code, selectedView.name, draft),
         onRemoveEvidence: sampling ? undefined : (id: number) => work.removeEvidence(selectedView.code, id),
-        onEditingChange: (editing: boolean) => !editing && setEditRequested(false),
+        onEditingChange: (open: boolean) => {
+          setEditing(open);
+          if (!open) setEditRequested(false);
+        },
       }
     : null;
 
@@ -528,6 +533,7 @@ export function WorkstationPage() {
               work.pending === 'approve' || work.pending === 'reject' || work.pending === 'undo' ? work.pending : null
             }
             error={work.actionError}
+            editing={editing}
             gate={gate}
             nextRef={nextRef}
             reject={{

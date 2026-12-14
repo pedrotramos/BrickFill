@@ -41,7 +41,7 @@
       "content": "Content step",
       "previousProduct": "Previous product",
       "nextProduct": "Next product",
-      "approve": "Approve product",
+      "approve": "Approve product (saves the edit while one is open)",
       "reject": "Reject product"
     },
     "gallery": {

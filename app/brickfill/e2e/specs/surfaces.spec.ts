@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PRODUCTS, USERS } from '../support/fixture';
 import { editAttributeWithEvidence, openProduct, selectAttribute } from '../support/review';
+import { controlFailures } from '../support/controls';
 import { touchTargetFailures } from '../support/touch';
 
 /**
@@ -221,4 +222,58 @@ test.describe('the evidence of an edited value', () => {
       await expect(sheet).toBeHidden();
     });
   });
+});
+
+test.describe('the shared form controls', () => {
+  /*
+   * The owner's screenshot: a checked checkbox in dark with a dark tick on a near-black fill (a rule of ours overrode
+   * AppKit's checked fill). axe cannot see it, so these measure the computed colors of the real controls: the mark
+   * against the fill it sits on (4.5:1), the edge against what is behind (3:1), in every state, in both themes.
+   */
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`checkboxes in the catalog keep their mark and edge readable in every state (${scheme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto('/catalog');
+      const rows = page
+        .locator('[data-testid^="catalog-select-"]:not([data-testid="catalog-select-page"])')
+        .locator('visible=true');
+      await expect(rows.first()).toBeVisible();
+      const off = rows.first();
+      const on = rows.nth(1);
+      await on.click();
+      await expect(on).toHaveAttribute('data-state', 'checked');
+      const failures = [
+        ...(await controlFailures(page, `catalog row ${scheme}`, off, 'checkbox', ['unchecked'])),
+        ...(await controlFailures(page, `catalog row ${scheme}`, on, 'checkbox', ['checked', 'indeterminate'])),
+      ];
+      expect(failures).toEqual([]);
+    });
+
+    test(`the radio, checkbox and switch of a popover and a dialog do the same (${scheme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await openProduct(page, ean);
+      await page.getByTestId('decision-reject').click();
+      const reasons = page.locator('[data-testid^="reject-reason-"]');
+      await reasons.first().click();
+      await page.getByTestId('reject-suggest-rule').click();
+      const failures = [
+        ...(await controlFailures(page, `radio on ${scheme}`, reasons.first(), 'radio', ['checked'])),
+        ...(await controlFailures(page, `radio off ${scheme}`, reasons.nth(1), 'radio', ['unchecked'])),
+        ...(await controlFailures(
+          page,
+          `popover checkbox ${scheme}`,
+          page.getByTestId('reject-suggest-rule'),
+          'checkbox',
+          ['checked', 'indeterminate']
+        )),
+      ];
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('?');
+      const single = page.getByTestId('shortcuts-single-keys');
+      await expect(single).toBeVisible();
+      failures.push(...(await controlFailures(page, `switch ${scheme}`, single, 'switch', ['checked', 'unchecked'])));
+      expect(failures).toEqual([]);
+    });
+  }
 });

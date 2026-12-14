@@ -93,6 +93,16 @@
       "used": "Shown above",
       "skipped": "Tried first",
       "skippedWhy": "No crop from this page: {{reason}}"
+    },
+    "editBar": {
+      "region": "Confirm the edit",
+      "unsaved": "Unsaved change"
+    },
+    "discard": {
+      "title": "Discard this edit?",
+      "description": "What you typed is not saved and will be lost.",
+      "keep": "Keep editing",
+      "confirm": "Discard"
     }
   }
 }

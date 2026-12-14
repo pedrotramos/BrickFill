@@ -7,6 +7,22 @@ versions the canonical data contract separately.
 
 ## [Unreleased]
 
+### Changed
+
+- The keyboard shortcut pairing is swapped: `J` is previous and `K` is next (the value walk of the workstation and the
+  lists). Help, hints and `docs/ui.md` follow; no other key changed.
+- The Audit actor filter and the Catalog "Needs review" stage chips are one joined segmented control (shared border, one
+  selected option, 44 px options on touch, fits 390 px) instead of separate buttons with gaps.
+- Editing a value keeps **Cancel and Save pinned at the bottom of the panel** (side pane, drawer and phone sheet), with
+  "Unsaved change" and the reason Save is off. Ctrl/Cmd+Enter saves, Esc cancels (a changed form asks first), and
+  Approve is demoted while an edit is open. Previously the buttons were below the fold of a tall form.
+
+### Fixed
+
+- A checked checkbox was unreadable in dark mode (a dark tick on a near-black fill, 1.1:1): a theme rule overrode the
+  checked fill. Checkbox, radio and switch now keep a 4.5:1 mark and a 3:1 edge in every state (unchecked, checked,
+  indeterminate, hover, focus, disabled) in both themes, and an end-to-end test measures them so it cannot regress.
+
 ## [1.0.0] - 2026-12-13
 
 BrickFill 1.0 turns the review app into a workstation for a team and adds product images. It is **not** a drop-in

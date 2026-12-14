@@ -78,7 +78,7 @@ for (const size of SIZES) {
     test(
       phone
         ? 'a selected value opens its evidence as a sheet that holds focus and gives it back'
-        : 'J walks down the values; the selected one is never under the decision bar',
+        : 'K walks down the values; the selected one is never under the decision bar',
       async ({ page }) => {
         await openWorkstation(page, PRODUCTS.keyboard.ean);
         await page.getByTestId('group-toggle-verified').click();
@@ -100,7 +100,7 @@ for (const size of SIZES) {
         await row.click();
         const seen = new Set<string>();
         for (let step = 0; step < 14; step += 1) {
-          await page.keyboard.press('j');
+          await page.keyboard.press('k');
           await page.evaluate(
             () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
           );
@@ -109,7 +109,7 @@ for (const size of SIZES) {
           seen.add(current!.id);
           expect(problems(current ? [current] : [])).toEqual([]);
         }
-        expect(seen.size, 'J moved through the list').toBeGreaterThan(1);
+        expect(seen.size, 'K moved through the list').toBeGreaterThan(1);
       }
     );
 

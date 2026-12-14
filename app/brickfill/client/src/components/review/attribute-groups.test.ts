@@ -120,7 +120,7 @@ describe('groupAttributes', () => {
   });
 });
 
-describe('walking the values (J and K, A)', () => {
+describe('walking the values (K next, J previous, A)', () => {
   const groups = groupAttributes([
     row('a', { checkState: 'TO_CHECK', hasEvidence: false }),
     row('b', { checkState: 'TO_CHECK', hasEvidence: false }),

@@ -67,9 +67,8 @@ describe('EvidencePanel', () => {
       expect(editing).not.toContain('Standard');
     }
   });
-  it('with unknown criticality keeps evidence required and the save button says what is missing', () => {
+  it('with unknown criticality keeps evidence required (the bar names what is missing: edit-requirements.test.ts, e2e)', () => {
     const html = render({ editRequested: true, onSaveEdit: async () => null });
-    expect(html).toContain('Add a source to save');
     expect(html).toContain('Drop, paste or choose');
   });
   it('shows "Critical" only when the host supplies it', () => {
@@ -79,9 +78,9 @@ describe('EvidencePanel', () => {
       onSaveEdit: async () => null,
     });
     expect(html).toContain('Critical');
-    expect(html).toContain('Add a source to save');
+    expect(html).toContain('Drop, paste or choose');
   });
-  it('editorial text by default: live checks, evidence still required, save names the source', () => {
+  it('editorial text by default: live checks and the evidence still required', () => {
     const html = render({
       attribute: attribute({ code: 'title', name: 'Title', criticality: 'EDITORIAL', effectiveValue: 'A title' }),
       editRequested: true,
@@ -89,7 +88,6 @@ describe('EvidencePanel', () => {
     });
     expect(html).toContain('characters');
     expect(html).toContain('Drop, paste or choose');
-    expect(html).toContain('Add a source to save');
   });
   it('editorial text with the host capability: live checks and no evidence form', () => {
     const html = render({

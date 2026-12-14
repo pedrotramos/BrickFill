@@ -93,6 +93,16 @@
       "used": "Mostrada arriba",
       "skipped": "Intentada antes",
       "skippedWhy": "Sin recorte de esta página: {{reason}}"
+    },
+    "editBar": {
+      "region": "Confirmar la edición",
+      "unsaved": "Cambio sin guardar"
+    },
+    "discard": {
+      "title": "¿Descartar esta edición?",
+      "description": "Lo que escribiste no se ha guardado y se perderá.",
+      "keep": "Seguir editando",
+      "confirm": "Descartar"
     }
   }
 }

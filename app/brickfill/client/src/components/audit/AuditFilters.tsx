@@ -8,13 +8,12 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  ToggleGroup,
-  ToggleGroupItem,
 } from '@databricks/appkit-ui/react';
 import { Search, X } from 'lucide-react';
 import { useTranslation } from '../../i18n/react';
+import { SegmentedControl } from '../SegmentedControl';
 import { FILTERABLE_ACTIONS } from './actions';
-import { ACTOR_FILTERS, MAX_QUERY, activeAuditFilters, type ActorFilter, type AuditView } from '../../lib/audit';
+import { ACTOR_FILTERS, MAX_QUERY, activeAuditFilters, type AuditView } from '../../lib/audit';
 
 const ALL = '__all__';
 const SEARCH_DEBOUNCE_MS = 300;
@@ -89,29 +88,17 @@ export function AuditFilters({ view, onChange }: { view: AuditView; onChange: (p
   const active = activeAuditFilters(view);
   return (
     <div className="space-y-3" data-testid="audit-filters">
-      <ToggleGroup
-        aria-label={t('audit:actor.label')}
-        className="flex-wrap justify-start gap-2"
-        data-testid="audit-actor"
-        type="single"
+      <SegmentedControl
+        label={t('audit:actor.label')}
+        options={ACTOR_FILTERS.map((actor) => ({
+          value: actor,
+          label: t(`audit:actor.${actor}`),
+          testId: `audit-actor-${actor}`,
+        }))}
+        testId="audit-actor"
         value={view.actor}
-        variant="outline"
-        onValueChange={(value) => {
-          // choosing the chosen chip again would clear the group: the log always has a "who"
-          if (value) onChange({ actor: value as ActorFilter });
-        }}
-      >
-        {ACTOR_FILTERS.map((actor) => (
-          <ToggleGroupItem
-            className="min-w-11 rounded-[6px] px-3"
-            data-testid={`audit-actor-${actor}`}
-            key={actor}
-            value={actor}
-          >
-            {t(`audit:actor.${actor}`)}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+        onChange={(actor) => onChange({ actor })}
+      />
       <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end">
         <SearchBox value={view.q} onCommit={(q) => onChange({ q })} />
         <div className="grid grid-cols-2 gap-3 md:flex md:items-end">

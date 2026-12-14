@@ -335,18 +335,80 @@ a.bg-primary:hover {
  * hover with the action wash. The two blocks are the two ways dark is switched on (the system setting, a .dark class).
  */
 @media (prefers-color-scheme: dark) {
-  :root:not(.light) [class*='dark:bg-input'] {
+  :root:not(.light) [class*='dark:bg-input']:not([data-slot='checkbox'], [data-slot='radio-group-item']) {
     background-color: var(--card);
   }
-  :root:not(.light) [class*='dark:bg-input']:hover {
+  :root:not(.light) [class*='dark:bg-input']:not([data-slot='checkbox'], [data-slot='radio-group-item']):hover {
     background-color: var(--accent);
   }
 }
-.dark [class*='dark:bg-input'] {
+.dark [class*='dark:bg-input']:not([data-slot='checkbox'], [data-slot='radio-group-item']) {
   background-color: var(--card);
 }
-.dark [class*='dark:bg-input']:hover {
+.dark [class*='dark:bg-input']:not([data-slot='checkbox'], [data-slot='radio-group-item']):hover {
   background-color: var(--accent);
+}
+
+/*
+ * Checkbox, radio and switch (docs/ui.md "Contrast"; measured per state by e2e/specs/surfaces.spec.ts). The rule above
+ * once painted every checked checkbox with the card color in dark, so the check mark (dark ink) sat on a near-black
+ * box: a mark must reach 4.5:1 against its fill and the edge 3:1 against the surface, in every state and both themes.
+ * These two controls are therefore excluded from that rule and own their states here, with tokens only:
+ *   unchecked  transparent fill, the field outline (--input, 3:1); hover washes it with --accent
+ *   checked    --primary fill and --primary-foreground mark (AppKit's own checked utilities, now that nothing overrides
+ *              them); hover steps to --primary-hover, and the indeterminate state is drawn like checked
+ *   disabled   not half-transparent (that drops the edge under 3:1) but quiet: --muted fill, dashed --input edge,
+ *              --muted-foreground mark (4.5:1 on --muted, see the table)
+ */
+[data-slot='checkbox'],
+[data-slot='radio-group-item'] {
+  background-color: transparent;
+  border-color: var(--input);
+}
+[data-slot='checkbox']:hover:not(:disabled):not([data-state='checked'], [data-state='indeterminate']) {
+  background-color: var(--accent);
+}
+[data-slot='radio-group-item']:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+[data-slot='checkbox'][data-state='checked'],
+[data-slot='checkbox'][data-state='indeterminate'] {
+  background-color: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+[data-slot='checkbox'][data-state='checked']:hover:not(:disabled),
+[data-slot='checkbox'][data-state='indeterminate']:hover:not(:disabled) {
+  background-color: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+[data-slot='checkbox']:focus-visible,
+[data-slot='radio-group-item']:focus-visible {
+  border-color: var(--ring);
+}
+[data-slot='checkbox']:disabled,
+[data-slot='radio-group-item']:disabled {
+  opacity: 1;
+  background-color: var(--muted);
+  border-color: var(--input);
+  border-style: dashed;
+  color: var(--muted-foreground);
+}
+[data-slot='radio-group-item']:disabled svg {
+  fill: var(--muted-foreground);
+}
+[data-slot='switch']:disabled {
+  opacity: 1;
+}
+[data-slot='switch']:disabled[data-state='checked'] {
+  background-color: var(--muted-foreground);
+}
+[data-slot='switch']:disabled[data-state='unchecked'] {
+  background-color: var(--muted);
+  border: 1px dashed var(--input);
+}
+[data-slot='switch']:disabled[data-state='unchecked'] [data-slot='switch-thumb'] {
+  background-color: var(--muted-foreground);
 }
 [data-slot='table-header'] {
   background-color: var(--muted);

@@ -41,7 +41,7 @@
       "content": "Etapa de conteúdo",
       "previousProduct": "Produto anterior",
       "nextProduct": "Próximo produto",
-      "approve": "Aprovar produto",
+      "approve": "Aprovar produto (salva a edição enquanto uma está aberta)",
       "reject": "Rejeitar produto"
     },
     "gallery": {

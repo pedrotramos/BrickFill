@@ -28,15 +28,15 @@ test.describe('decisions', () => {
     await expect(page.locator('#attribute-group-verified')).toBeVisible();
   });
 
-  test('the keyboard path: J K A C I V [ ] and Ctrl/Cmd+Enter, with no auto-advance', async ({ page }) => {
+  test('the keyboard path: K J A C I V [ ] and Ctrl/Cmd+Enter, with no auto-advance', async ({ page }) => {
     const { ean } = PRODUCTS.keyboard;
     await openProduct(page, ean);
     const rows = page.getByTestId('group-toCheck').locator('li button');
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toHaveAttribute('aria-current', 'true');
-    await page.keyboard.press('j');
-    await expect(rows.nth(1)).toHaveAttribute('aria-current', 'true');
     await page.keyboard.press('k');
+    await expect(rows.nth(1)).toHaveAttribute('aria-current', 'true');
+    await page.keyboard.press('j');
     await expect(rows.first()).toHaveAttribute('aria-current', 'true');
 
     // A accepts the value and opens the next one to check

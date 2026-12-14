@@ -59,9 +59,10 @@ Keys are not translated. `Mod` is ⌘ on macOS and Ctrl elsewhere.
 | Everywhere | `Mod K` | Command palette: go to a page, open a product by GTIN |
 | Everywhere | `?` | Shortcuts dialog |
 | Everywhere | `G` then `O` `R` `C` `U` `L` `A` | Go to Overview, Review, Catalog, Runs, Rules, Audit |
-| Lists | `/` · `J` `K` · `Enter` | Search · next, previous · open |
-| Workstation, values | `J` `K` · `A` · `E` · `R` · `C` | Next, previous · accept · edit · clear (asks why) · compare with the published version |
-| Workstation, product | `I` `V` · `[` `]` · `Mod Enter` · `Shift R` | Images, Content · previous, next product · approve · reject |
+| Lists | `/` · `J` `K` · `Enter` | Search · previous, next · open (`J` is previous, `K` is next) |
+| Workstation, values | `J` `K` · `A` · `E` · `R` · `C` | Previous, next value (`J` up, `K` down) · accept · edit · clear (asks why) · compare with the published version |
+| Workstation, product | `I` `V` · `[` `]` · `Mod Enter` · `Shift R` | Images, Content · previous, next product · approve (saves the edit instead while one is open) · reject |
+| Editing a value | `Mod Enter` · `Esc` | Save (when it can be saved) · cancel; a changed form asks before it is discarded |
 | Workstation, list | `↑` `↓` | Move between values (focus follows) |
 | Images | `Space` · `P` · `Alt ←` `Alt →` · `X` · `O` · `A` | Pick · make cover · earlier, later · reject · original · confirm the set |
 | Guarded batch | `A` · `R` | Sample item passes · has a defect |
@@ -103,6 +104,14 @@ drawn anywhere (`--chart-3` is 1.9:1 on a card and would fail); `contrast-table.
 has a pair here. To rewrite the table after a token change:
 `UPDATE_UI_DOC=1 npx vitest run client/src/contrast-table.test.ts` (from `app/brickfill`).
 
+**Checkbox, radio and switch** are measured in the browser, not only from tokens: `e2e/specs/surfaces.spec.ts` ("the
+shared form controls") reads the computed colors of the real controls in unchecked, checked, indeterminate, hover, focus
+and disabled, in light and dark, and fails when the mark is under 4.5:1 against its fill (3:1 for the thumb of a switch
+that is off) or the edge is under 3:1 against what is behind it. axe does not see this: a dark tick on a dark fill passes
+it. A disabled control is not half-transparent (that would drop its edge under 3:1): it is drawn quiet with `--muted`,
+a dashed `--input` edge and a `--muted-foreground` mark. The table rows named "Checkbox, radio and switch", "Radio dot"
+and "Disabled" are the token pairs behind it.
+
 <!-- contrast-table:start -->
 
 | Use | Foreground | Background | Min | Light | Dark |
@@ -143,6 +152,12 @@ has a pair here. To rewrite the table after a token change:
 | Destructive button label (AppKit: white on destructive, 60% over the dialog in dark) | `--destructive-foreground` | `--destructive` | 4.5:1 | 5.34:1 | 5.18:1 |
 | Field outline on the page | `--input` | `--background` | 3:1 | 3.47:1 | 4.24:1 |
 | Field outline on an inset panel | `--input` | `--muted` | 3:1 | 3.24:1 | 3.52:1 |
+| Checkbox, radio and switch edge on a card | `--input` | `--card` | 3:1 | 3.47:1 | 3.79:1 |
+| Checkbox, radio and switch edge on a popover or dialog | `--input` | `--popover` | 3:1 | 3.47:1 | 3.52:1 |
+| Radio dot on a card | `--primary` | `--card` | 4.5:1 | 5.08:1 | 5.27:1 |
+| Radio dot on a popover or dialog | `--primary` | `--popover` | 4.5:1 | 5.08:1 | 4.89:1 |
+| Disabled checkbox or radio: mark on its quiet fill | `--muted-foreground` | `--muted` | 4.5:1 | 4.65:1 | 5.83:1 |
+| Disabled switch: thumb on its track | `--background` | `--muted-foreground` | 4.5:1 | 4.99:1 | 7.04:1 |
 | Focus ring on the page | `--ring` | `--background` | 3:1 | 5.08:1 | 5.90:1 |
 | Focus ring on a card | `--ring` | `--card` | 3:1 | 5.08:1 | 5.27:1 |
 | Focus ring on the sidebar | `--sidebar-ring` | `--sidebar` | 3:1 | 4.74:1 | 5.57:1 |
@@ -150,6 +165,57 @@ has a pair here. To rewrite the table after a token change:
 | Published tag fill against the page | `--state-published-bg` | `--background` | 3:1 | 5.18:1 | 10.17:1 |
 
 <!-- contrast-table:end -->
+
+## The edit bar
+
+While a value is being edited (and only then) **Cancel and Save are pinned to the bottom of the evidence panel**: the
+side pane, the bottom sheet of a phone (with the home-indicator inset) and the drawer all hold it. The form above
+scrolls; the bar does not, so the confirmation is in the window however tall the form is (a Critical value has the
+value, the reason and the whole evidence form) and the person remembers to finish. `EvidencePanel` renders an empty slot
+below its scrolling body only while an edit is open, and `ValueEditor` (which owns the typed state) draws the bar into
+it, so the form's state and its bar never separate and the bar comes after the form in the focus order.
+
+- **Status** (`role=status`, polite): "Unsaved change" with a dot (not color alone) once anything differs from the
+  published value, and, while Save is off, the reason in words ("Add a source to save", "Add a reason to save", "Fix the
+  checks to save"). Save keeps one label and points to the status with `aria-describedby`, so it is never a silently
+  disabled button.
+- **Keys:** `Mod Enter` saves from any field or button of the editor when it can be saved; when it cannot, nothing
+  happens (it never reaches the Approve key while the editor is open). `Esc` closes an untouched editor; a changed one
+  opens "Discard this edit?" with "Keep editing" focused first, and Keep gives focus back to the field it left.
+  The Cancel button is the explicit, labelled way out and closes at once, as before. The bottom sheet does not close by
+  Esc, swipe or a tap outside while an edit is open, so none of them can lose the edit.
+- **Never covers the field:** the bar is a layout row under the scrolling body, not an overlay, so a focused control is
+  always scrolled into the body above it (WCAG 2.4.11); the body also has a `scroll-py` margin. While an edit is open the
+  panel's header takes less height.
+- **Approve is demoted, not hidden:** with the edit bar on screen the decision bar shows "Save or cancel the edit before
+  approving", Approve is outline and off, Skip and Reject keep working. Hiding the bar would move the page when an edit
+  opens; leaving Approve primary would put two primary buttons side by side, and an approval then would leave the unsaved
+  edit out of what is approved.
+- **Targets and motion:** 44 px on coarse pointers, no animation (so nothing to turn off for reduced motion), no layout
+  shift: the bar appears in the same commit as the form it belongs to.
+- **Laws of UX:** Zeigarnik (an unfinished task is remembered when it stays in sight), Fitts (the target sits next to the
+  work and is large on touch), Hick and Doherty are not harmed (two actions, no delay added; the confirmation question
+  appears only when something would be lost).
+
+`e2e/specs/workstation-edit.spec.ts` ("the edit bar") checks the bar is in the window at 1280x720, 1024x640 and 390x844
+for a form taller than the window, the status, the keys, the demoted Approve and that the focused field is above the bar.
+
+## Segmented control
+
+`components/SegmentedControl.tsx`: one joined control for **mutually exclusive filters of one set**. The options touch,
+the group draws the one border and the dividers, exactly one option is selected. It is a Radix `ToggleGroup`
+(`type="single"`), so the roving focus and the group semantics are the library's: Tab enters on the selected option,
+the arrow keys move through the others, and choosing the chosen option again keeps it (a filter always has one choice).
+The selected option is told by a fill (`--accent`), a heavier weight and an inset `--primary` edge, not by color alone,
+in light and dark. Options share the width and wrap their label (a longer language, 390 px); under a coarse pointer
+each is at least 44 px tall.
+
+Used by: the Audit actor filter (Everyone / People / AI / System) and the "Needs review" stage chips of the Catalog.
+Left as they are, because they are not exclusive filters of one set: the Catalog and Workstation tabs (navigation
+between panels, underlined), the evidence view toggle (Crop / Screenshot, a view of one image, already a joined pair),
+the image choice rows (`ChoiceRows`, a form value), the reject reasons (a form value) and the architecture diagram
+toggles (independent switches). `e2e/support/segmented.ts` measures the joined shape, one selection, arrow keys, the
+44 px height and the fit at 390 px.
 
 ## Copy
 
