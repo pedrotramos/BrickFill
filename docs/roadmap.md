@@ -34,10 +34,11 @@ opening an issue first, so the approach can be agreed before the work starts.
 ## Review app
 
 - **Split the largest components**: `SettingsPage.tsx` is the largest screen file left.
-- **Faster browser tests in CI**: the suite takes 15 to 17 minutes. The projects run one after another with one worker on
-  purpose (each has its own server, schemas and read budget). Sharding them into parallel CI jobs, each with its own
-  Postgres, would cut the time without removing a spec; the job names would change, so do it before the job becomes a
-  required check.
+- **Faster browser tests in CI**: the suite takes about 21 minutes (eight resident dev servers on a 4-core runner). The
+  projects run one after another with one worker on purpose (each has its own server, schemas and read budget).
+  Sharding the projects into parallel CI jobs, each with its own Postgres, would cut the time without removing a spec;
+  serving the built app instead of eight Vite dev servers would cut the contention. The job names would change, so do
+  it before the job becomes a required check.
 - **Large catalogs**: `product_list` counts every match (`COUNT(*) OVER ()`) and searches with `LIKE`; add a trigram
   index on the search text or an estimated count past a threshold.
 

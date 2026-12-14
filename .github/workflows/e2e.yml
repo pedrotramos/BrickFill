@@ -29,7 +29,7 @@ jobs:
   e2e:
     name: Playwright (chromium)
     runs-on: ubuntu-latest
-    # A full run takes 16-17 minutes on the runner (410 specs, three servers started one after another); 30 leaves room.
+    # A full run takes about 21 minutes on the runner (410 tests on eight servers, which start together); 30 leaves room.
     timeout-minutes: 30
     # Fixture mode wants a Postgres on 127.0.0.1:54329. It trusts the runner, so no password exists to store or leak.
     services:
