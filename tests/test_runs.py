@@ -472,25 +472,45 @@ def test_complete_is_idempotent_and_never_overwrites_a_finished_item(db):
     assert work(connection, schemas, done)["state"] == "FAILED"
 
 
-def _claimed_by_an_earlier_attempt(connection, schemas, rid, *, job_run_id=900, run_id="attempt-0", **kwargs):
-    item_id, ean = item(connection, schemas, rid, state="RUNNING", **kwargs)
-    connection.execute(
-        f'UPDATE "{schemas.app}".work_item SET job_run_id = %s, run_id = %s, attempt = 1 WHERE id = %s',
-        (job_run_id, run_id, item_id),
-    )
+def _claimed_by_an_earlier_attempt(
+    connection, schemas, rid, *, job_run_id=900, run_id="attempt-0", task_attempt=1, cancel=False, **kwargs
+):
+    """What a task that died right after begin_run leaves: an item claimed through the production claim path (so its
+    heartbeat is fresh, as in production), optionally with a cancellation asked for afterwards."""
+    item_id, ean = item(connection, schemas, rid, **kwargs)
+    claimed = make_store(connection, schemas).claim(job_run_id=job_run_id, run_id=run_id, task_attempt=task_attempt)
+    assert [entry.id for entry in claimed] == [item_id]
+    if cancel:
+        connection.execute(f'UPDATE "{schemas.app}".work_item SET cancel_requested = TRUE WHERE id = %s', (item_id,))
     return item_id, ean
 
 
-def test_a_retry_attempt_adopts_the_items_its_earlier_attempt_claimed(db):
+def test_a_sequential_retry_adopts_the_item_its_earlier_attempt_just_claimed(db):
+    connection, schemas = db
+    rid = request(connection, schemas)
+    item_id, ean = _claimed_by_an_earlier_attempt(connection, schemas, rid)
+    # the retry starts at once (no wait window) and becomes the owner
+    tracker = start_run(
+        make_store(connection, schemas), source="queue", job_run_id=900, run_id="attempt-1", task_attempt=2
+    )
+    assert set(tracker.items) == {ean}
+    row = work(connection, schemas, item_id)
+    assert (row["state"], row["run_id"], row["job_run_id"], row["attempt"]) == ("CLAIMED", "attempt-1", 900, 2)
+    tracker.stage(ean, "SEARCH")  # and it writes as the owner
+    assert work(connection, schemas, item_id)["stage"] == "SEARCH"
+
+
+def test_a_retry_attempt_adopts_only_its_own_job_runs_items_that_nobody_asked_to_cancel(db):
     connection, schemas = db
     rid = request(connection, schemas)
     mine, ean = _claimed_by_an_earlier_attempt(connection, schemas, rid)
     other_run, _ = _claimed_by_an_earlier_attempt(connection, schemas, rid, job_run_id=901, run_id="other")
     wanted, _ = _claimed_by_an_earlier_attempt(connection, schemas, rid, cancel=True)
-    tracker = start_run(make_store(connection, schemas), source="queue", job_run_id=900, run_id="attempt-1")
-    assert set(tracker.items) == {ean}  # the retry works on what its job run claimed, so it is never an empty run
-    row = work(connection, schemas, mine)
-    assert (row["state"], row["run_id"], row["job_run_id"], row["attempt"]) == ("CLAIMED", "attempt-1", 900, 2)
+    tracker = start_run(
+        make_store(connection, schemas), source="queue", job_run_id=900, run_id="attempt-1", task_attempt=2
+    )
+    assert set(tracker.items) == {ean}
+    assert work(connection, schemas, mine)["run_id"] == "attempt-1"
     assert work(connection, schemas, other_run)["run_id"] == "other"  # another job run's items are not touched
     assert work(connection, schemas, wanted)["run_id"] == "attempt-0"  # a cancel is closed by the app, never resumed
 
@@ -501,7 +521,12 @@ def test_the_cap_of_a_retry_counts_the_adopted_items(db):
     _claimed_by_an_earlier_attempt(connection, schemas, rid)
     queued, _ = item(connection, schemas, rid)
     tracker = start_run(
-        make_store(connection, schemas), source="queue", job_run_id=900, run_id="attempt-1", max_products=1
+        make_store(connection, schemas),
+        source="queue",
+        job_run_id=900,
+        run_id="attempt-1",
+        max_products=1,
+        task_attempt=2,
     )
     assert len(tracker.items) == 1
     assert work(connection, schemas, queued)["state"] == "QUEUED"  # the cap was already used by the adopted item
@@ -518,7 +543,7 @@ def test_two_overlapping_attempts_never_both_adopt_the_same_item(db):
         def attempt(index: int) -> list[Item]:
             store = make_store(connections[index], schemas)
             barrier.wait()
-            return store.adopt(job_run_id=900, run_id=f"attempt-{index + 1}")
+            return store.adopt(job_run_id=900, run_id=f"attempt-{index + 1}", task_attempt=2)
 
         with ThreadPoolExecutor(max_workers=2) as pool:
             results = list(pool.map(attempt, range(2)))
@@ -528,18 +553,16 @@ def test_two_overlapping_attempts_never_both_adopt_the_same_item(db):
     assert sorted(len(items) for items in results) == [0, 1]
 
 
-def test_an_attempt_does_not_adopt_an_item_whose_owner_moved_it_within_the_lease(db):
+def test_an_attempt_adopts_only_from_a_lower_attempt_number(db):
     connection, schemas = db
     rid = request(connection, schemas)
-    item_id, _ = _claimed_by_an_earlier_attempt(connection, schemas, rid)
-    connection.execute(f'UPDATE "{schemas.app}".work_item SET stage_at = now() WHERE id = %s', (item_id,))
-    assert make_store(connection, schemas).adopt(job_run_id=900, run_id="attempt-1") == []
-    connection.execute(
-        f"UPDATE \"{schemas.app}\".work_item SET stage_at = now() - interval '10 minutes' WHERE id = %s", (item_id,)
-    )
-    assert [entry.id for entry in make_store(connection, schemas).adopt(job_run_id=900, run_id="attempt-1")] == [
-        item_id
-    ]
+    item_id, _ = _claimed_by_an_earlier_attempt(connection, schemas, rid, task_attempt=3)
+    store = make_store(connection, schemas)
+    assert store.adopt(job_run_id=900, run_id="same", task_attempt=3) == []  # the same attempt number: nothing
+    assert store.adopt(job_run_id=900, run_id="older", task_attempt=2) == []  # an older one: nothing
+    assert work(connection, schemas, item_id)["run_id"] == "attempt-0"
+    assert [entry.id for entry in store.adopt(job_run_id=900, run_id="newer", task_attempt=4)] == [item_id]
+    assert store.adopt(job_run_id=900, run_id="attempt-0", task_attempt=3) == []  # nor can the first take it back
 
 
 def test_a_superseded_attempt_can_no_longer_write_the_item(db):
@@ -548,7 +571,7 @@ def test_a_superseded_attempt_can_no_longer_write_the_item(db):
     item_id, ean = _claimed_by_an_earlier_attempt(connection, schemas, rid)
     store = make_store(connection, schemas)
     old = RunTracker(store, {ean: Item(item_id, ean, rid)}, "attempt-0", 900)
-    assert [entry.id for entry in store.adopt(job_run_id=900, run_id="attempt-1")] == [item_id]
+    assert [entry.id for entry in store.adopt(job_run_id=900, run_id="attempt-1", task_attempt=2)] == [item_id]
     with pytest.raises(RunCancelled):  # the old attempt is told to stop spending on the product
         old.stage(ean, "WRITE")
     old.usage(ean, credits=5, input_tokens=10, output_tokens=2)
@@ -570,7 +593,9 @@ def test_a_first_attempt_still_claims_the_queue_and_adopts_nothing(db):
     connection, schemas = db
     rid = request(connection, schemas)
     queued, ean = item(connection, schemas, rid)
-    tracker = start_run(make_store(connection, schemas), source="queue", job_run_id=900, run_id="attempt-0")
+    tracker = start_run(
+        make_store(connection, schemas), source="queue", job_run_id=900, run_id="attempt-0", task_attempt=1
+    )
     assert set(tracker.items) == {ean}
     assert work(connection, schemas, queued)["attempt"] == 1
 
