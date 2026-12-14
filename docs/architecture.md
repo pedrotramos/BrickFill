@@ -258,7 +258,11 @@ are documented: the job updates the progress columns of `work_item`, and the pub
 4. **Work.** The job claims items by priority (the impact percentile when signals exist) with `FOR UPDATE SKIP LOCKED`,
    reports each stage (search, capture, write, verify, images), checks for a cancellation between stages and ends each item
    with a result or a failure code.
-5. **Reconcile.** Every 60 seconds the app closes the items of runs that ended badly (`JOB_FAILED`). An item whose stage has
+   A retried task first adopts the items its earlier attempt claimed (same Jobs run id), so a retry never finds an empty
+   queue while those items stay open.
+5. **Reconcile.** Every 60 seconds the app closes the open items of every Jobs run that is over, whether it failed or
+   succeeded without finishing them (`JOB_FAILED`; `RUN_CANCELLED` when a cancel was asked for). A person's cancel on a
+   run whose Jobs run already ended closes its items at once. An item whose stage has
    not moved for `enrichment_stale_after_minutes` while its run is open is flagged *Stalled*, never failed automatically, so
    a live run is never retried and paid twice.
 

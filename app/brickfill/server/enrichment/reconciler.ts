@@ -1,4 +1,4 @@
-import type { JobRunner } from '../enrichment-job';
+import { isActive, type EnrichmentRunState, type JobRunner } from '../enrichment-job';
 import type { LockingPool, Queryable } from '../lakebase-lock';
 import { tryLocked } from './lock';
 import { derivedState, ITEM_COUNTS_SQL, TERMINAL_REQUEST_STATES } from './states';
@@ -17,30 +17,49 @@ export interface ReconcilerDeps {
 }
 
 /**
+ * Ends the items of a Jobs run that is over and left some open: FAILED(JOB_FAILED), or CANCELLED(RUN_CANCELLED) when
+ * their cancellation had been asked for. `jobResult` (FAILED or SUCCEEDED) goes in the params: a run that succeeded yet
+ * left items open never finished them (its task died or found nothing to claim), and nothing else will close them.
+ * Returns the final state of each item it closed.
+ */
+export async function closeJobRun(
+  client: Queryable,
+  schema: string,
+  jobRunId: number,
+  jobResult: EnrichmentRunState,
+  message: string | null,
+  at: string
+): Promise<string[]> {
+  const closed = await client.query(
+    `UPDATE ${schema}.work_item
+     SET state = CASE WHEN cancel_requested THEN 'CANCELLED' ELSE 'FAILED' END,
+         error_code = CASE WHEN cancel_requested THEN 'RUN_CANCELLED' ELSE 'JOB_FAILED' END,
+         error_params = COALESCE(error_params, '{}'::jsonb) ||
+           jsonb_strip_nulls(jsonb_build_object('jobRunId', job_run_id, 'jobResult', $4::text, 'message', $3::text)),
+         finished_at = $2::timestamptz, stage_at = $2::timestamptz
+     WHERE job_run_id = $1 AND state IN ('CLAIMED', 'RUNNING')
+     RETURNING state`,
+    [
+      jobRunId,
+      at,
+      message ?? (jobResult === 'SUCCEEDED' ? 'The Jobs run ended without finishing this product.' : null),
+      jobResult,
+    ]
+  );
+  return closed.rows.map((row) => String(row.state));
+}
+
+/**
  * Closes what the job could not (design 4.5), every minute and on one instance at a time:
- * - the open items of a Jobs run that ended unsuccessfully become FAILED(JOB_FAILED) (CANCELLED(RUN_CANCELLED) when
- *   their cancellation had been asked for), so a crashed run never leaves a product "enriching" for ever. A run that
- *   is still running, or that succeeded, is left to the job: it closes its own items.
+ * - the open items of a Jobs run that is over, whatever its result, become FAILED(JOB_FAILED) (CANCELLED(RUN_CANCELLED)
+ *   when their cancellation had been asked for), so a crashed run, or a task that failed after claiming and a retry
+ *   that found nothing, never leaves a product "enriching" for ever. A run that is still going is left to the job. A
+ *   finished run cannot be racing the load: the load task closes its items before the run ends.
  * - the stored state of each request is brought in step with its items (the job never writes it).
  * A Jobs API error for one run leaves its items as they are and does not stop the others.
  */
 export function createReconciler(deps: ReconcilerDeps) {
   const { db, schema: S } = deps;
-
-  async function closeRun(client: Queryable, jobRunId: number, message: string | null, at: string) {
-    const closed = await client.query(
-      `UPDATE ${S}.work_item
-       SET state = CASE WHEN cancel_requested THEN 'CANCELLED' ELSE 'FAILED' END,
-           error_code = CASE WHEN cancel_requested THEN 'RUN_CANCELLED' ELSE 'JOB_FAILED' END,
-           error_params = COALESCE(error_params, '{}'::jsonb) ||
-             jsonb_strip_nulls(jsonb_build_object('jobRunId', job_run_id, 'message', $3::text)),
-           finished_at = $2::timestamptz, stage_at = $2::timestamptz
-       WHERE job_run_id = $1 AND state IN ('CLAIMED', 'RUNNING')
-       RETURNING state`,
-      [jobRunId, at, message]
-    );
-    return closed.rows.map((row) => String(row.state));
-  }
 
   async function reconcile(): Promise<ReconcileReport> {
     const report: ReconcileReport = { failedItems: 0, cancelledItems: 0, requests: 0 };
@@ -55,8 +74,8 @@ export function createReconciler(deps: ReconcilerDeps) {
           const jobRunId = Number(row.job_run_id);
           try {
             const run = await deps.runner.run(jobRunId);
-            if (run.state !== 'FAILED') continue;
-            for (const state of await closeRun(client, jobRunId, run.message, at)) {
+            if (isActive(run.state)) continue;
+            for (const state of await closeJobRun(client, S, jobRunId, run.state, run.message, at)) {
               if (state === 'CANCELLED') report.cancelledItems += 1;
               else report.failedItems += 1;
             }

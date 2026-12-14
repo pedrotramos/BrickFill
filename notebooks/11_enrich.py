@@ -149,6 +149,7 @@ if not seeds:
 
 # COMMAND ----------
 
+# MAGIC %md
 # MAGIC ## Settings of each product
 # MAGIC Field by field: subcategory > category > department > category template > app settings > job parameters. The
 # MAGIC same read brings the agent instructions and the attribute requirement choices of the app. An unknown language,

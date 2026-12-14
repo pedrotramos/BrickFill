@@ -19,6 +19,13 @@ versions the canonical data contract separately.
 
 ### Fixed
 
+- A queue run could stay **"in progress" for ever** while its Jobs run showed success. A notebook cell of the enrichment
+  task lacked its `# MAGIC %md` header, so Databricks ran it as Python and failed with a `SyntaxError` after the queue
+  items were claimed; the retry then found no items, exited cleanly, and nothing closed them. Fixed in three layers:
+  the cell is repaired, and a test now compiles or checks the header of every cell of every notebook; a retried task
+  adopts the items its earlier attempt claimed; and the app's reconciler closes the open items of **any** Jobs run that
+  is over (before it only did for failed runs), as `JOB_FAILED` ("The job stopped before it finished") or
+  `RUN_CANCELLED`. Cancelling a run whose Jobs run already ended now closes its items at once.
 - A checked checkbox was unreadable in dark mode (a dark tick on a near-black fill, 1.1:1): a theme rule overrode the
   checked fill. Checkbox, radio and switch now keep a 4.5:1 mark and a 3:1 edge in every state (unchecked, checked,
   indeterminate, hover, focus, disabled) in both themes, and an end-to-end test measures them so it cannot regress.

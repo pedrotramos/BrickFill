@@ -196,6 +196,19 @@ class RunStore:
         rows = self.run(lambda c: c.execute(statement, (max_products or None, job_run_id, run_id)).fetchall())
         return [Item(int(row[0]), str(row[1]), int(row[2])) for row in rows]
 
+    def adopt(self, *, job_run_id: int, run_id: str) -> list[Item]:
+        """Take over the items an earlier attempt of the same Jobs run claimed and never finished (``CLAIMED`` or
+        ``RUNNING`` under another ``run_id``): a retried task works on them instead of finding an empty queue and
+        leaving them open for ever. An item whose cancellation was asked for is left to the app, which closes it."""
+        statement = f"""
+            UPDATE {self.app}.work_item
+            SET state = 'CLAIMED', run_id = %s, attempt = attempt + 1, stage_at = now()
+            WHERE job_run_id = %s AND state IN ('CLAIMED', 'RUNNING') AND NOT cancel_requested
+              AND run_id IS DISTINCT FROM %s
+            RETURNING id, ean, request_id"""
+        rows = self.run(lambda c: c.execute(statement, (run_id, job_run_id, run_id)).fetchall())
+        return [Item(int(row[0]), str(row[1]), int(row[2])) for row in rows]
+
     def insert_claimed(
         self, eans: Sequence[str], *, source: str, job_run_id: int, run_id: str, collect_images: bool = True
     ) -> list[Item]:
@@ -438,7 +451,8 @@ def start_run(
     eans: Sequence[str] | Callable[[], Sequence[str]] = (),
     collect_images: bool = True,
 ) -> RunTracker:
-    """Begin a run: check the monthly budget first, then claim (``queue``) or insert (``scheduled``, ``ean``) its items.
+    """Begin a run: check the monthly budget first, then claim (``queue``; a retry first adopts what its earlier attempt
+    claimed) or insert (``scheduled``, ``ean``) its items.
 
     With the budget spent nothing is claimed or inserted (``tracker.exhausted`` is set) and the run ends before any paid
     call: in queue mode the items that would have run end ``FAILED(BUDGET_EXHAUSTED)`` (a retry is a new plan, never a
@@ -469,7 +483,12 @@ def start_run(
         )
         return RunTracker(store, {}, run_id, job_run_id, exhausted=budget)
     if source == "queue":
-        items = store.claim(job_run_id=job_run_id, run_id=run_id, max_products=max_products)
+        # a retried task first takes back what its earlier attempt claimed; those items count against the cap
+        items = store.adopt(job_run_id=job_run_id, run_id=run_id)
+        if not max_products or len(items) < max_products:
+            items += store.claim(
+                job_run_id=job_run_id, run_id=run_id, max_products=max_products - len(items) if max_products else 0
+            )
     else:
         selected = list(eans() if callable(eans) else eans)
         items = store.insert_claimed(
