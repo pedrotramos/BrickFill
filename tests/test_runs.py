@@ -469,6 +469,50 @@ def test_complete_is_idempotent_and_never_overwrites_a_finished_item(db):
     assert work(connection, schemas, done)["state"] == "FAILED"
 
 
+def _claimed_by_an_earlier_attempt(connection, schemas, rid, *, job_run_id=900, run_id="attempt-0", **kwargs):
+    item_id, ean = item(connection, schemas, rid, state="RUNNING", **kwargs)
+    connection.execute(
+        f'UPDATE "{schemas.app}".work_item SET job_run_id = %s, run_id = %s, attempt = 1 WHERE id = %s',
+        (job_run_id, run_id, item_id),
+    )
+    return item_id, ean
+
+
+def test_a_retry_attempt_adopts_the_items_its_earlier_attempt_claimed(db):
+    connection, schemas = db
+    rid = request(connection, schemas)
+    mine, ean = _claimed_by_an_earlier_attempt(connection, schemas, rid)
+    other_run, _ = _claimed_by_an_earlier_attempt(connection, schemas, rid, job_run_id=901, run_id="other")
+    wanted, _ = _claimed_by_an_earlier_attempt(connection, schemas, rid, cancel=True)
+    tracker = start_run(make_store(connection, schemas), source="queue", job_run_id=900, run_id="attempt-1")
+    assert set(tracker.items) == {ean}  # the retry works on what its job run claimed, so it is never an empty run
+    row = work(connection, schemas, mine)
+    assert (row["state"], row["run_id"], row["job_run_id"], row["attempt"]) == ("CLAIMED", "attempt-1", 900, 2)
+    assert work(connection, schemas, other_run)["run_id"] == "other"  # another job run's items are not touched
+    assert work(connection, schemas, wanted)["run_id"] == "attempt-0"  # a cancel is closed by the app, never resumed
+
+
+def test_the_cap_of_a_retry_counts_the_adopted_items(db):
+    connection, schemas = db
+    rid = request(connection, schemas)
+    _claimed_by_an_earlier_attempt(connection, schemas, rid)
+    queued, _ = item(connection, schemas, rid)
+    tracker = start_run(
+        make_store(connection, schemas), source="queue", job_run_id=900, run_id="attempt-1", max_products=1
+    )
+    assert len(tracker.items) == 1
+    assert work(connection, schemas, queued)["state"] == "QUEUED"  # the cap was already used by the adopted item
+
+
+def test_a_first_attempt_still_claims_the_queue_and_adopts_nothing(db):
+    connection, schemas = db
+    rid = request(connection, schemas)
+    queued, ean = item(connection, schemas, rid)
+    tracker = start_run(make_store(connection, schemas), source="queue", job_run_id=900, run_id="attempt-0")
+    assert set(tracker.items) == {ean}
+    assert work(connection, schemas, queued)["attempt"] == 1
+
+
 def test_the_guard_marks_open_items_failed_with_job_failed(db):
     connection, schemas = db
     rid = request(connection, schemas)
