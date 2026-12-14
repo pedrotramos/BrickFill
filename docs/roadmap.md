@@ -33,11 +33,34 @@ opening an issue first, so the approach can be agreed before the work starts.
 
 ## Review app
 
-- **Keyboard shortcuts** for the review queue (next product, approve, reject).
-- **Split the largest components**: `ProductPage.tsx` (~1,100 lines) and `SettingsPage.tsx` (~960 lines).
-- **UI tests**: browser tests against the mock catalog, run in CI with a local Postgres.
+- **Split the largest components**: `SettingsPage.tsx` is the largest screen file left.
+- **Faster browser tests in CI**: the suite takes 15 to 21 minutes on the runner. The
+  projects run one after another with one worker on purpose (each has its own server, schemas and read budget).
+  Sharding the projects into parallel CI jobs, each with its own Postgres, would cut the time without removing a spec;
+  serving the built app instead of eight Vite dev servers would cut the contention. The job names would change, so do
+  it before the job becomes a required check.
 - **Large catalogs**: `product_list` counts every match (`COUNT(*) OVER ()`) and searches with `LIKE`; add a trigram
   index on the search text or an estimated count past a threshold.
+
+## After 1.0
+
+Items the 1.0 design planned or deferred, so nobody has to rediscover them:
+
+- **Least-privilege Postgres role for the jobs** (threat model T-02). The production jobs still use the Postgres role
+  `databricks_superuser`; first verify that bundles can create a narrower role and its grants.
+- **Tamper-evident audit.** A hash chain per stream with a verify endpoint (the append-only trigger ships in 1.0; the table
+  owner can still drop it).
+- **Vision probe of other endpoints.** It ran on `databricks-claude-sonnet-5-5` (decision `TOLERANT`,
+  [images-probe.md](images-probe.md)); a cheaper vision endpoint for `images_model_endpoint` needs its own run, and a
+  `STRUCTURED` result would allow switching `parse_mode` to `strict`.
+- **Image retention and rights policy**, with legal input; no deletion code exists.
+- **Impact metric as a setting.** The metric of the percentile is the first informed column; a setting to choose it is not
+  read yet.
+- **Rate limits shared between app instances** (they are per process today).
+- **Existing images of the retailer** (`v_product_images`), "compare with current" and a skip reason for products that have
+  images: dropped from contract v2.
+- **Phase 3 of the plan:** channel readiness, source re-verification and rollback, supplier return, an impact report beyond
+  the basics. `stale_source` exists as a flag and is always false.
 
 ## Done recently
 

@@ -10,6 +10,9 @@ Everything that changes from one retailer to another is configuration, not code.
 | Language-specific vocabulary | Locale packs (`src/brickfill/content/locales/`) | Solution team |
 | Country-specific rules | Market packs (`src/brickfill/content/markets/`) | Solution team |
 | UI language, co-branding | App bundle variables | Whoever deploys the app |
+| Who may do what in the app | `app_admins`, `settings_editors`, `agent_instructions_editors` seed the team (they add people at each start and never change a member); the **Team** screen manages it | Administrators |
+| Daily product limits, monthly credit budget | **Team** screen | Administrators |
+| Guarded batch approval | Global setting `batch_enabled` and `BATCH_*` environment variables | Catalog lead / administrators |
 | Picture uploads in the app | App bundle variable `images_job_id` (job id of "BrickFill · Product images (uploads)"; `none` = uploads off; `grant_access` gives the app CAN_MANAGE_RUN on it) | Whoever deploys the app |
 
 ## Languages
@@ -44,7 +47,7 @@ neutral:
 | Meta description | 70–160 characters, **no required ending** (`required_suffixes: []`) |
 | Fact sheet | Key features, additional features, dimensions and weight, package contents; must include the GTIN, brand and supplier |
 | FAQ | 5–8 questions, official sources only |
-| Images | ≥ 1000 × 1000 px, white background checked when the source allows |
+| Images | One to five per product, short side ≥ 1000 px (rejected below 600), normalized to a 2000 × 2000 white square; not required (`images_required` off). See [Images](images.md) |
 | Units | metric |
 | Other | No emojis; no promotional terms from the locale pack |
 
@@ -86,7 +89,9 @@ shipped markets are `BR`, `ES`, `MX` and `US`; `market` empty disables all marke
 
 ## The Settings screen
 
-The app's **Settings** page (`/settings`) lets the catalog team change the enrichment without a deploy. Values are
+The **Rules** screen (`/rules`; the old addresses `/settings`, `/templates`, `/attributes` and `/instructions` redirect to its
+sections) lets the catalog team change the enrichment without a deploy. This page describes the settings section; the
+others follow below. Values are
 stored in Lakebase (`brickfill_app.app_settings`, `brickfill_app.category_settings`), and every change is audited in
 `brickfill_app.settings_event`.
 
@@ -118,8 +123,8 @@ The app shows the content language of each product as a badge.
   - If the global settings row doesn't exist yet (the app was never started), the job parameters apply.
 - **Existing products:** changing the language does **not** re-enrich products already enriched. Reprocess them
   explicitly with the `ean` job parameter.
-- **Who can edit:** `settings_editors` (app bundle) is a comma-separated allowlist of e-mails. When it is `none` (the default), every
-  app user can edit, and each change is audited with the user's identity.
+- **Who can edit:** people with the *Rules editor* or *Administrator* role (see [Roles and the team](#roles-and-the-team)).
+  Until one exists nobody can edit, and the screen says so. Each change is audited with the user's identity.
 
 ## Category templates
 
@@ -183,8 +188,8 @@ mention the warranty", "avoid the term X"), up to 4,000 characters:
   cannot close its own section;
 - each result records `instructions_version` (and `prompt_version`) in `product_enrichment`, and the instruction hash
   is part of the rules identity, so the prompt cache follows the version;
-- only `agent_instructions_editors` may edit them (e-mails; `none` falls back to `settings_editors`). Unlike Settings,
-  nobody may edit them while both are `none`.
+- the same people who edit rules may edit them (the *Rules editor* and *Administrator* roles). `agent_instructions_editors`
+  only seeds the Rules editor role (`none` falls back to `settings_editors`).
 
 ## Bundle variables
 
@@ -199,13 +204,112 @@ optional values use `none` for "not set":
 | Variable | Env | Default | Effect |
 | --- | --- | --- | --- |
 | `content_language`, `catalog_language`, `content_profile`, `market` | `CONTENT_LANGUAGE_DEFAULT`, `CATALOG_LANGUAGE_DEFAULT`, `CONTENT_PROFILE_DEFAULT`, `MARKET_DEFAULT` | same as the platform bundle (`none` where the platform bundle is empty) | Seed the global settings on the app's first start; later changes are made on Settings |
-| `settings_editors` | `SETTINGS_EDITORS` | `none` | Who may edit Settings, category templates and attribute requirements |
-| `agent_instructions_editors` | `AGENT_INSTRUCTIONS_EDITORS` | `none` | Who may edit the agent instructions (`none`: `settings_editors`; nobody when both are `none`) |
+| `app_admins` | `APP_ADMINS` | `none` | E-mails that become administrators (added at each start if not yet in the team). Needed to edit rules in a new deployment |
+| `settings_editors` | `SETTINGS_EDITORS` | `none` | E-mails that become Rules editors, added at each start if not yet in the team (settings, category templates, attribute requirements) |
+| `agent_instructions_editors` | `AGENT_INSTRUCTIONS_EDITORS` | `none` | E-mails that become Rules editors, added at each start if not yet in the team (`none`: the `settings_editors` list) |
+| `timezone_id` | `TIMEZONE_ID` | `UTC` | Time zone of the app's "today" (the daily product limit) and of the monthly credit budget |
+| `images_job_id` | `IMAGES_JOB_ID` | `none` | Job id of "BrickFill · Product images (uploads)"; `none` turns picture uploads off |
 | `category_templates_seed` | `CATEGORY_TEMPLATES_SEED` | `none` | JSON file in `config/` with templates inserted once at start (initial load) |
 | `ui_default_language` | `UI_DEFAULT_LANGUAGE` | `en` | UI language when the browser matches none of the shipped languages |
 | `brand_customer_name` | `BRAND_CUSTOMER_NAME` | `none` | Co-branding: the header reads "BrickFill · for &lt;name&gt;" |
 | `brand_customer_logo_url` | `BRAND_CUSTOMER_LOGO_URL` | `none` | Customer logo next to the BrickFill mark (https or same-origin only) |
 | `brand_accent_color` | `BRAND_ACCENT_COLOR` | `none` | `#RRGGBB` accent that replaces the BrickFill primary color, with readable text chosen automatically |
+
+## Roles and the team
+
+Four roles decide what a person may do. A person may hold several; the server checks the capability on every write and on
+the reads that expose people or money (a missing role is `403 FORBIDDEN`).
+
+| Capability | Reviewer | Requester | Rules editor | Administrator |
+| --- | :-: | :-: | :-: | :-: |
+| Read the catalog, the audit and the runs | ✓ | ✓ | ✓ | ✓ |
+| Review: check, edit with evidence, evidence, images | ✓ | | | ✓ |
+| Approve or reject | ✓ | | | ✓ |
+| Guarded batch approval (when `batch_enabled` is on) | ✓ | | | ✓ |
+| Request an enrichment, cancel one's own | | ✓ | | ✓ |
+| Edit rules: settings, templates, requirements, instructions, criticality, image rules | | | ✓ | ✓ |
+| Manage the team, the limits and the budget, export the audit, cancel any request | | | | ✓ |
+
+- **Seeding.** At every start, `app_admins`, `settings_editors` and `agent_instructions_editors` add the people they name
+  who are not in the team yet (source `ENV_SEED`). They never change or remove an existing member, so removing an
+  e-mail from a variable removes nobody. Manage the team on the **Team** screen.
+- **People not in the team** get the workspace *default roles*, reviewer and requester at first, so an upgrade does not
+  lock reviewers out. An administrator can narrow them (even to none) for a closed team.
+- **Identity.** Every request must carry the e-mail Databricks Apps forwards (`X-Forwarded-Email`); it is lower-cased and an
+  invalid one is refused. The app is meant to be reachable only through the Apps proxy.
+
+## Limits and budget
+
+Administrators set them on the **Team** screen; the enrichment confirmation applies them, and the request applies them
+again, atomically.
+
+- **Daily products per person.** The number of distinct products a person queued today (in `timezone_id`) against their own
+  limit, or the workspace default. Products over the limit are listed as skipped in the plan (`USER_LIMIT`).
+- **Monthly credit budget.** Credits used by finished items plus the reservation of open items (the median credits of the
+  last finished items, 8 until there are some) against the budget. Products that would pass it are skipped (`BUDGET`), an
+  alert shows at the alert percent (80 by default), and the enrichment job itself stops with `BUDGET_EXHAUSTED` before a paid
+  call when the budget is spent.
+- **Per run.** `enrichment_max_products` (app bundle, 50 by default) caps the products of one request; `job_max_products` (job parameter)
+  caps what an operator can pass to the job by hand (500 by default).
+- **Rate limits** are in [Web security](#web-security).
+
+## Rules per category
+
+The **Rules** screen shows, for a category, the effective value of every rule and where it comes from (`explain`): the
+profile and market (`BASE`), the global settings, a category template, or a department, category or subcategory override.
+Saving an override that a template already sets for that category is refused with `409 RULE_CONFLICT`, so the order of layers
+never hides a rule. Saves are versioned and checked against the revision they were read from.
+
+**Criticality** decides what an edit needs. The default comes from the contract, never from attribute names: an attribute with
+a unit, or the roles `size` and `model`, is *critical*; the roles `color`, `brand`, `manufacturer`, `supplier`, `taxonomy`
+and `other`, and an attribute with no signal, are *standard*; generated text is *editorial*. A rules editor may override it
+per subcategory and attribute.
+
+| Criticality | An edit needs |
+| --- | --- |
+| Critical | A source URL with an excerpt, or a screenshot |
+| Standard | A source URL, or a reason of at least 10 characters |
+| Editorial | No evidence, but the deterministic validators must pass (length, forbidden terms, emojis, links) |
+
+The review step also needs one of five reasons to reject (`SOURCE_OUTDATED`, `WRONG_VARIANT`, `VALUE_CONTRADICTS_SOURCE`,
+`OUT_OF_EDITORIAL_STANDARD`, `OTHER` with a note); a rejection may suggest a rule, which appears on the Rules screen.
+
+## Image rules
+
+The `images_*` rules sit in the content profile and are edited per category like any other rule. Defaults:
+
+| Rule | Default | Effect |
+| --- | --- | --- |
+| `images_enabled` | on | Collect and score images |
+| `images_required` | **off** | On: a product without a confirmed image set cannot be approved |
+| `images_min_images`, `images_max_images`, `images_recommended_min` | 1, 5, 3 | Size of the set |
+| `images_max_candidates` | 12 | Candidates kept per product |
+| `images_reject_below`, `images_min_side` | 600, 1000 px | Short side: rejected below the first, flagged below the second |
+| `images_min_sharpness` | 20 | Below it the image is flagged |
+| `images_canvas`, `images_aspect`, `images_background`, `images_fill_percent`, `images_format` | 2000, `1:1`, `#FFFFFF`, 85, `jpeg` | The normalized output |
+| `images_allow_non_white` | off | Accept a background that cannot be flattened |
+| `images_allowed_roles` | front, back, side, angle, detail, in use | Roles that may enter the set |
+| `images_min_consistency` | 80 | The set's consistency score the proposal tries to keep |
+| `images_require_rights_cleared` | off | On: usage rights must be marked *cleared* before the product can be approved. The **Publish approved** job has a parameter of the same name (default `false`) that holds back images that are not cleared; set both to enforce it end to end |
+
+The old keys `image_min_width` and `image_min_height` still work. [Images](images.md) explains the pipeline.
+
+## Guarded batch approval
+
+Approving many products at once is off until a rules editor or administrator sets the global setting `batch_enabled`
+(`PUT /api/settings`, key `batch_enabled`). While it is off every batch route answers `403 BATCH_DISABLED`, administrators
+included. The server picks the products that qualify (untouched since their result, no validation issue, evidence on every
+required attribute, every critical attribute verified by rule, no image problem, no blocker a single approval would
+raise), draws a sample for a person to judge, and releases the batch only when the sample has no more defects than allowed.
+Environment variables of the app tighten it (not bundle variables: add them to `resources.apps.*.config.env` in
+`app/brickfill/databricks.yml`); each is clamped to a safe range, so a typo never widens it:
+
+| Env | Range | Default | Effect |
+| --- | --- | --- | --- |
+| `BATCH_SAMPLE_RATE` | 0.05 to 0.10 | 0.10 | Share of the batch a person judges (at least 5, at most 25 products) |
+| `BATCH_MAX_DEFECTS` | 0 to 25 | 0 | Sample products judged defective that still allow the release |
+| `BATCH_MAX_SIZE` | 1 to 200 | 200 | Products in one batch |
+| `BATCH_MIN_IMAGE_CONSISTENCY` | 0 to 100 | 80 | Stored with the batch; not applied, because a batch never takes a product its single approval would block |
 
 ## Enrichment queue
 
@@ -227,7 +331,7 @@ The app sets a Content-Security-Policy, `X-Content-Type-Options: nosniff`, a ref
 every response; refuses writes from another site (a foreign `Origin` or `Sec-Fetch-Site: cross-site` gets
 `403 CROSS_ORIGIN_FORBIDDEN`); and limits each signed-in user per minute to 300 reads, 60 writes, 10 enrichment requests
 and 20 screenshot uploads (`429 RATE_LIMITED` with `Retry-After`). Two environment variables of the app (not bundle
-variables; set them in `app.yaml` only when needed) adjust this:
+variables; add them to `resources.apps.*.config.env` in `app/brickfill/databricks.yml` only when needed) adjust this:
 
 | Env | Default | Effect |
 | --- | --- | --- |

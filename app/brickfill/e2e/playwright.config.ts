@@ -26,6 +26,30 @@ const securityURL = `http://127.0.0.1:${SECURITY_PORT}`;
 // and the polish specs (the en-XA layout pass and the focus walk), which only read, on a fifth
 const POLISH_PORT = PORT + 4;
 const polishURL = `http://127.0.0.1:${POLISH_PORT}`;
+// The specs that used to share the first server read about 4,100 times in 7 minutes there, and the budget ran out at
+// random (a 429 on whichever came last; measured per spec by logging every limiter decision). Three more servers carry
+// them now, grouped so that each group's peak stays far below the 300 reads a minute one person may make. A spec file not
+// named in any group (a new spec) runs on the first server, with routes.spec.ts.
+const IMAGES_PORT = PORT + 5;
+const imagesURL = `http://127.0.0.1:${IMAGES_PORT}`;
+const GALLERY_PORT = PORT + 6;
+const galleryURL = `http://127.0.0.1:${GALLERY_PORT}`;
+const BATCH_PORT = PORT + 7;
+const batchURL = `http://127.0.0.1:${BATCH_PORT}`;
+const GROUPS = {
+  images: ['images', 'rules', 'catalog', 'team-audit', 'smoke'],
+  gallery: ['images', 'csp', 'catalog-url', 'critical-paths'],
+  batch: ['batch-switch', 'batch', 'zz-batch-release', 'surfaces'],
+} as const;
+const OWN_SERVER = ['enrichment', 'workstation', 'workstation-polish', 'workstation-edit', 'en-xa', 'focus-walk'];
+const files = (names: readonly string[]) => new RegExp(`(^|/)(${names.join('|')})\\.spec\\.ts$`);
+// images.spec.ts alone reads about 440 times in 30 seconds, more than one budget holds, so its last three describe blocks
+// (the Catalog gallery, the gates and the phone checks) run on the gallery server. Playwright matches `grep` against
+// "<project> <file> <describe> <test>", so this names only images.spec.ts: every test of it runs exactly once, in one of the
+// two projects, and a new describe block stays with the first half.
+const IMAGES_SECOND_HALF = /images\.spec\.ts (the Catalog gallery|gates of the Images step|on a phone) /;
+const NOT_IMAGES_OR_SECOND_HALF = new RegExp(`^(?!.*images\\.spec\\.ts )|${IMAGES_SECOND_HALF.source}`);
+const SERVER_START_MS = 180_000; // eight servers start together; on a 4-core runner that takes longer than with three
 const reuse = process.env.E2E_REUSE_SERVER === '1';
 // Outputs go to app/brickfill/build, which git, Prettier, ESLint and the bundle sync already ignore.
 const OUT = '../build/e2e';
@@ -53,8 +77,25 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: /(enrichment|workstation(-polish|-edit)?|en-xa|focus-walk)\.spec\.ts/,
+      testIgnore: files([...OWN_SERVER, ...GROUPS.images, ...GROUPS.gallery, ...GROUPS.batch]),
       use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'images',
+      testMatch: files(GROUPS.images),
+      grepInvert: IMAGES_SECOND_HALF,
+      use: { ...devices['Desktop Chrome'], baseURL: imagesURL },
+    },
+    {
+      name: 'gallery',
+      testMatch: files(GROUPS.gallery),
+      grep: NOT_IMAGES_OR_SECOND_HALF,
+      use: { ...devices['Desktop Chrome'], baseURL: galleryURL },
+    },
+    {
+      name: 'batch',
+      testMatch: files(GROUPS.batch),
+      use: { ...devices['Desktop Chrome'], baseURL: batchURL },
     },
     {
       name: 'workstation',
@@ -78,16 +119,16 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], baseURL: enrichURL },
     },
   ],
-  // Reads are limited to 300 a minute per address (server/security/rate-limit.ts) and the fixture has one address, so
+  // Reads are limited to 300 a minute per person (server/security/rate-limit.ts; in fixture mode per X-Dev-User), so
   // specs that together read more than that failed at random when run in one go (a 429 "Too many requests" on whichever
-  // came last). Each group below has its own server, its own schemas and so its own budget; they run one after another.
+  // came last). Each project has its own server, its own schemas and so its own budget; they run one after another.
   webServer: [
     {
       command: 'npm run dev',
       cwd: '..',
       url: `${baseURL}/health`,
       reuseExistingServer: reuse,
-      timeout: 120_000,
+      timeout: SERVER_START_MS,
       // the rest of the environment (BRICKFILL_FIXTURE_PG_*) is inherited
       env: {
         BRICKFILL_FIXTURE: '1',
@@ -103,7 +144,7 @@ export default defineConfig({
       cwd: '..',
       url: `${enrichURL}/health`,
       reuseExistingServer: reuse,
-      timeout: 120_000,
+      timeout: SERVER_START_MS,
       env: {
         BRICKFILL_FIXTURE: '1',
         BRICKFILL_FIXTURE_RESET: reuse ? '0' : '1',
@@ -120,7 +161,7 @@ export default defineConfig({
       cwd: '..',
       url: `${workstationURL}/health`,
       reuseExistingServer: reuse,
-      timeout: 120_000,
+      timeout: SERVER_START_MS,
       env: {
         BRICKFILL_FIXTURE: '1',
         BRICKFILL_FIXTURE_RESET: reuse ? '0' : '1',
@@ -136,7 +177,7 @@ export default defineConfig({
       cwd: '..',
       url: `${securityURL}/health`,
       reuseExistingServer: reuse,
-      timeout: 120_000,
+      timeout: SERVER_START_MS,
       env: {
         BRICKFILL_FIXTURE: '1',
         BRICKFILL_FIXTURE_RESET: reuse ? '0' : '1',
@@ -153,7 +194,7 @@ export default defineConfig({
       cwd: '..',
       url: `${polishURL}/health`,
       reuseExistingServer: reuse,
-      timeout: 120_000,
+      timeout: SERVER_START_MS,
       env: {
         BRICKFILL_FIXTURE: '1',
         BRICKFILL_FIXTURE_RESET: reuse ? '0' : '1',
@@ -161,6 +202,54 @@ export default defineConfig({
         LAKEBASE_APP_SCHEMA: 'polish_e2e_app',
         LAKEBASE_SYNC_SCHEMA: 'polish_e2e_serving',
         LAKEBASE_RESULTS_SCHEMA: 'polish_e2e_results',
+      },
+    },
+    {
+      // the first half of images.spec.ts and the Rules, Catalog, Team and Audit specs
+      command: 'npm run dev',
+      cwd: '..',
+      url: `${imagesURL}/health`,
+      reuseExistingServer: reuse,
+      timeout: SERVER_START_MS,
+      env: {
+        BRICKFILL_FIXTURE: '1',
+        BRICKFILL_FIXTURE_RESET: reuse ? '0' : '1',
+        DATABRICKS_APP_PORT: String(IMAGES_PORT),
+        LAKEBASE_APP_SCHEMA: 'images_e2e_app',
+        LAKEBASE_SYNC_SCHEMA: 'images_e2e_serving',
+        LAKEBASE_RESULTS_SCHEMA: 'images_e2e_results',
+      },
+    },
+    {
+      // the second half of images.spec.ts (gallery, gates, phone), CSP, catalog URL, critical paths
+      command: 'npm run dev',
+      cwd: '..',
+      url: `${galleryURL}/health`,
+      reuseExistingServer: reuse,
+      timeout: SERVER_START_MS,
+      env: {
+        BRICKFILL_FIXTURE: '1',
+        BRICKFILL_FIXTURE_RESET: reuse ? '0' : '1',
+        DATABRICKS_APP_PORT: String(GALLERY_PORT),
+        LAKEBASE_APP_SCHEMA: 'gallery_e2e_app',
+        LAKEBASE_SYNC_SCHEMA: 'gallery_e2e_serving',
+        LAKEBASE_RESULTS_SCHEMA: 'gallery_e2e_results',
+      },
+    },
+    {
+      // guarded batch approval (zz-batch-release still runs last of its group) and surfaces
+      command: 'npm run dev',
+      cwd: '..',
+      url: `${batchURL}/health`,
+      reuseExistingServer: reuse,
+      timeout: SERVER_START_MS,
+      env: {
+        BRICKFILL_FIXTURE: '1',
+        BRICKFILL_FIXTURE_RESET: reuse ? '0' : '1',
+        DATABRICKS_APP_PORT: String(BATCH_PORT),
+        LAKEBASE_APP_SCHEMA: 'batch_e2e_app',
+        LAKEBASE_SYNC_SCHEMA: 'batch_e2e_serving',
+        LAKEBASE_RESULTS_SCHEMA: 'batch_e2e_results',
       },
     },
   ],

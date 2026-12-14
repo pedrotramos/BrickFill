@@ -991,7 +991,7 @@ def test_a_connection_to_a_public_host_is_refused_at_once():
     with pytest.raises(NetworkDenied):
         socket.create_connection(("93.184.215.14", 443), timeout=1)
     with pytest.raises(NetworkDenied):
-        socket.getaddrinfo("gtm-ai-agent.cloud.databricks.com", 443)
+        socket.getaddrinfo("workspace.example.invalid", 443)
 
 
 def test_loopback_stays_reachable_for_the_throwaway_postgres():

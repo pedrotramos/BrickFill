@@ -94,10 +94,10 @@ variables:
     description: Optional market pack (BR, ES, MX, US); none = no market-specific rules
     default: none
   settings_editors:
-    description: Comma-separated e-mails that become Rules editors (who may change Settings) on the first start; none = nobody, and nobody can edit rules until an administrator is configured (app_admins). Changes are always audited
+    description: Comma-separated e-mails that become Rules editors (who may change Settings) at each start (people not yet in the team are added, members are never changed or removed); none = nobody, and nobody can edit rules until an administrator is configured (app_admins). Changes are always audited
     default: none
   app_admins:
-    description: Comma-separated e-mails that become administrators (team, limits, budget, audit export) on the first start; none = nobody. Needed to edit rules in a new deployment; afterwards manage the team in the app
+    description: Comma-separated e-mails that become administrators (team, limits, budget, audit export) at each start (people not yet in the team are added, members are never changed or removed); none = nobody. Needed to edit rules in a new deployment; afterwards manage the team in the app
     default: none
   timezone_id:
     description: Time zone (IANA name) of the app's "today" and month for the daily product limit and the monthly credit budget

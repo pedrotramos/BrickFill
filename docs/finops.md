@@ -33,6 +33,9 @@ discount).
 | Lakebase | DBUs while the compute is awake (`LAKEBASE`, database serverless compute) | ~0.21 DBU per CU-hour, scaling between 0.5 and 16 CU with the load; suspends after 30 min without connections | Fixed: review hours plus job runs; reviewers at once and Lakebase loads raise the CU |
 | Synced table | DBUs of the snapshot pipeline (`LAKEFLOW_CONNECT` / `DLT`) | Only when refreshed | Catalog refresh frequency |
 | Evidence Volume | Cloud object storage | ~3–5 GB of screenshots per 1,000 products | Products enriched; cents per month |
+| Product images (`images` task) | Model tokens (`MODEL_SERVING`): one vision call per product, up to 8 images of at most 1,024 px each, and a fixed rubric; serverless seconds of the task (`JOBS`). **No Firecrawl credits** | Per call, from the vision probe on `databricks-claude-sonnet-5-5` ([images-probe.md](images-probe.md)): about 1.4k prompt tokens per 1024 px image and a ~7k-token rubric read from the prompt cache after the first call. **Not measured on an enrichment run yet** | Products with image candidates; `collect_images`; `images_model_endpoint` |
+| Picture uploads (images job) | Serverless DBUs per run (`JOBS`), no network and no model call | Not measured; one short run per upload burst | Uploads |
+| Image Volumes | Cloud object storage: originals and three renditions per image, and the published copies | Not measured | Images kept; cents per month |
 
 **Source discovery.** `system.ai.web_search` is not available in every cloud. By default
 (`use_native_web_search: "false"`), discovery uses Firecrawl search, already included in the credits above. With
@@ -43,6 +46,12 @@ Firecrawl credits; the research trace counts them in `web_searches`.
 - With Sonnet-class and GPT-class models, the variable cost per product is almost all model.
 - With Haiku, the serverless job and Firecrawl weigh as much as the model.
 - `model_endpoint` is the main cost decision of the project.
+
+**Capping spend in the app.** Administrators can set a daily product limit per person and a monthly credit budget on the
+**Team** screen; the enrichment confirmation shows the credits and minutes before anything runs, and a run stops before any paid
+call when the budget is spent (`BUDGET_EXHAUSTED`). The reservation per product is the median of the last finished items,
+8 credits until there is history. `enrichment_max_products` caps one request. Turning images off for a request, or with
+`collect_images=false`, removes their model tokens.
 
 ## 2. Cost per product, by model
 

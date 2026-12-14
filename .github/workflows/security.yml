@@ -44,7 +44,12 @@ jobs:
           enable-cache: true
       # Audits exactly what uv.lock pins (production set). pip-audit runs through uvx, so it is not a project dependency.
       - run: uv export --frozen --no-dev --no-emit-project --no-hashes -o "$RUNNER_TEMP/requirements-audit.txt"
-      - run: uvx pip-audit --no-deps --disable-pip -r "$RUNNER_TEMP/requirements-audit.txt"
+      # orjson (up to 3.13.0, the latest release) has four advisories without a fixed version. It is reached only through
+      # langsmith, which BrickFill never imports. The ignore expires: after the date below this job fails until someone
+      # re-checks. Reasons and the way out are in SECURITY.md ("Known advisories").
+      - run: uvx pip-audit --no-deps --disable-pip -r "$RUNNER_TEMP/requirements-audit.txt" --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406
+      - name: The ignored advisories have not expired
+        run: '[[ "$(date -u +%F)" < "2027-02-15" ]] || { echo "The orjson ignores expired; see SECURITY.md"; exit 1; }'
 
   codeql:
     name: CodeQL (${{ matrix.language }})

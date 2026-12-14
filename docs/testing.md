@@ -19,29 +19,49 @@ docker compose -f docker-compose.dev.yml up -d        # Postgres on 127.0.0.1:54
 cd app/brickfill && npm ci                            # the app the tests start
 cd e2e && npm ci
 npx playwright install chromium                       # Playwright's own download, not the npm mirror
-npm test                                              # starts three dev servers, re-seeded every run
+npm test                                              # starts eight dev servers, re-seeded every run
 ```
 
 With another Postgres, set the discrete variables (never a URL): `BRICKFILL_FIXTURE_PG_HOST`, `_PORT`, `_DATABASE`,
-`_USER`, `_PASSWORD`. If port 8000 is taken, set `E2E_PORT` (the next two ports are used as well).
+`_USER`, `_PASSWORD`. If port 8000 is taken, set `E2E_PORT` (the next seven ports are used as well).
 
 | What | How |
 |---|---|
 | One spec | `npx playwright test specs/routes.spec.ts` |
 | One test | `npx playwright test -g "reject needs one of five reasons"` |
-| One project | `--project=chromium`, `--project=workstation` or `--project=enrichment` |
+| One project | `--project=<name>`: `chromium`, `images`, `gallery`, `batch`, `workstation`, `security`, `polish` or `enrichment` |
 | Reuse servers already running | `E2E_REUSE_SERVER=1` (their data is whatever they hold: restart them to start clean) |
 | Look at a failure | `npx playwright show-trace ../build/e2e/test-results/<test>/trace.zip` |
 | The full report (CI also uploads it as `playwright-report`) | `CI=1 npm test`, then `npx playwright show-report ../build/e2e/playwright-report` |
 
-### Why three servers
+### Why eight servers
 
-The server limits reads to 300 a minute per person (`X-Dev-User` in fixture mode). The specs that read the most
-(`workstation*.spec.ts`, `enrichment.spec.ts`) each get a server, schemas and so a budget of their own; the rest share the
-first. The projects run one after another with one worker, and specs use disjoint products (`e2e/support/fixture.ts`)
-so none depends on another's writes. A new spec takes a product no one else uses, or only reads.
+The server limits reads to 300 a minute per person (`X-Dev-User` in fixture mode), the same limit as production. Each
+project has its own server, its own schemas and so its own budget; the projects run one after another with one worker.
 
-A full run takes about 7 minutes on a laptop and about 10 on the CI runner (the three servers start together, about 1.5 minutes of it).
+| Project | Specs |
+| --- | --- |
+| `chromium` | `routes`, `route-registry`, and any spec not named below (a new spec lands here) |
+| `images` | the first four describe blocks of `images`, `rules`, `catalog`, `team-audit`, `smoke` |
+| `gallery` | the last three describe blocks of `images` (Catalog gallery, gates, phone), `csp`, `catalog-url`, `critical-paths` |
+| `batch` | `batch-switch`, `batch`, `zz-batch-release` (still last of its group), `surfaces` |
+| `workstation` | `workstation`, `workstation-edit`, `workstation-polish` |
+| `security` | `e2e/security/*` (they burst the limiter on purpose) |
+| `polish` | `en-xa`, `focus-walk` |
+| `enrichment` | `enrichment` (enrichment on, dispatcher off) |
+
+The groups were drawn from a measurement: every limiter decision logged per spec. Together the specs that used to share
+one server read about 4,100 times in 7 minutes, and `images.spec.ts` alone about 440 times in 30 seconds, more than one
+person's budget holds (300 at once, refilled at 5 a second); that is why it is split by describe block (`grep` and
+`grepInvert` on its file name in `playwright.config.ts`, so each of its tests runs exactly once). Replaying the measured
+reads against each new group, the tightest (`gallery`) still had about 140 of its 300 reads in hand at its peak. A spec that reads a lot goes in a group with room, or gets a server
+of its own; specs use disjoint products (`e2e/support/fixture.ts`) so none depends on another's writes. A new spec takes
+a product no one else uses, or only reads.
+
+A full run (410 tests) takes about 13 minutes on a laptop and 15 to 21 on the CI runner (two runs: 15 and 21 minutes;
+the runner's speed varies), the eight servers starting together being about 1.5 minutes of it (each may take up to 3
+minutes before the run gives up). Eight resident dev servers make each spec a little slower than five did: about 10% on
+a laptop for a project whose specs did not move. The CI job's timeout is 30 minutes, and it caches Chromium by the e2e lock file.
 
 ## What is covered
 

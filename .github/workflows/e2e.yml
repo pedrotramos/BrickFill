@@ -29,7 +29,8 @@ jobs:
   e2e:
     name: Playwright (chromium)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A full run took 15 and 21 minutes on the runner (410 tests on eight servers, which start together); 30 leaves room.
+    timeout-minutes: 30
     # Fixture mode wants a Postgres on 127.0.0.1:54329. It trusts the runner, so no password exists to store or leak.
     services:
       postgres:
@@ -60,8 +61,21 @@ jobs:
       - run: npm ci
       - run: npm ci
         working-directory: app/brickfill/e2e
+      # The browser build is keyed by the lock file (it pins the Playwright version), so a cache hit skips the download
+      # of about 150 MB; the system libraries are installed either way because they live outside the cache.
+      - name: Cache Chromium
+        id: chromium-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('app/brickfill/e2e/package-lock.json') }}
       - name: Install Chromium (Playwright download, with system libraries)
+        if: steps.chromium-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
+        working-directory: app/brickfill/e2e
+      - name: Install Chromium system libraries (browser restored from cache)
+        if: steps.chromium-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
         working-directory: app/brickfill/e2e
       - run: npm test
         working-directory: app/brickfill/e2e

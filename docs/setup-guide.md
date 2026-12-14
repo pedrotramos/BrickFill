@@ -268,7 +268,9 @@ variables, and a required variable without a value makes `validate` fail with it
 | `admins_group`, `reviewers_group`, `budget_policy_id` | Same values as the root bundle |
 | `lakebase_app_schema` | Default `brickfill_app`; must match the root bundle's `lakebase_schema` |
 | `content_language`, `catalog_language`, `content_profile`, `market` | Defaults shown in Settings until the team saves app-level settings; keep them equal to the root bundle |
-| `settings_editors` | Comma-separated e-mails allowed to change Settings; `none` (default) = every app user (always audited) |
+| `app_admins` | Comma-separated e-mails that become administrators (team, limits, budget, audit export). **Set it before the app starts**: with `none` (default) nobody can edit rules until an administrator exists |
+| `settings_editors`, `agent_instructions_editors` | Comma-separated e-mails that become Rules editors; `none` (default) = nobody. Afterwards the **Team** screen manages roles |
+| `timezone_id`, `images_job_id` | Time zone of the daily limit (`UTC` by default); job id of the picture-uploads job (`none` = uploads off) |
 | `ui_default_language` | UI language when the browser's is not supported: `en` (default), `pt-BR` or `es` |
 | `brand_customer_name`, `brand_customer_logo_url`, `brand_accent_color` | Optional co-branding: "BrickFill · for &lt;customer&gt;", a logo (https URL or app path) and a `#RRGGBB` accent; `none` (default) = off |
 
@@ -690,7 +692,7 @@ How changes behave:
   enriched in.
 - **Concurrency:** saves use optimistic concurrency. If someone else saved first, the app asks to reload.
 - **Audit:** every changed field is recorded with its author in the history.
-- **Who can edit:** `settings_editors` restricts editing; `none` (the default) means every app user.
+- **Who can edit:** people with the Rules editor or Administrator role. `app_admins`, `settings_editors` and `agent_instructions_editors` add them at each start (never changing an existing member); with all three `none` (the default) nobody can edit until an administrator is configured. Every change is audited.
 
 Precedence and the full list of fields: [docs/configuration.md](configuration.md).
 
@@ -868,7 +870,7 @@ What it costs and how to check it is in [docs/finops.md](finops.md). Suggested r
 | App: "user not identified" when saving | The request didn't go through Databricks Apps, which identifies the user. Locally, `LOCAL_REVIEWER_EMAIL` is missing | Open the app through its Databricks Apps URL; locally, set `LOCAL_REVIEWER_EMAIL` in `.env` |
 | App: another edit of this attribute was saved at the same time | Two edits of the same attribute arrived together | Reload the product and check the active value |
 | Settings: "someone else saved these settings" (409) | Two people saved the same settings | Reload, check the history and save again |
-| Settings is read-only | Your e-mail isn't in `settings_editors` | Ask an admin to add it, or set the variable to `none` |
+| Rules (Settings) are read-only | You are not a Rules editor or an administrator, or none exists yet | Ask an administrator to give you the role on the **Team** screen; on a new deployment set `app_admins` and redeploy the app |
 | Publication fails with `refusing to delete them` | No approved product read from Lakebase while the destination has rows | Check `lakebase_schema` and `brickfill_app.product_review` (9.1) |
 
 ## Security
