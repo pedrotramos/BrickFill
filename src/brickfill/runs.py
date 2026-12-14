@@ -33,10 +33,6 @@ OPEN_STATES = ("CLAIMED", "RUNNING")
 DEFAULT_JOB_MAX_PRODUCTS = 500
 # credits a product costs when nothing finished yet to measure (docs/finops.md: 5-10)
 DEFAULT_RESERVATION = 8
-# An attempt adopts an open item of its Jobs run only when the item's heartbeat (stage_at) has not moved for this long:
-# a live attempt moves it at the claim, at every stage and at the adoption, so two overlapping attempts never both take
-# it. A retry that starts sooner adopts nothing and the app's reconciler closes the items once the Jobs run is over.
-ADOPT_LEASE_SECONDS = 30
 # job mode -> enrichment_request.source of the items the job inserts itself
 REQUEST_SOURCES = {"scheduled": "DAILY_BATCH", "ean": "OPERATOR"}
 
@@ -179,9 +175,10 @@ class RunStore:
 
     # -- queue --------------------------------------------------------------------------------------------------
 
-    def claim(self, *, job_run_id: int, run_id: str, max_products: int = 0) -> list[Item]:
+    def claim(self, *, job_run_id: int, run_id: str, max_products: int = 0, task_attempt: int = 1) -> list[Item]:
         """Take the ``QUEUED`` items by ``(priority DESC, created_at)``, at most ``max_products`` (0: all). Rows another
-        transaction holds are skipped (``FOR UPDATE SKIP LOCKED``) and an item the app asked to cancel is left alone."""
+        transaction holds are skipped (``FOR UPDATE SKIP LOCKED``) and an item the app asked to cancel is left alone.
+        ``attempt`` records ``task_attempt``, the ordinal of this task attempt (see ``adopt``)."""
         statement = f"""
             WITH picked AS (
               SELECT id FROM {self.app}.work_item
@@ -191,38 +188,34 @@ class RunStore:
               FOR UPDATE SKIP LOCKED
             ), claimed AS (
               UPDATE {self.app}.work_item w
-              SET state = 'CLAIMED', job_run_id = %s, run_id = %s, attempt = w.attempt + 1,
+              SET state = 'CLAIMED', job_run_id = %s, run_id = %s, attempt = %s,
                   started_at = now(), stage_at = now()
               FROM picked WHERE w.id = picked.id
               RETURNING w.id, w.ean, w.request_id, w.priority, w.created_at
             )
             SELECT id, ean, request_id FROM claimed ORDER BY priority DESC, created_at, id"""
-        rows = self.run(lambda c: c.execute(statement, (max_products or None, job_run_id, run_id)).fetchall())
+        rows = self.run(
+            lambda c: c.execute(statement, (max_products or None, job_run_id, run_id, task_attempt)).fetchall()
+        )
         return [Item(int(row[0]), str(row[1]), int(row[2])) for row in rows]
 
-    def adopt(self, *, job_run_id: int, run_id: str) -> list[Item]:
+    def adopt(self, *, job_run_id: int, run_id: str, task_attempt: int) -> list[Item]:
         """Take over the items an earlier attempt of the same Jobs run claimed and never finished (``CLAIMED`` or
-        ``RUNNING`` under another ``run_id``): a retried task works on them instead of finding an empty queue and
-        leaving them open for ever. An item whose cancellation was asked for is left to the app, which closes it.
+        ``RUNNING``): a retried task works on them instead of finding an empty queue and leaving them open for ever. An
+        item whose cancellation was asked for is left to the app, which closes it.
 
-        Exclusive: a row another attempt is adopting is skipped (``FOR UPDATE SKIP LOCKED``), and an item whose
-        heartbeat moved within ``ADOPT_LEASE_SECONDS`` belongs to a live attempt and is left to it. The new ``run_id``
-        makes the attempt the owner: every later write of the item checks it, so a superseded attempt cannot write."""
+        Ownership follows the attempt number. Databricks starts attempt N+1 of a task only after attempt N ended, and
+        ``task_attempt`` (the task's ``execution_count``, which also counts repairs) grows with each one; ``attempt``
+        holds the number of the item's owner. One atomic UPDATE hands an item only to a strictly higher number, so a
+        sequential retry adopts at once (no wait window) while two simultaneous adopters, or an older attempt, cannot
+        both win. The new ``run_id`` makes the adopter the owner: every later write of the item checks it, so a
+        superseded attempt cannot write."""
         statement = f"""
-            WITH picked AS (
-              SELECT id FROM {self.app}.work_item
-              WHERE job_run_id = %s AND state IN ('CLAIMED', 'RUNNING') AND NOT cancel_requested
-                AND run_id IS DISTINCT FROM %s
-                AND (stage_at IS NULL OR stage_at < now() - make_interval(secs => %s))
-              ORDER BY id
-              FOR UPDATE SKIP LOCKED
-            )
-            UPDATE {self.app}.work_item w
-            SET state = 'CLAIMED', run_id = %s, attempt = w.attempt + 1, stage_at = now()
-            FROM picked WHERE w.id = picked.id
-            RETURNING w.id, w.ean, w.request_id"""
-        params = (job_run_id, run_id, ADOPT_LEASE_SECONDS, run_id)
-        rows = self.run(lambda c: c.execute(statement, params).fetchall())
+            UPDATE {self.app}.work_item
+            SET state = 'CLAIMED', run_id = %s, attempt = %s, stage_at = now()
+            WHERE job_run_id = %s AND state IN ('CLAIMED', 'RUNNING') AND NOT cancel_requested AND attempt < %s
+            RETURNING id, ean, request_id"""
+        rows = self.run(lambda c: c.execute(statement, (run_id, task_attempt, job_run_id, task_attempt)).fetchall())
         return [Item(int(row[0]), str(row[1]), int(row[2])) for row in rows]
 
     def insert_claimed(
@@ -474,6 +467,7 @@ def start_run(
     max_products: int = 0,
     eans: Sequence[str] | Callable[[], Sequence[str]] = (),
     collect_images: bool = True,
+    task_attempt: int = 1,
 ) -> RunTracker:
     """Begin a run: check the monthly budget first, then claim (``queue``; a retry first adopts what its earlier attempt
     claimed) or insert (``scheduled``, ``ean``) its items.
@@ -508,10 +502,13 @@ def start_run(
         return RunTracker(store, {}, run_id, job_run_id, exhausted=budget)
     if source == "queue":
         # a retried task first takes back what its earlier attempt claimed; those items count against the cap
-        items = store.adopt(job_run_id=job_run_id, run_id=run_id)
+        items = store.adopt(job_run_id=job_run_id, run_id=run_id, task_attempt=task_attempt)
         if not max_products or len(items) < max_products:
             items += store.claim(
-                job_run_id=job_run_id, run_id=run_id, max_products=max_products - len(items) if max_products else 0
+                job_run_id=job_run_id,
+                run_id=run_id,
+                max_products=max_products - len(items) if max_products else 0,
+                task_attempt=task_attempt,
             )
     else:
         selected = list(eans() if callable(eans) else eans)

@@ -129,6 +129,8 @@ resources:
 
         - task_key: enrich
           max_retries: 0
+          # serverless would otherwise retry this paid task on its own; a retry is a decision, never a default
+          disable_auto_optimization: true
           description: Research and enrich each SKU with citations and deterministic validation, in the configured language.
           depends_on:
             - task_key: prepare
@@ -150,6 +152,9 @@ resources:
               source: "{{job.parameters.source}}"
               job_max_products: "{{job.parameters.job_max_products}}"
               job_run_id: "{{job.run_id}}"
+              # grows with every attempt of this task (retries and repairs): the order in which a retry adopts the items
+              # an earlier attempt claimed
+              task_attempt: "{{task.execution_count}}"
               timezone_id: "{{job.parameters.timezone_id}}"
               evidence_volume: "{{job.parameters.evidence_volume}}"
               dismiss_overlays: "{{job.parameters.dismiss_overlays}}"

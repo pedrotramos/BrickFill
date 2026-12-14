@@ -39,6 +39,7 @@ dbutils.widgets.text("ean", "")
 dbutils.widgets.dropdown("source", "scheduled", ["scheduled", "queue"])
 dbutils.widgets.text("job_max_products", "500")
 dbutils.widgets.text("job_run_id", "0")
+dbutils.widgets.text("task_attempt", "1")
 dbutils.widgets.text("lakebase_results_schema", "enrichment")
 dbutils.widgets.text("timezone_id", "UTC")
 dbutils.widgets.text("evidence_volume", "brickfill_evidence")
@@ -72,6 +73,10 @@ ean = dbutils.widgets.get("ean").strip()
 source = dbutils.widgets.get("source").strip() or "scheduled"
 job_max_products = int(dbutils.widgets.get("job_max_products").strip() or "500")
 job_run_id = int(dbutils.widgets.get("job_run_id").strip() or "0")
+try:  # {{task.execution_count}}; 1 when the value did not resolve: a retry then adopts nothing, the app closes the items
+    task_attempt = int(dbutils.widgets.get("task_attempt").strip())
+except ValueError:
+    task_attempt = 1
 lakebase_results_schema = dbutils.widgets.get("lakebase_results_schema").strip() or "enrichment"
 timezone_id = dbutils.widgets.get("timezone_id").strip() or "UTC"
 evidence_volume = dbutils.widgets.get("evidence_volume")
@@ -126,6 +131,7 @@ batch, tracker = begin_run(
     capacity=reviewers * products_per_reviewer,
     job_max_products=job_max_products,
     job_run_id=job_run_id,
+    task_attempt=task_attempt,
     run_id=run_id,
     lakebase_endpoint=lakebase_endpoint,
     lakebase_database=lakebase_database,

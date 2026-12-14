@@ -259,9 +259,11 @@ are documented: the job updates the progress columns of `work_item`, and the pub
    reports each stage (search, capture, write, verify, images), checks for a cancellation between stages and ends each item
    with a result or a failure code.
    A retried task first adopts the items its earlier attempt claimed (same Jobs run id), so a retry never finds an empty
-   queue while those items stay open. Adoption is exclusive: rows being adopted are skipped (`SKIP LOCKED`) and an item
-   whose stage moved in the last 30 seconds belongs to a live attempt. Every later write of an item (stage, usage, end)
-   checks the attempt's `run_id`, so a superseded attempt is told to stop and cannot write.
+   queue while those items stay open. Adoption follows the task's attempt number (`task_attempt`, the
+   `{{task.execution_count}}` reference, stored in `work_item.attempt`): one atomic update hands an item only to a
+   strictly higher number, so a sequential retry adopts at once, two simultaneous adopters cannot both win, and every
+   later write of an item (stage, usage, end) checks the attempt's `run_id`, so a superseded attempt is told to stop and
+   cannot write. If the number does not resolve the retry adopts nothing and the reconciler (step 5) closes the items.
 5. **Reconcile.** Every 60 seconds the app closes the open items of every Jobs run that is over, whether it failed or
    succeeded without finishing them (`JOB_FAILED`, or `JOB_ENDED_OPEN` after a success; `RUN_CANCELLED` when a cancel
    was asked for). A person's cancel on a run whose Jobs run already ended closes its items at once: the app reads the
