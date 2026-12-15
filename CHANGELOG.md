@@ -7,12 +7,25 @@ versions the canonical data contract separately.
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-15
+
+BrickFill 1.0.2 is a patch release on 1.0.1. It has no breaking changes and **no new database migration**. Only the app
+changed: redeploy the app bundle (the platform/jobs bundle is unchanged).
+
 ### Changed
 
 - Confirming an enrichment (one product or a batch, and a retry) now lands on that run (`/runs/<id>`). While a run is
   open, the product page has a "View run" link next to the Jobs link.
 - The run page always lists the products of the run (name or GTIN, state, credits, time), while it runs and after it
   ends, instead of only while it is open or behind a toggle.
+- Each in-progress run card on the runs overview (`/runs`) previews up to 3 of its products (name or GTIN), with
+  "+N more" when the run has more.
+
+### Fixed
+
+- With more than 8 open runs, the extra cards on `/runs` had no products: the poll capped open runs and finished runs
+  with failures together at 8. Every open run now gets its details read; the cap of 8 applies only to finished runs with
+  failures.
 
 ## [1.0.1] - 2026-12-14
 
@@ -510,7 +523,8 @@ First public release.
 - `scripts/replay_capture.py`: replays the evidence crops of a past run from its archived text maps, without credits.
 - CI on GitHub Actions (Python, app, bundles, secret scanning) and a tag-driven release workflow.
 
-[Unreleased]: https://github.com/pedrotramos/BrickFill/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/pedrotramos/BrickFill/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/pedrotramos/BrickFill/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/pedrotramos/BrickFill/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/pedrotramos/BrickFill/compare/v0.4.1...v1.0.0
 [0.4.1]: https://github.com/pedrotramos/BrickFill/compare/v0.4.0...v0.4.1
