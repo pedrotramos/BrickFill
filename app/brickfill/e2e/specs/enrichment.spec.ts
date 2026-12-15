@@ -21,6 +21,8 @@ const REVIEWED = '7900000000112';
 // reviewed products the looking-only tests open (their button reads "Enrich again")
 const LOOK = { language: '7900000000143', csp: '7900000000174' };
 const FIXTURE_RUN = { open: '2', finished: '1' };
+// the product the fixture's open run is enriching now (its first product)
+const FIXTURE_ENRICHING = 'KESTREL WHIRL B4';
 
 // Reads are limited to 300 a minute per person, so the work is shared between two people: the requester (20 products a
 // day) for the tests that look, and an admin (no daily limit, may cancel any run) for the ones that queue and cancel.
@@ -476,7 +478,7 @@ test.describe('as an admin, who queues and cancels', () => {
     await expect(page.getByTestId(`run-step-${FIXTURE_RUN.open}`)).toHaveText('Stage 3 of 4: Writing');
     await expect(tracker).toContainText('Credits 24 of about 32 estimated');
     // the card names the run's products (name or GTIN), not only how many there are
-    await expect(tracker.getByTestId(`run-preview-${FIXTURE_RUN.open}`)).toContainText(/\S/);
+    await expect(tracker.getByTestId(`run-preview-${FIXTURE_RUN.open}`)).toContainText(FIXTURE_ENRICHING);
 
     await page.getByTestId(`run-cancel-${FIXTURE_RUN.open}`).click();
     await expect(page.getByTestId('run-cancel-dialog')).toContainText('Credits already spent are not refunded.');
@@ -540,6 +542,58 @@ test.describe('as an admin, who queues and cancels', () => {
     await expect(page.getByTestId(`runs-notice-${id}`)).toHaveCount(1);
     await expect(page.getByTestId('runs-notices').getByRole('link', { name: `Run ${id}` })).toHaveCount(1);
   });
+});
+
+test('every in-progress card names its products, however many runs are open', async ({ page }) => {
+  const OPEN = 10; // more than the cap on finished runs read for the exception list
+  const now = new Date().toISOString();
+  const run = (id: number) => ({
+    id: String(id),
+    source: 'USER',
+    requestedBy: 'rui.requester@fixture.example',
+    requestedAt: now,
+    state: 'RUNNING',
+    collectImages: false,
+    counts: { total: 1, queued: 0, running: 1, succeeded: 0, failed: 0, cancelled: 0 },
+    creditsEstimated: 8,
+    creditsActual: null,
+    startedAt: now,
+    finishedAt: null,
+  });
+  const ids = Array.from({ length: OPEN }, (_, index) => 500 + index);
+  await page.route(/\/api\/runs(\?.*)?$/, (route) => route.fulfill({ json: { runs: ids.map(run) } }));
+  await page.route(/\/api\/runs\/\d+$/, (route) => {
+    const id = Number(new URL(route.request().url()).pathname.split('/').pop());
+    return route.fulfill({
+      json: {
+        ...run(id),
+        items: [
+          {
+            ean: `79000000${id}00`,
+            title: `Preview product ${id}`,
+            stage: 'SEARCH',
+            state: 'RUNNING',
+            errorCode: null,
+            creditsEstimated: 8,
+            creditsActual: null,
+            durationMs: null,
+            jobRunUrl: null,
+            attempt: 1,
+            cancelRequested: false,
+            stalled: false,
+          },
+        ],
+      },
+    });
+  });
+  await page.goto('/runs');
+  for (const id of ids) {
+    await expect(page.getByTestId(`run-preview-${id}`), `run ${id} names its product`).toContainText(
+      `Preview product ${id}`
+    );
+  }
+  await page.unroute(/\/api\/runs\/\d+$/);
+  await page.unroute(/\/api\/runs(\?.*)?$/);
 });
 
 for (const open of [false, true]) {
