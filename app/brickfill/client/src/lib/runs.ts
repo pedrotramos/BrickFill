@@ -56,6 +56,15 @@ export type Run = z.infer<typeof RunSchema>;
 export type RunItem = z.infer<typeof RunItemSchema>;
 export type RunDetail = z.infer<typeof RunDetailSchema>;
 
+/** How many product names a run card previews before "+N". */
+export const PREVIEW_LIMIT = 3;
+
+/** The first few products of a run by name (GTIN when it has none) and how many are left out. */
+export function previewOf(items: RunItem[]): { names: string[]; more: number } {
+  const shown = items.slice(0, PREVIEW_LIMIT);
+  return { names: shown.map((item) => item.title?.trim() || item.ean), more: items.length - shown.length };
+}
+
 /** The four stages of the tracker, in order (research, capture, writing, verification). */
 export const STAGE_KEYS = ['SEARCH', 'CAPTURE', 'WRITE', 'VERIFY'] as const;
 

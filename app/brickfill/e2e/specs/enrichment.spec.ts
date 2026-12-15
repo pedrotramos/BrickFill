@@ -475,6 +475,8 @@ test.describe('as an admin, who queues and cancels', () => {
     await expect(tracker.getByTestId('run-stage-VERIFY')).toContainText('not started');
     await expect(page.getByTestId(`run-step-${FIXTURE_RUN.open}`)).toHaveText('Stage 3 of 4: Writing');
     await expect(tracker).toContainText('Credits 24 of about 32 estimated');
+    // the card names the run's products (name or GTIN), not only how many there are
+    await expect(tracker.getByTestId(`run-preview-${FIXTURE_RUN.open}`)).toContainText(/\S/);
 
     await page.getByTestId(`run-cancel-${FIXTURE_RUN.open}`).click();
     await expect(page.getByTestId('run-cancel-dialog')).toContainText('Credits already spent are not refunded.');
