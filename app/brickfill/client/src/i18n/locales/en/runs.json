@@ -50,6 +50,10 @@
     "WRITE": "Writing",
     "VERIFY": "Verification"
   },
+  "preview": {
+    "label": "Products in this run",
+    "more": "+{{count}} more"
+  },
   "tracker": {
     "label": "Run progress",
     "step": "Stage {{current}} of {{total}}: {{name}}",

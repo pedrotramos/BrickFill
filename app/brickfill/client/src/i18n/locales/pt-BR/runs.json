@@ -50,6 +50,10 @@
     "WRITE": "Redação",
     "VERIFY": "Verificação"
   },
+  "preview": {
+    "label": "Produtos desta run",
+    "more": "+{{count}} a mais"
+  },
   "tracker": {
     "label": "Andamento da execução",
     "step": "Etapa {{current}} de {{total}}: {{name}}",

@@ -5,7 +5,9 @@ import { POLL_MILLISECONDS } from '../../lib/enrichment';
 import {
   RunDetailSchema,
   RunListSchema,
+  detailsToRead,
   finishedRuns,
+  inBatches,
   hasOpenRun,
   isRunOpen,
   type Run,
@@ -15,8 +17,8 @@ import {
 /** How far back the list reads: the screen shows the last 24 hours and offers the rest behind "Load older". */
 const WINDOW_DAYS = 30;
 
-/** Runs whose products are read to group the exceptions: the open ones and the most recent with failures. */
-const MAX_DETAILS = 8;
+/** Details read at once; the open runs come first (lib/runs.ts `detailsToRead`). */
+const DETAIL_BATCH = 4;
 
 export interface RunsData {
   runs: Run[];
@@ -58,22 +60,19 @@ export function useRuns(): RunsData {
       setError(null);
       if (done.length) setFinished((current) => [...done, ...current]);
       const justDone = new Set(done.map((run) => run.id));
-      const wanted = list.filter((run) => isRunOpen(run) || run.counts.failed > 0).slice(0, MAX_DETAILS);
-      await Promise.all(
-        wanted
-          .filter((run) => isRunOpen(run) || justDone.has(run.id) || !cache.current.has(run.id))
-          .map(async (run) => {
-            try {
-              const detail = await api.request(`/api/runs/${encodeURIComponent(run.id)}`, RunDetailSchema, {
-                signal,
-                fallbackKey: 'errors:RUNS_LOAD_FAILED',
-              });
-              cache.current.set(run.id, detail);
-            } catch {
-              // the list is still right; a missing detail only leaves the tracker without stages for now
-            }
-          })
-      );
+      const wanted = detailsToRead(list, new Set(cache.current.keys()), justDone);
+      await inBatches(wanted, DETAIL_BATCH, async (id) => {
+        if (signal.aborted) return;
+        try {
+          const detail = await api.request(`/api/runs/${encodeURIComponent(id)}`, RunDetailSchema, {
+            signal,
+            fallbackKey: 'errors:RUNS_LOAD_FAILED',
+          });
+          cache.current.set(id, detail);
+        } catch {
+          // the list is still right; a missing detail only leaves the tracker without stages for now
+        }
+      });
       if (!signal.aborted) setDetails(new Map(cache.current));
     } catch (caught) {
       if (signal.aborted) return;

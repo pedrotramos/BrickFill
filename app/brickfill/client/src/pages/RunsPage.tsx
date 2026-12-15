@@ -176,6 +176,7 @@ function RunsOverview() {
               canCancel={canCancelRun(me, run.requestedBy)}
               items={data.details.get(run.id)?.items ?? null}
               key={run.id}
+              previewProducts
               run={run}
               onChanged={data.refresh}
             />

@@ -56,6 +56,45 @@ export type Run = z.infer<typeof RunSchema>;
 export type RunItem = z.infer<typeof RunItemSchema>;
 export type RunDetail = z.infer<typeof RunDetailSchema>;
 
+/** Finished runs with failures whose products are read for the exception list: the most recent few. */
+export const MAX_FAILED_DETAILS = 8;
+
+/**
+ * Open runs read again on every poll. Past these, an open run is read until its products are known and then kept, so
+ * every card names its products while the polling stays well under the 300 reads a minute (12 polls of 1 + 16).
+ */
+export const MAX_LIVE_OPEN_DETAILS = 16;
+
+/**
+ * The runs whose detail one poll reads, open ones first: every open run (its card names its products and drives the
+ * tracker), then the most recent finished runs with failures (the exception list), each once unless it just finished.
+ */
+export function detailsToRead(list: Run[], cached: ReadonlySet<string>, justDone: ReadonlySet<string>): string[] {
+  const open = list.filter(isRunOpen);
+  const live = open.filter((run, index) => index < MAX_LIVE_OPEN_DETAILS || !cached.has(run.id));
+  const failed = list
+    .filter((run) => !isRunOpen(run) && run.counts.failed > 0)
+    .slice(0, MAX_FAILED_DETAILS)
+    .filter((run) => justDone.has(run.id) || !cached.has(run.id));
+  return [...live, ...failed].map((run) => run.id);
+}
+
+/** Runs `task` over `items`, at most `size` at a time, so a screen with many runs never bursts the API. */
+export async function inBatches<T>(items: T[], size: number, task: (item: T) => Promise<void>): Promise<void> {
+  for (let start = 0; start < items.length; start += size) {
+    await Promise.all(items.slice(start, start + size).map(task));
+  }
+}
+
+/** How many product names a run card previews before "+N". */
+export const PREVIEW_LIMIT = 3;
+
+/** The first few products of a run by name (GTIN when it has none) and how many are left out. */
+export function previewOf(items: RunItem[]): { names: string[]; more: number } {
+  const shown = items.slice(0, PREVIEW_LIMIT);
+  return { names: shown.map((item) => item.title?.trim() || item.ean), more: items.length - shown.length };
+}
+
 /** The four stages of the tracker, in order (research, capture, writing, verification). */
 export const STAGE_KEYS = ['SEARCH', 'CAPTURE', 'WRITE', 'VERIFY'] as const;
 
