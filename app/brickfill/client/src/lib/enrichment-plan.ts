@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { EnrichmentRequest } from './enrichment';
+import { runPath } from './runs';
 
 /*
  * The enrichment plan as the dialog shows it (ui-spec 4.4). The server computes every number; this file only parses
@@ -232,6 +233,18 @@ export function toEnrichmentRequest(created: CreatedRequest, now: Date = new Dat
     runUrl: null,
     message: null,
   };
+}
+
+/**
+ * What follows a confirmed request: the screens register it, then the app lands on its run, where the stages and the
+ * products can be followed (single and batch alike).
+ */
+export function followStartedRun(
+  created: CreatedRequest,
+  { onStarted, navigate }: { onStarted: (request: EnrichmentRequest) => void; navigate: (path: string) => void }
+): void {
+  onStarted(toEnrichmentRequest(created));
+  navigate(runPath(created.id));
 }
 
 export interface RulesLine {

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CreatedRequestSchema,
   PlanSchema,
   budgetLevel,
   confirmBody,
   confirmationState,
   dailyAfter,
   describeChanges,
+  followStartedRun,
   newIdempotencyKey,
   planRunCount,
   planTitles,
@@ -265,5 +267,24 @@ describe('rulesLine', () => {
       },
     });
     expect(rulesLine(p)).toEqual({ templates: 2, templateId: null, templateRevision: null, instructions: null });
+  });
+});
+
+describe('following a started run', () => {
+  const created = CreatedRequestSchema.parse({ id: '42', state: 'QUEUED', eans: ['7900000000011', '7900000000028'] });
+
+  it('registers the request and lands on the run of the request just started', () => {
+    const calls: string[] = [];
+    followStartedRun(created, {
+      onStarted: (request) => calls.push(`started:${request.id}`),
+      navigate: (path) => calls.push(`go:${path}`),
+    });
+    expect(calls).toEqual(['started:42', 'go:/runs/42']);
+  });
+
+  it('encodes the id into the path', () => {
+    const paths: string[] = [];
+    followStartedRun({ ...created, id: 'a/b' }, { onStarted: () => undefined, navigate: (path) => paths.push(path) });
+    expect(paths).toEqual(['/runs/a%2Fb']);
   });
 });

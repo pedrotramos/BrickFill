@@ -7,6 +7,13 @@ versions the canonical data contract separately.
 
 ## [Unreleased]
 
+### Changed
+
+- Confirming an enrichment (one product or a batch, and a retry) now lands on that run (`/runs/<id>`). While a run is
+  open, the product page has a "View run" link next to the Jobs link.
+- The run page always lists the products of the run (name or GTIN, state, credits, time), while it runs and after it
+  ends, instead of only while it is open or behind a toggle.
+
 ## [1.0.1] - 2026-12-14
 
 BrickFill 1.0.1 is a patch release on 1.0.0. It has no breaking changes and **no new database migration**. Redeploy

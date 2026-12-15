@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MAX_FAILED_DETAILS,
+  MAX_LIVE_OPEN_DETAILS,
   RunDetailSchema,
+  detailsToRead,
+  inBatches,
   RunListSchema,
   failuresAcrossRuns,
   finishedRuns,
@@ -233,5 +237,61 @@ describe('failuresAcrossRuns', () => {
     const older = { id: '1', requestedAt: '2026-12-10T09:00:00Z', items: [failed('a'), failed('b')] };
     const newer = { id: '2', requestedAt: '2026-12-11T09:00:00Z', items: [item('a'), failed('c')] };
     expect(failuresAcrossRuns([older, newer]).map((i) => i.ean)).toEqual(['c', 'b']);
+  });
+});
+
+describe('detailsToRead', () => {
+  const open = (id: string) => run({ id, state: 'RUNNING', counts: counts({ running: 1, succeeded: 3 }) });
+  const failedRun = (id: string) => run({ id, counts: counts({ failed: 1, succeeded: 3 }) });
+  const clean = (id: string) => run({ id });
+  const none = new Set<string>();
+  const ids = (n: number, make: (id: string) => Run, from = 0) =>
+    Array.from({ length: n }, (_, index) => make(String(from + index)));
+
+  it('reads every open run, however many there are, even past the history cap', () => {
+    const list = [...ids(10, open), ...ids(3, failedRun, 100)];
+    const read = detailsToRead(list, none, none);
+    for (let id = 0; id < 10; id += 1) expect(read).toContain(String(id));
+    expect(read).toEqual(expect.arrayContaining(['100', '101', '102']));
+  });
+
+  it('puts the open runs first, so the trackers fill before the exception list', () => {
+    const list = [failedRun('100'), open('1'), failedRun('101'), open('2')];
+    expect(detailsToRead(list, none, none)).toEqual(['1', '2', '100', '101']);
+  });
+
+  it('caps the finished runs with failures at the most recent few and skips the clean ones', () => {
+    const list = [...ids(MAX_FAILED_DETAILS + 3, failedRun, 100), clean('900')];
+    const read = detailsToRead(list, none, none);
+    expect(read).toEqual(ids(MAX_FAILED_DETAILS, failedRun, 100).map((r) => r.id));
+  });
+
+  it('reads a finished run once, again only when it has just finished', () => {
+    const list = [failedRun('100'), failedRun('101')];
+    expect(detailsToRead(list, new Set(['100', '101']), new Set(['101']))).toEqual(['101']);
+  });
+
+  it('keeps the newest open runs live and reads the others only until their products are known', () => {
+    const list = ids(MAX_LIVE_OPEN_DETAILS + 4, open);
+    const all = new Set(list.map((r) => r.id));
+    expect(detailsToRead(list, none, none)).toHaveLength(MAX_LIVE_OPEN_DETAILS + 4);
+    expect(detailsToRead(list, all, none)).toEqual(list.slice(0, MAX_LIVE_OPEN_DETAILS).map((r) => r.id));
+  });
+});
+
+describe('inBatches', () => {
+  it('runs every item, never more than the batch size at once', async () => {
+    let running = 0;
+    let most = 0;
+    const done: number[] = [];
+    await inBatches([1, 2, 3, 4, 5, 6, 7], 3, async (n) => {
+      running += 1;
+      most = Math.max(most, running);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      done.push(n);
+      running -= 1;
+    });
+    expect(done.sort()).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(most).toBe(3);
   });
 });

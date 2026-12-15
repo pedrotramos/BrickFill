@@ -17,6 +17,7 @@ import { useTranslation } from '../../i18n/react';
 import { errorText } from '../../lib/api-errors';
 import { formatDate, formatNumber } from '../../lib/formatters';
 import { STAGE_KEYS, trackerOf, type Run, type RunItem } from '../../lib/runs';
+import { RunProductsPreview } from './RunProductsPreview';
 import { cancelRun } from './useRuns';
 
 const RunTitle = ({ run }: { run: Run }) => {
@@ -167,10 +168,13 @@ export function RunTracker({
   items,
   canCancel,
   onChanged,
+  previewProducts = false,
 }: {
   run: Run;
   items: RunItem[] | null;
   canCancel: boolean;
+  /** Overview cards peek at the run's products; the run page lists them in full below, so it leaves this off. */
+  previewProducts?: boolean;
   onChanged: () => void;
 }) {
   const { t } = useTranslation();
@@ -194,6 +198,7 @@ export function RunTracker({
         <RunTitle run={run} />
         {canCancel ? <CancelRun run={run} onDone={onChanged} /> : null}
       </div>
+      {previewProducts ? <RunProductsPreview items={items} runId={run.id} /> : null}
       <StageSteps
         current={tracker?.current ?? null}
         stages={tracker?.stages ?? STAGE_KEYS.map(() => 'upcoming' as const)}
