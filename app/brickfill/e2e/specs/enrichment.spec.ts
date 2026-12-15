@@ -416,7 +416,9 @@ test.describe('as an admin, who queues and cancels', () => {
     expect(Object.keys(a!).sort()).toEqual(['collectImages', 'idempotencyKey', 'planId']);
     const queued = await requestsOf(request, NEVER.cancelPath);
     expect(queued, 'one request, not two').toHaveLength(1);
-    await expect(page.getByRole('status').filter({ hasText: 'Waiting to start' }).first()).toBeVisible();
+    // confirming lands on the run that was queued
+    await expect(page).toHaveURL(new RegExp(`/runs/${queued[0]!.id}$`));
+    await expect(page.getByTestId(`receipt-item-${NEVER.cancelPath}`)).toBeVisible();
     await testInfo.attach('queued.png', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
@@ -488,7 +490,7 @@ test.describe('as an admin, who queues and cancels', () => {
     });
   });
 
-  test('a finished run keeps a receipt: estimated against actual credits, per product on demand', async ({
+  test('a finished run keeps a receipt: estimated against actual credits, per product, always listed', async ({
     page,
   }, testInfo) => {
     await page.goto(`/runs/${FIXTURE_RUN.finished}`);
@@ -498,7 +500,8 @@ test.describe('as an admin, who queues and cancels', () => {
     await expect(page.getByTestId('receipt-actual')).toHaveText('22');
     await expect(page.getByTestId('receipt-delta')).toContainText('10');
     await expect(receipt).toContainText('10 credits less than estimated');
-    await page.getByTestId('run-receipt-toggle').click();
+    // the products are listed without opening anything
+    await expect(page.getByTestId('run-receipt-toggle')).toHaveCount(0);
     await expect(page.getByTestId('run-receipt-items').getByRole('row')).toHaveCount(5);
     await testInfo.attach('receipt.png', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
     const axe = await scan(page, testInfo, 'run-detail');
@@ -669,7 +672,7 @@ test.describe('as an admin, on a phone and by keyboard', () => {
       expect(await touchTargetFailures(page, { root: '[data-testid="page-runs"]' }), 'Runs targets').toEqual([]);
       expect(await fadingControls(page, { root: '[data-testid="page-runs"]' }), 'Runs controls that fade').toEqual([]);
       await page.goto(`/runs/${FIXTURE_RUN.finished}`);
-      await page.getByTestId('run-receipt-toggle').click();
+      await expect(page.getByTestId('run-receipt-items')).toBeVisible();
       expect(await touchTargetFailures(page, { root: '[data-testid="page-runs"]' }), 'run detail targets').toEqual([]);
       expect(
         await fadingControls(page, { root: '[data-testid="page-runs"]' }),
@@ -725,13 +728,12 @@ test.describe('as an admin, on a phone and by keyboard', () => {
       await expect(opener(page)).toBeFocused();
     });
 
-    test('after a confirmed request focus goes to "Follow in Runs" (the opener is gone: the selection is cleared)', async ({
-      page,
-    }) => {
+    test('after a confirmed request the app lands on the run (the opener is gone with the page)', async ({ page }) => {
       await openFromCatalog(page, 'q=kestrel', [NEVER.cancelPath]);
       await page.getByTestId('enrich-confirm').click();
       await expect(page.getByTestId('enrich-dialog')).toBeHidden();
-      await expect(page.getByTestId('enrich-banner-runs')).toBeFocused();
+      await expect(page).toHaveURL(/\/runs\/\d+$/);
+      await expect(page.locator('#main')).toBeVisible();
     });
 
     test('when neither the opener nor the banner exists, focus lands on the main landmark, never on the page body', async ({
@@ -744,5 +746,63 @@ test.describe('as an admin, on a phone and by keyboard', () => {
       await expect(page.getByTestId('enrich-dialog')).toBeHidden();
       await expect(page.locator('#main')).toBeFocused();
     });
+  });
+});
+
+// last on purpose: it cancels what the tests above left open to get products that were never enriched again
+test.describe('as an admin, after confirming', () => {
+  test.use({ extraHTTPHeaders: { 'X-Dev-User': USERS.admin } });
+
+  /** Cancels what earlier tests left open (the fixture's own open run stays), so their products are never-enriched again. */
+  async function cancelLeftovers(request: APIRequestContext) {
+    const listed = await request.get('/api/runs');
+    const runs = ((await listed.json()) as { runs: { id: string; state: string }[] }).runs;
+    for (const run of runs) {
+      if (run.id !== FIXTURE_RUN.open && (run.state === 'QUEUED' || run.state === 'RUNNING')) {
+        await request.post(`/api/runs/${run.id}/cancel`, { data: {} });
+      }
+    }
+  }
+
+  test('confirming one product lands on its run, with the product listed and the product page linking back to it', async ({
+    page,
+    request,
+  }) => {
+    await cancelLeftovers(request);
+    await openFromProduct(page, NEVER.cancelPath);
+    await page.getByTestId('enrich-confirm').click();
+    await expect(page.getByTestId('enrich-dialog')).toBeHidden();
+    await expect(page).toHaveURL(/\/runs\/\d+$/);
+    const id = new URL(page.url()).pathname.split('/').pop()!;
+    const queued = await requestsOf(request, NEVER.cancelPath);
+    expect(
+      queued.map((item) => item.id),
+      'the run of the URL is the request that was queued'
+    ).toContain(id);
+    await expect(page.getByTestId(`run-tracker-${id}`)).toBeVisible();
+    await expect(page.getByTestId(`receipt-item-${NEVER.cancelPath}`)).toBeVisible();
+
+    await page.goto(`/review/${NEVER.cancelPath}`);
+    const link = page.getByTestId('enrich-view-run').first();
+    await expect(link).toHaveAttribute('href', `/runs/${id}`);
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`/runs/${id}$`));
+    await cancelLeftovers(request);
+  });
+
+  test('confirming a batch from the catalog lands on its run, with every product listed while it is open', async ({
+    page,
+    request,
+  }) => {
+    await cancelLeftovers(request);
+    await openFromCatalog(page, 'q=kestrel', [NEVER.staleA, NEVER.staleB]);
+    await page.getByTestId('enrich-confirm').click();
+    await expect(page.getByTestId('enrich-dialog')).toBeHidden();
+    await expect(page).toHaveURL(/\/runs\/\d+$/);
+    const id = new URL(page.url()).pathname.split('/').pop()!;
+    await expect(page.getByTestId(`run-tracker-${id}`)).toBeVisible();
+    await expect(page.getByTestId(`receipt-item-${NEVER.staleA}`)).toBeVisible();
+    await expect(page.getByTestId(`receipt-item-${NEVER.staleB}`)).toBeVisible();
+    await cancelLeftovers(request);
   });
 });
