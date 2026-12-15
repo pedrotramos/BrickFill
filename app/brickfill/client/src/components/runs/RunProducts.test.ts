@@ -12,18 +12,13 @@ const item = (ean: string, over: Partial<RunItem> = {}): RunItem => ({
   stage: 'SEARCH',
   state: 'QUEUED',
   errorCode: null,
-  errorParams: null,
   creditsEstimated: 3,
   creditsActual: null,
   durationMs: null,
   jobRunUrl: null,
   attempt: 1,
-  priority: 0,
   cancelRequested: false,
   stalled: false,
-  stageAt: null,
-  startedAt: null,
-  finishedAt: null,
   ...over,
 });
 
@@ -46,7 +41,7 @@ describe('RunProducts', () => {
     expect(html).toContain('data-testid="receipt-item-7900000000028"');
     expect(html).toContain('7900000000028');
     expect(html).toContain('Running');
-    expect(html).toContain('Queued');
+    expect(html).toContain('Waiting');
   });
 
   it('shows the products of a finished run without a toggle to open them', () => {

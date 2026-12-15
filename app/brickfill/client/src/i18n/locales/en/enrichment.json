@@ -109,6 +109,7 @@
     "RUNNING": "Enriching",
     "SUCCEEDED": "Enrichment finished",
     "FAILED": "Enrichment failed",
+    "viewRun": "View run",
     "openRun": "Open the run",
     "requestedBy": "Requested by {{who}}",
     "CANCELLED": "Enrichment cancelled"

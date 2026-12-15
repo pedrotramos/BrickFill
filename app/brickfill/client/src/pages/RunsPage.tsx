@@ -5,7 +5,8 @@ import { AlertCircle, ArrowLeft, Bell, X } from 'lucide-react';
 import { EnrichConfirmDialog } from '../components/EnrichConfirmDialog';
 import { PageHeader, RefreshButton } from '../components/PageHeader';
 import { ExceptionList } from '../components/runs/ExceptionList';
-import { ReceiptItems, RunReceipt } from '../components/runs/RunReceipt';
+import { RunProducts } from '../components/runs/RunProducts';
+import { RunReceipt } from '../components/runs/RunReceipt';
 import { PhaseTag, RunTable } from '../components/runs/RunTable';
 import { RunTracker } from '../components/runs/RunTracker';
 import { useRunDetail, useRuns } from '../components/runs/useRuns';
@@ -289,8 +290,9 @@ function RunDetailView({ id }: { id: string }) {
           onChanged={refresh}
         />
       ) : (
-        <RunReceipt items={detail.items} run={detail} />
+        <RunReceipt items={null} run={detail} />
       )}
+      <RunProducts items={detail.items} />
       <section aria-labelledby="run-exceptions" className="space-y-3">
         <Heading id="run-exceptions">{t('runs:exceptions.title')}</Heading>
         <ExceptionList
@@ -300,12 +302,6 @@ function RunDetailView({ id }: { id: string }) {
           onRetryAll={() => retryRun(detail.id)}
         />
       </section>
-      {isRunOpen(detail) ? (
-        <section aria-labelledby="run-products" className="space-y-3">
-          <Heading id="run-products">{t('runs:detail.products')}</Heading>
-          <ReceiptItems items={detail.items} language="en" />
-        </section>
-      ) : null}
       {dialog}
     </div>
   );

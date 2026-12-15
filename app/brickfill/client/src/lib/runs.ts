@@ -49,6 +49,9 @@ export const RunItemSchema = z.object({
 export const RunListSchema = z.object({ runs: z.array(RunSchema) });
 export const RunDetailSchema = RunSchema.extend({ items: z.array(RunItemSchema) });
 
+/** The in-app route of one run (its request id). */
+export const runPath = (id: string): string => `/runs/${encodeURIComponent(id)}`;
+
 export type Run = z.infer<typeof RunSchema>;
 export type RunItem = z.infer<typeof RunItemSchema>;
 export type RunDetail = z.infer<typeof RunDetailSchema>;

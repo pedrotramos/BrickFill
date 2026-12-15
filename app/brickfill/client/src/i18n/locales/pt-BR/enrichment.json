@@ -109,6 +109,7 @@
     "RUNNING": "Enriquecendo",
     "SUCCEEDED": "Enriquecimento concluído",
     "FAILED": "Enriquecimento com falha",
+    "viewRun": "Ver a execução",
     "openRun": "Abrir a execução",
     "requestedBy": "Solicitado por {{who}}",
     "CANCELLED": "Enriquecimento cancelado"

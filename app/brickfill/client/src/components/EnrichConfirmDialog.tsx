@@ -14,6 +14,7 @@ import {
   Spinner,
 } from '@databricks/appkit-ui/react';
 import { AlertCircle, Lock, X } from 'lucide-react';
+import { useNavigate } from 'react-router';
 import { useTranslation } from '../i18n/react';
 import { ApiError } from '../lib/api-errors';
 import { errorText } from '../lib/api-errors';
@@ -22,11 +23,11 @@ import {
   confirmBody,
   confirmationState,
   describeChanges,
+  followStartedRun,
   newIdempotencyKey,
   planRunCount,
   planTitles,
   replanEans,
-  toEnrichmentRequest,
   type DescribedChange,
   type Plan,
   type PlanItem,
@@ -71,6 +72,7 @@ export function EnrichConfirmDialog({
   );
   const open = asked !== null;
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const [includeReopens, setIncludeReopens] = useState(true);
@@ -165,7 +167,7 @@ export function EnrichConfirmDialog({
     try {
       const created = await confirmPlan(confirmBody(plan, keyFor(plan.planId), collectImages));
       confirmed.current = true;
-      onStarted(toEnrichmentRequest(created));
+      followStartedRun(created, { onStarted, navigate: (path) => void navigate(path) });
       onClose();
     } catch (caught) {
       if (caught instanceof PlanStaleError) {

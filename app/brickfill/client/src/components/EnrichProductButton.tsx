@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Button, Spinner } from '@databricks/appkit-ui/react';
 import { CheckCircle2, ExternalLink, Sparkles } from 'lucide-react';
+import { Link } from 'react-router';
 import { useTranslation } from '../i18n/react';
 import { useAppConfig } from '../lib/app-config';
 import { canEnrich, useMe } from '../lib/capabilities';
-import { isOpen, useEnrichmentRequests } from '../lib/enrichment';
+import { isOpen, useEnrichmentRequests, type EnrichmentRequest } from '../lib/enrichment';
+import { runPath } from '../lib/runs';
 import { safeUrl } from '../lib/safe-url';
 import { EnrichConfirmDialog } from './EnrichConfirmDialog';
 
@@ -31,26 +33,11 @@ export function EnrichProductButton({
   if (!enrichment.enabled || !allowed) return null;
   const latest = requests[0];
   const running = latest !== undefined && isOpen(latest);
-  const runHref = safeUrl(latest?.runUrl);
 
   return (
     <>
       {running ? (
-        <span aria-live="polite" className="inline-flex items-center gap-2 text-sm text-muted-foreground" role="status">
-          <Spinner className="h-4 w-4" />
-          {t(`enrichment:status.${latest.state}`)}
-          {runHref ? (
-            <a
-              className="inline-flex items-center gap-1 text-foreground underline-offset-4 hover:underline"
-              href={runHref}
-              rel="noreferrer"
-              target="_blank"
-            >
-              {t('enrichment:status.openRun')}
-              <ExternalLink aria-hidden className="h-3 w-3" />
-            </a>
-          ) : null}
-        </span>
+        <EnrichRunning request={latest} />
       ) : (
         <>
           {latest?.state === 'SUCCEEDED' ? (
@@ -67,5 +54,27 @@ export function EnrichProductButton({
       )}
       <EnrichConfirmDialog eans={confirming ? [ean] : []} onClose={() => setConfirming(false)} onStarted={started} />
     </>
+  );
+}
+
+/** The product page while a run is open: its state, an in-app link to the run, and the job link when there is one. */
+export function EnrichRunning({ request }: { request: EnrichmentRequest }) {
+  const { t } = useTranslation();
+  const runHref = safeUrl(request.runUrl);
+  const linkClass = 'inline-flex items-center gap-1 text-foreground underline-offset-4 hover:underline';
+  return (
+    <span aria-live="polite" className="inline-flex items-center gap-2 text-sm text-muted-foreground" role="status">
+      <Spinner className="h-4 w-4" />
+      {t(`enrichment:status.${request.state}`)}
+      <Link className={linkClass} data-testid="enrich-view-run" to={runPath(request.id)}>
+        {t('enrichment:status.viewRun')}
+      </Link>
+      {runHref ? (
+        <a className={linkClass} href={runHref} rel="noreferrer" target="_blank">
+          {t('enrichment:status.openRun')}
+          <ExternalLink aria-hidden className="h-3 w-3" />
+        </a>
+      ) : null}
+    </span>
   );
 }
