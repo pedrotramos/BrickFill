@@ -89,7 +89,13 @@ Tests fail while a generated file is stale.
 
 ## Pull requests
 
-- Branch from `main`; `main` is protected and only takes pull requests with a green `ci-ok` check.
+- `dev` is the integration branch. Start feature and fix branches from `dev` and open pull requests against `dev`.
+  `dev` requires a pull request and a green `ci-ok` check. CI also runs when changes land on `dev`.
+- `main` is the release branch. Promote a tested `dev` to `main` with a pull request after CI passes; `main` remains
+  protected by its `ci-ok` check and linear-history rule. Use squash or rebase for the release pull request.
+- After a release is merged to `main`, open a sync pull request from `main` back to `dev` and merge it with a merge
+  commit. This keeps the release history connected to ongoing development while preserving linear history on `main`.
+  Urgent fixes that go directly to `main` follow the same sync-back step.
 - Keep a pull request to one topic and describe how you verified it (commands, dev run, screenshots of the mock
   catalog).
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`,
